@@ -14,7 +14,7 @@ set -euo pipefail
 
 # Pins: the version in Directory.Build.props, the SHA-256 the publish run
 # attested, the DashyNMS/mcp commit it was built from, and the workflow that built it
-# (DashyNMS/mcp nightly run).
+# (DashyNMS/mcp edge run).
 SHARED_VERSION="2.0.0-edge.17"
 SHARED_SHA256="629cbf923edbacb77695e17f7e538dbbe1dde4b37f64c4fdf2b3a83471c1f585"
 SHARED_COMMIT="9862d23e690ba0410f54a75bef3d0afe48644f12"

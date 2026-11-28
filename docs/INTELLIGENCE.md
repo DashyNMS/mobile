@@ -1168,7 +1168,9 @@ Its GitHub-hosted provenance attestation was verified against that commit and
 `shared-package.yml` before pinning. Core's changes since nightly.8 align the
 net10.0 Microsoft.Extensions dependencies with the runtime; no mobile API or
 settings migration is needed. MCP changed no shared fixtures or tool output in
-this range, so the fixture pins and McpJson recordings remain unchanged. It spans MCP's Batches 4 to 6. Reading logs
+this range, so the fixture pins and McpJson recordings remain unchanged.
+
+The package spans MCP's Batches 4 to 6. Reading logs
 back from a time (DashyNMS/mcp#70) and reading sensors device by device
 (DashyNMS/mcp#71) need capabilities the phone's connection-bound client doesn't
 offer, so both read as before: the catalogue's descriptions of `device_events`,
