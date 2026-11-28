@@ -52,6 +52,19 @@ jobs:
       # verify the shared package (#596, #601) is the exact file
       # DashyNMS/mcp's workflow built and attested from the pinned commit on main,
       # and that NuGet extracted it intact, before any test loads it.
+      # Temporary: regenerate both lock files for the coordinated pin move.
+      - name: Generate package lock artifact
+        run: dotnet restore tests/DashyNMS.Mobile.Shared.Tests --force-evaluate
+
+      - name: Upload package lock artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: regenerated-package-locks
+          path: |
+            src/DashyNMS.Mobile.Shared/packages.lock.json
+            tests/DashyNMS.Mobile.Shared.Tests/packages.lock.json
+          if-no-files-found: error
+
       - name: Restore shared code
         run: dotnet restore tests/DashyNMS.Mobile.Shared.Tests --locked-mode
 
