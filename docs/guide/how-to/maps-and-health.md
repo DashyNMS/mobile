@@ -2,7 +2,7 @@
 
 ## See your sites on a map
 
-Open **More → Map**. Each LibreNMS location with coordinates has a pin with its device count, red if any device there is down. Tap a pin, then **Show in Devices**. Devices without coordinates are counted rather than left out.
+Open **More → Map**. Each LibreNMS location with coordinates has a pin with its device count, shown in red if any device there is down. Tap a pin, then **Show in Devices**. Devices without coordinates are counted rather than dropped.
 
 The map's background comes from OpenStreetMap, so it needs an internet connection.
 
@@ -17,14 +17,16 @@ Open **More → Network map** for a diagram of devices and the links between the
 
 ## Check links between devices
 
-Open **More → Neighbours** for every link LibreNMS discovered with CDP or LLDP. Links that are down, or whose device is down, come first. Search by name, port or platform, and tap a link for both ends.
+Open **More → Neighbours** for every link LibreNMS discovered with CDP or LLDP. Links that are down, or whose device is down, come first. Search by name, port or platform, and tap a link to open either end.
 
 **Neighbourhoods** group neighbours by the name, description, port or protocol they announce, or the switch port they use. Use **Add** to make one.
 
 ## Check sensor readings
 
-Open **Health** and choose optical power, signal, temperature or fan speed. Readings from across the network are listed, problems first. Use **Critical**, **Warning** and **OK**, or search. Tap a sensor to open its device's sensors.
+Open **Health** and choose **dBm**, **Signal**, **Temperature** or **Fan speed**. Readings from across the network appear problems first. Filter by **Critical**, **Warning** and **OK**, or search. Tap a sensor to open its device's sensors.
 
-On iOS, Health puts readings, statuses and limits in columns when they fit at your text size. A warning or critical row names the upper or lower limit that triggered it. Limits follow **Settings → Health thresholds** and the sensor's limits in LibreNMS. A sensor with no reading shows a dash.
+![Health screen showing temperature readings with warning and critical limits](../images/health.png)
 
-State sensors, such as fans and power supplies, are on each device's **Sensors** page. They show a name like **Ready** or **Fan failed** when [sensor definitions](settings.md#sensor-definitions) know it.
+On iOS, Health aligns readings, statuses and limits in columns when they fit at your text size. A warning or critical row names the upper or lower limit that triggered it. Limits follow **Settings → Health thresholds** and the sensor's limits in LibreNMS. A sensor with no reading shows a dash.
+
+State sensors, such as fans and power supplies, appear on each device's **Sensors** page. They show a name such as **Ready** or **Fan failed** when [sensor definitions](settings.md#sensor-definitions) know the state.

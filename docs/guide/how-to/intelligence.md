@@ -1,55 +1,57 @@
 # Ask about your network with Intelligence
 
-Intelligence answers questions in plain words: what's alerting, how a device is doing or what changed overnight. It looks things up with read-only tools, so it can't change anything on your network.
+Intelligence answers questions about your network in plain words: what is alerting, how a device is doing or what changed overnight. It uses read-only lookups, so it cannot change anything on your network.
 
-On iPhone and iPad, Apple Intelligence works out the answers on the device. Your questions and network data aren't sent to DashyNMS or to an AI service. The app still contacts your own LibreNMS, Graylog and Unimus servers to look things up.
+On iPhone and iPad, Apple Intelligence works out the answers on the device. Your questions and the network data Intelligence reads are not sent to DashyNMS or to a third-party AI service. The app still contacts your own LibreNMS, Graylog and Unimus servers to look things up.
+
+![Intelligence answering which devices are currently unreachable](../images/intelligence.png)
 
 ## What you need
 
 - iOS or iPadOS 26 or later.
 - A device that supports Apple Intelligence.
-- Apple Intelligence turned on in the Settings app, under **Apple Intelligence & Siri**, and its model downloaded.
+- Apple Intelligence turned on in the Settings app, under **Apple Intelligence & Siri**, with its model downloaded.
 
-Intelligence isn't available on Android, or on older iPhones and iPads.
+Intelligence is not available on Android, or on older iPhones and iPads, in 2.0.
 
 ## Turn it on
 
-1. Open **Settings → Intelligence**. If it can't run here, the page says why.
-2. Choose **Turn on Intelligence** and read the notice.
+1. Open **Settings → Intelligence**. If it cannot run on your device, the page says why.
+2. Choose **Turn on Intelligence** and read the on-device notice.
 3. Choose **Turn on**, then open **More → Intelligence**. You can pin it to the tab bar.
 
 ## Ask
 
 1. Type a question, or tap one of the starter questions.
-2. Watch what's being looked up. Stop the answer at any time.
+2. Watch what Intelligence looks up. You can stop the answer at any time.
 3. Tap a device, alert or other item in the answer to open it.
 
 Graphs fill the width of the answer card. Tap a graph to open a larger preview.
 
-On narrow screens, tables with clear column headings show each row as labelled fields. If a table asks you to scroll sideways, swipe it to see the other columns. **Jump to latest** appears beside the question field when you scroll back through a chat.
+On narrow screens, tables with clear column headings show each row as labelled fields. If a table scrolls sideways, swipe it to see the remaining columns. **Jump to latest** appears beside the question field when you scroll back through a chat.
 
-Be specific: name the device, site or port. The on-device model holds less at once than the ones on a computer, so it looks up fewer things for each question. Ask about one part of the network at a time, and start a **New chat** when you change subject.
+Be specific: name the device, site or port. The on-device model holds less context at once than desktop models, so it looks up fewer things per question. Ask about one part of the network at a time, and start a **New chat** when you change subject.
 
-Answers can be wrong, and lookups can use data that's a few minutes old. Check LibreNMS before acting. When something couldn't be read, the answer says so.
+Answers can be wrong, and lookups can use data that is a few minutes old. Check LibreNMS before acting. When a source cannot be read, the answer says so.
 
 ## Keep a chat to part of the network
 
-Use Spotlight to keep the chat to some devices, a group or a location. Choose **Add to Spotlight** on an item in an answer to add that too. You can also start a chat from a device, alert, sensor or port: swipe its row, or press and hold it, and choose **Ask Intelligence**.
+Use **Spotlight** to keep the chat to specific devices, a group or a location. Choose **Add to Spotlight** on an item in an answer to add it too. You can also start a chat from a device, alert, sensor or port: swipe its row, or press and hold it, and choose **Ask Intelligence**.
 
 ## Choose how much detail you get
 
 Choose **Brief**, **Balanced** or **Detailed** for the next answer, or set **Default detail** in **Settings → Intelligence**.
 
-**Colour status indicators** shows states in colour in answers. **Configuration text** decides what Unimus lookups share with the model on this device: **Summary** for dates and change counts, **Full redacted text** for the configuration with secrets removed, or **Off**.
+**Colour status indicators** shows states in colour inside answers. **Configuration text** controls what Unimus lookups share with the on-device model: **Summary** for backup dates and change counts, **Full redacted text** for the configuration with secrets removed, or **Off**.
 
 ## Saved chats
 
-Chats are saved, encrypted, on this phone for the server you're signed in to. Rename, pin or delete one from **Chats**. Turn on **Single-chat mode** to use one chat without saving it. **Delete saved chats** removes them all.
+Chats are saved, encrypted, on this phone for the server you are signed in to. Rename, pin or delete one from **Chats**. Turn on **Single-chat mode** to use one chat without saving new conversation history; it hides existing saved chats without deleting them. Use **Delete saved chats** if you want to remove every saved chat on this phone.
 
-**Export conversation** shares a chat as Markdown or PDF. Check it first, because it names your devices.
+**Export conversation** shares a chat as Markdown or PDF. Check the file before sending it, because it names your devices.
 
 ## Report an answer
 
-Press and hold an answer and choose **Report this answer**. Remove names and addresses from the preview, then open it in your email app. Nothing is sent until you send that email.
+Press and hold an answer and choose **Report this answer** (or use the **Report this answer** custom action in VoiceOver). Remove any device names and addresses from the preview, then open it in your email app. Nothing is sent until you send that email.
 
 See [Privacy and your data](../reference/your-data.md#intelligence).

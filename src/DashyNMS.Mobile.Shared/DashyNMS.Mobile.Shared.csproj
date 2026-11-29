@@ -41,8 +41,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The user guide, read by Help (#668): exactly what's in docs/guide at this version. -->
+    <!-- The user guide and its screenshots, read by Help (#668): exactly what's in docs/guide at this version. -->
     <EmbeddedResource Include="../../docs/guide/**/*.md" LogicalName="DashyNMS.Mobile.Help/docs/guide/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../docs/guide/images/*.png" LogicalName="DashyNMS.Mobile.Help/docs/guide/images/%(Filename)%(Extension)" />
   </ItemGroup>
 
   <Target Name="RequireHelpGuide" BeforeTargets="BeforeBuild">

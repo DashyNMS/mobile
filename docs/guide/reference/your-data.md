@@ -1,33 +1,34 @@
 # Privacy and your data
 
-DashyNMS Mobile talks to your LibreNMS server, and to Graylog and Unimus if you set them up. There's no DashyNMS account, no advertising and no tracking. This page is a summary; the [privacy policy](https://dashynms.pckp.net/mobile/privacy/) is the full version.
+DashyNMS Mobile talks to your LibreNMS server, and to Graylog and Unimus if you set them up. There is no DashyNMS account, no advertising and no tracking. This page is a summary; the [privacy policy](https://dashynms.pckp.net/mobile/privacy/) is the full version.
 
 ## What's kept on your phone
 
-- Your API token, and your Graylog and Unimus passwords, kept securely by the phone. Turn off **Remember token on this device** when you sign in if you don't want the API token kept.
-- Your settings, dashboard and pins.
-- What the app last saw, for using it offline and for widgets. Widgets never hold the token.
-- Saved Intelligence chats, encrypted.
+- Your LibreNMS and Unimus API tokens, and your Graylog password or token, kept in the phone's keychain or keystore. Turn off **Remember token on this device** when signing in if you don't want the LibreNMS API token saved.
+- Your settings, dashboard layout and pinned items.
+- What the app last saw, for offline viewing and widgets. Widgets never hold your API token.
+- Saved Intelligence chats, stored encrypted on the device.
 - Sensor definitions, if you use them.
+- A local diagnostics log of recent app activity, which stays on your phone unless you share it.
 
 ## What leaves your phone
 
-- Requests to your own servers.
-- Map areas you look at, to OpenStreetMap.
-- A request to GitHub for sensor definitions, at most once a day. Nothing about you or your network is in it.
-- A request to GitHub for this guide's public pages, when you open **Help**. It asks for files by name, and nothing about you or your network is in it. Once the app has a copy, it doesn't look again for 30 days. Searching help stays on your phone.
-- Error reports and usage, only if you choose.
+- Requests to your own LibreNMS, Graylog and Unimus servers.
+- Map areas you view, sent to OpenStreetMap's tile servers.
+- Requests to GitHub for sensor definitions, at most once a day. Nothing about you or your network is included, though GitHub sees your phone's IP address as any website would.
+- Requests to GitHub (`raw.githubusercontent.com`) for this guide's public pages when you open **Help**. The app asks for files by name, with nothing about you or your network, though GitHub sees your phone's IP address. Once the app has a copy, it does not check again for 30 days. Searching help stays on your phone.
+- Error reports and usage data, only if you turn them on.
 
 ## Error reports and usage
 
-After you sign in, DashyNMS asks once whether to share error reports, and separately usage and performance. Both start off. Change them later in **Settings → Error reports and usage**.
+After you sign in, DashyNMS asks once whether to share error reports, and separately whether to share usage and performance data. Both start off. Change them later in **Settings → Error reports and usage**.
 
-What you share goes to DashyNMS through Sentry. It never includes your server, device names, addresses, tokens, readings, logs or anything you type. Sentry sees your phone's IP address when something is sent, so reports aren't anonymous, and keeps them for at most 90 days. Turn either off and anything not yet sent is deleted.
+What you share goes to DashyNMS through Sentry. Reports never include your server address, device names, network IP addresses, tokens, passwords, readings, logs or anything you type. Sentry sees your phone's IP address when a report is sent, so reports are not anonymous, and keeps them for at most 90 days. Turn either off and anything not yet sent is deleted.
 
 ## Intelligence
 
-Answers are worked out on the device by Apple Intelligence. Nothing is sent to DashyNMS or to an AI service. Reporting an answer opens an email for you to check and send yourself.
+On supported iPhones and iPads running iOS or iPadOS 26 and later, Apple Intelligence works out answers on the device. Your questions and the network data Intelligence reads stay on the device; nothing is sent to DashyNMS or to a third-party AI service. The app contacts your own LibreNMS, Graylog and Unimus servers to read network data. Using **Report this answer** opens an editable draft email containing your chosen reason, question and answer so you can remove any names or addresses before deciding whether to send it; nothing is sent automatically.
 
 ## Remove your data
 
-**Sign out and forget everything** in **Settings** removes what DashyNMS saved on this phone, except its diagnostics log. Deleting the app removes that too. To cancel the API token, revoke it in LibreNMS. If you signed in with a computer's code, that computer uses the same token.
+**Sign out and forget everything** in **Settings** removes what DashyNMS saved on this phone, except its diagnostics log, and tells you if any saved chats could not be removed. Deleting the app removes everything left. To cancel the API token, revoke it in LibreNMS. If you signed in with a computer's QR code, that computer uses the same token.

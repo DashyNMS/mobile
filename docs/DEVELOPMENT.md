@@ -643,8 +643,7 @@ every page must be linked from `README.md`. Pull requests that touch the guide
 run the same conversion as a link check. Edits made in the wiki itself are
 replaced the next time it's published.
 
-Screenshots come from the demo with synthetic data only. There are none until
-the demo exists (#160).
+Screenshots live in `docs/guide/images/` and come from Demo Mode using synthetic data only. They are embedded in `DashyNMS.Mobile.Shared` so in-app Help displays them offline.
 
 To preview the pages:
 
@@ -778,6 +777,12 @@ Intelligence (#234):
 > answers only on a device with Apple Intelligence turned on. Report this
 > answer works on every answer, as described above. Leaving the demo
 > (Settings › Leave the demo) removes the demo and its chat.
+
+**Store privacy and Data safety forms (#220).** For 2.0.0, keep the store declarations aligned with `PRIVACY.md` and `PrivacyInfo.xcprivacy`:
+
+- **App Store privacy label:** Crash Data (App Functionality), Performance Data (App Functionality, Analytics), Other Diagnostic Data (App Functionality), and Product Interaction (Analytics), all optional (off by default), not linked to the user and not used for tracking. Intelligence runs on the device using Apple Intelligence, so no third-party AI data sharing is declared in 2.0.0.
+- **App Store age rating:** answer the chatbot / AI-generated content questions for Intelligence (answers can be reported via **Report this answer**).
+- **Google Play Data safety:** Diagnostics (crash logs, diagnostics) and App activity (app interactions), optional, encrypted in transit, not linked to a user account and not shared with third parties for advertising or tracking. Android has no Intelligence in 2.0.0.
 
 **The workflow's secrets** live in the `iOS-Build` and `Android-Build`
 environments, which only `main` can use, not in repository secrets. There's no
