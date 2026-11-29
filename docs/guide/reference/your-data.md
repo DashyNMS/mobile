@@ -31,4 +31,4 @@ On supported iPhones and iPads running iOS or iPadOS 26 and later, Apple Intelli
 
 ## Remove your data
 
-**Sign out and forget everything** in **Settings** removes what DashyNMS saved on this phone, except its diagnostics log. Deleting the app removes that too. To cancel the API token, revoke it in LibreNMS. If you signed in with a computer's QR code, that computer uses the same token.
+**Sign out and forget everything** in **Settings** removes what DashyNMS saved on this phone, except its diagnostics log, and tells you if any saved chats could not be removed. Deleting the app removes everything left. To cancel the API token, revoke it in LibreNMS. If you signed in with a computer's QR code, that computer uses the same token.

@@ -10,7 +10,7 @@
 
 ![Schedule maintenance form with start time, duration and alert options](../images/maintenance.png)
 
-Going back discards the form without scheduling anything. If some devices were refused, DashyNMS names them, and the others are still scheduled. Scheduling requires permission on your LibreNMS account.
+Going back discards the form without scheduling anything. If LibreNMS refuses one device, DashyNMS names it and still schedules the others; if LibreNMS refuses your account as a whole, scheduling stops there and leaves any earlier devices scheduled. Scheduling requires permission on your LibreNMS account.
 
 ## Rediscover a device
 
