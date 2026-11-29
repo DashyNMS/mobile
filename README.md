@@ -42,16 +42,16 @@ Put a device into maintenance before you work on it, ask LibreNMS to check it ag
 A map of your sites, the event and alert logs, and temperature, power and signal readings from your equipment. Pin the pages you use most to the tab bar.
 
 **Made for iPhone and iPad**
-Clean and easy to read in dark or light mode, with more on screen at once on iPad.
+Clean and easy to read in dark or light mode, with side-by-side layouts on iPad and wider screens. On supported iPhones and iPads running iOS or iPadOS 26 and later, on-device Apple Intelligence answers questions about your network using read-only lookups.
 
 ## Private by design
 
-DashyNMS talks to your own LibreNMS server. There's no account to create and no tracking. Error reports and usage measurements are sent only if you choose to share them, and never include your server, devices, names or tokens. Your API token is kept in your phone's keychain and never leaves the device except to go to your server. See [PRIVACY.md](PRIVACY.md) and the full [privacy policy](https://dashynms.pckp.net/mobile/privacy/).
+DashyNMS talks directly to your own LibreNMS server, and to Graylog and Unimus if you set them up. There is no account to create and no tracking. Error reports and usage measurements are sent only if you turn them on, and never include your server, devices, names or tokens. Intelligence runs on the device using Apple Intelligence, so your questions and network data are not sent to DashyNMS or to a third-party AI service. Your API token is kept in your phone's keychain and goes only to your server. See [PRIVACY.md](PRIVACY.md) and the full [privacy policy](https://dashynms.pckp.net/mobile/privacy/).
 
 ## Get the app
 
-- **iPhone and iPad:** coming soon to the App Store.
-- **Android:** coming later.
+- **iPhone and iPad:** available on the App Store; see the [DashyNMS Mobile page](https://dashynms.pckp.net/mobile/) for the store link.
+- **Android:** coming later. Test builds are on [GitHub Releases](https://github.com/DashyNMS/mobile/releases).
 
 ## What you need
 

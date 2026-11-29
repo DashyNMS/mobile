@@ -8,15 +8,19 @@
 
 A port's state, speed and traffic come from LibreNMS's last poll. A dash means LibreNMS had no reading, which is different from zero.
 
+![Ports list for core-sw-01 showing speed, traffic and error rates](../images/device-ports.png)
+
 ## Compare over time
 
 1. Open a device and tap **Graphs**, or open a port.
-2. Choose a graph under **Graph** and a time range.
-3. Use **Show** to move between the device's own graphs and one of its ports. The time range is kept.
+2. Choose a graph under **Graph** and a time range (**Hour**, **Day**, **Week**, **Month** or **Year**).
+3. Use **Show** to move between the device's own graphs and one of its ports. Your chosen time range stays selected.
 
-Graphs with several lines list their series. Tap a series to hide or show it, press and hold it to see **Only** that one, and choose **Show all** to bring the rest back. On a wide screen the list sits beside the graph.
+![Port traffic graph for Te1/0/1 on core-sw-01](../images/port-graph.png)
 
-If a graph is empty, try a longer range and check that LibreNMS collects it.
+Graphs with several lines list their series below. Tap a series to hide or show it, choose **Only** (or press and hold it) to isolate that series, and choose **Show all** to bring the rest back. On a wider screen the list sits beside the graph.
+
+If a graph is empty, try a longer time range and check that LibreNMS collects it.
 
 ## Keep a graph or reading in view
 
