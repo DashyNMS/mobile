@@ -1158,17 +1158,21 @@ successful generation-bound background monitor polls.
 
 ## Batch 7 packages (core#90)
 
-Mobile pins Shared `2.0.0-edge.17` from DashyNMS/mcp, protected `main` commit
-`9862d23e690ba0410f54a75bef3d0afe48644f12`, published by `shared-package.yml`
-in Edge build run 46201985142. Its minimum Core remains `2.0.0-nightly.3`;
-the publish run's mobile compatibility job passed against the direct Core pin,
-`2.0.0-nightly.11`. The Shared package SHA-256 is
-`629cbf923edbacb77695e17f7e538dbbe1dde4b37f64c4fdf2b3a83471c1f585`.
+Mobile pins the 2.0.0 releases of both packages. Shared `2.0.0` comes from
+DashyNMS/mcp, protected `main` commit
+`7bbe066af0c0f1bb4cf55a058038757be46c9c3d`, published by `shared-package.yml`
+in Release build run 46249544999. Its minimum Core is now `2.0.0`, and the
+publish run's mobile compatibility job passed against the direct Core pin,
+Core `2.0.0` (DashyNMS/core `db58bbcd3a115b08781d64237e73ab809c158d50`). The
+Shared package SHA-256 is
+`477706daf2dfb4e0db03dfc171d9046af382d0f48975fbdce10abef7b6781c6f`.
 Its GitHub-hosted provenance attestation was verified against that commit and
-`shared-package.yml` before pinning. Core's changes since nightly.8 align the
-net10.0 Microsoft.Extensions dependencies with the runtime; no mobile API or
-settings migration is needed. MCP changed no shared fixtures or tool output in
-this range, so the fixture pins and McpJson recordings remain unchanged.
+`shared-package.yml` before pinning. Core's changes since nightly.11 touch only
+its repository standards and security tooling; no mobile API or settings
+migration is needed. Since edge.17, MCP changed only the bundled guides that
+`dashynms_help` reads, which the phone doesn't offer. It changed no shared
+fixtures or tool output, so the fixture pins and McpJson recordings remain
+unchanged.
 
 The package spans MCP's Batches 4 to 6. Reading logs
 back from a time (DashyNMS/mcp#70) and reading sensors device by device
