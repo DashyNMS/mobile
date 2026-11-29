@@ -19,6 +19,10 @@ public partial class WhatsNewPage : ContentPage, IActivePage
             SafeAreaRegions.None, SafeAreaRegions.None);
         Root.SafeAreaEdges = SafeAreaEdges.None;
         Scroller.SafeAreaEdges = SafeAreaEdges.None;
+        // Overlay Got it above the continuous full-height scroll viewport, softened by BottomFade.
+        Grid.SetRow(GotIt, 1);
+        GotIt.VerticalOptions = LayoutOptions.End;
+        GotIt.ZIndex = 2;
 #else
         SafeAreaEdges = SafeAreaEdges.All;
 #endif
@@ -87,31 +91,44 @@ public partial class WhatsNewPage : ContentPage, IActivePage
 
     private void Place()
     {
-        if (!_visible) return;
+        if (!_visible || !ActivePage.IsCurrent(this)) return;
         var edges = CoveredEdges.ForScrolling(this);
-        var actionHeight = Root.Height;
-        var bottom = SetupActionPlacement.BottomGap(actionHeight, edges.Bottom, null, []);
+        var headerMargin = new Thickness(16 + edges.Left, 0, 16 + edges.Right, 0);
+        if (Header.Margin != headerMargin) Header.Margin = headerMargin;
+        if (Fade.Margin != headerMargin) Fade.Margin = headerMargin;
 #if IOS
-        if (Root.Handler?.PlatformView is UIKit.UIView view)
+        var hostHeight = Root.Height;
+        var obstruction = SetupActionPlacement.BottomGap(hostHeight, edges.Bottom, null, []);
+        if (Root.Handler?.PlatformView is UIKit.UIView view && view.Bounds.Height > 0)
         {
-            actionHeight = view.Bounds.Height;
+            hostHeight = view.Bounds.Height;
             OccupiedArea? pill = TabBarButtons.PillIn(view) is { } bar
                 ? new(bar.Left, bar.Top, bar.Right, bar.Bottom) : null;
             var glass = TabBarButtons.Occupied(view)
                 .Select(rect => new OccupiedArea(rect.Left, rect.Top, rect.Right, rect.Bottom)).ToArray();
-            bottom = SetupActionPlacement.BottomGap(view.Bounds.Height,
+            obstruction = SetupActionPlacement.BottomGap(view.Bounds.Height,
                 CoveredEdges.Of(this).Bottom + (pill is null ? TabBarButtons.CoveredBottom : 0), pill, glass);
         }
-#endif
-        Header.Margin = new Thickness(16 + edges.Left, 0, 16 + edges.Right, 0);
-        Body.Padding = new Thickness(16 + edges.Left, 20, 16 + edges.Right, 24);
-        // The Auto row reserves the wrapped action; the measured gap is its only bottom inset.
-        var actionMargin = new Thickness(16 + edges.Left, 12, 16 + edges.Right, bottom);
-        if (actionHeight > 0 && GotIt.Margin != actionMargin) GotIt.Margin = actionMargin;
-        Fade.Margin = new Thickness(16 + edges.Left, 0, 16 + edges.Right, 0);
-#if IOS
+
+        var actionHeight = GotIt.Height > 0 ? GotIt.Height : 44d;
+        var placement = SectionListPlacement.Resolve(obstruction, actionHeight: actionHeight);
+        var bodyPadding = new Thickness(16 + edges.Left, 20, 16 + edges.Right, placement.Footer);
+        if (Body.Padding != bodyPadding) Body.Padding = bodyPadding;
+
+        var actionMargin = new Thickness(16 + edges.Left, 0, 16 + edges.Right, placement.Overlay);
+        if (hostHeight > 0 && GotIt.Margin != actionMargin) GotIt.Margin = actionMargin;
+
+        BottomFade.SetCoveredHeight(hostHeight > 0 ? actionHeight + placement.Overlay : 0);
+
         if (Scroller.Handler?.PlatformView is UIKit.UIScrollView scroll)
             scroll.ContentInsetAdjustmentBehavior = UIKit.UIScrollViewContentInsetAdjustmentBehavior.Never;
+#else
+        var bodyPadding = new Thickness(16 + edges.Left, 20, 16 + edges.Right, 24);
+        if (Body.Padding != bodyPadding) Body.Padding = bodyPadding;
+        var actionHeight = Root.Height;
+        var bottom = SetupActionPlacement.BottomGap(actionHeight, edges.Bottom, null, []);
+        var actionMargin = new Thickness(16 + edges.Left, 12, 16 + edges.Right, bottom);
+        if (actionHeight > 0 && GotIt.Margin != actionMargin) GotIt.Margin = actionMargin;
 #endif
     }
 }

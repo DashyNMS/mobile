@@ -82,6 +82,7 @@ public sealed partial class WhatsNewViewModel : ObservableObject
         "graylog" => "tab_graylog.png",
         "map" => "tab_map.png",
         "networkmap" => "tab_networkmap.png",
+        "networksearch" or "search" => "tab_networksearch.png",
         "neighbours" => "tab_neighbours.png",
         "rules" => "tab_alertrules.png",
         "groups" => "tab_groups.png",

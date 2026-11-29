@@ -13,43 +13,45 @@
         <controls:PageHeader x:Name="Header" Title="What's new" Margin="16,0,16,0" />
 
         <ScrollView x:Name="Scroller" Grid.Row="1">
-                <VerticalStackLayout x:Name="Body" Padding="16,20,16,24" Spacing="12">
+            <VerticalStackLayout x:Name="Body" Padding="16,20,16,24" Spacing="12">
+                <VerticalStackLayout Spacing="2">
                     <Label Text="{Binding Version}" FontSize="22" FontFamily="BodySemibold" LineBreakMode="WordWrap" />
                     <Label Style="{StaticResource Faint}" Text="{Binding Released}" IsVisible="{Binding HasReleased}" LineBreakMode="WordWrap" />
-                    <Label Text="Release notes are unavailable in this build." IsVisible="{Binding NotesUnavailable}" LineBreakMode="WordWrap" />
-
-                    <!-- New, Improved and Fixed, each a card of changes - desktop's sheet (desktop#244). -->
-                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Groups}" Spacing="4">
-                        <BindableLayout.ItemTemplate>
-                            <DataTemplate x:DataType="vm:WhatsNewGroup">
-                                <VerticalStackLayout Spacing="4">
-                                    <Label Style="{StaticResource SectionHeader}" Text="{Binding Name}" SemanticProperties.HeadingLevel="Level2" LineBreakMode="WordWrap" />
-                                    <Border Style="{StaticResource Card}">
-                                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Rows}" Spacing="12">
-                                            <BindableLayout.ItemTemplate>
-                                                <DataTemplate x:DataType="vm:WhatsNewRow">
-                                                    <Grid ColumnDefinitions="28,*" ColumnSpacing="12">
-                                                        <!-- In the theme's secondary text colour, readable in light and dark (#268). -->
-                                                        <controls:Glyph Name="{Binding Image}" IsVisible="{Binding HasImage}" VerticalOptions="Start" AutomationProperties.IsInAccessibleTree="False" />
-                                                        <VerticalStackLayout Grid.Column="1">
-                                                            <Label Text="{Binding Title}" FontFamily="BodySemibold" LineBreakMode="WordWrap" />
-                                                            <Label Style="{StaticResource Caption}" Text="{Binding Text}" LineBreakMode="WordWrap" />
-                                                        </VerticalStackLayout>
-                                                    </Grid>
-                                                </DataTemplate>
-                                            </BindableLayout.ItemTemplate>
-                                        </VerticalStackLayout>
-                                    </Border>
-                                </VerticalStackLayout>
-                            </DataTemplate>
-                        </BindableLayout.ItemTemplate>
-                    </VerticalStackLayout>
-
-                    <Button Style="{StaticResource LinkButton}" Text="Full release notes" Command="{Binding OpenReleaseNotesCommand}"
-                            MinimumHeightRequest="{OnPlatform iOS=44, Default=48}" LineBreakMode="WordWrap" Margin="0,8,0,0" SemanticProperties.Hint="Opens GitHub in your browser" />
                 </VerticalStackLayout>
+                <Label Text="Release notes are unavailable in this build." IsVisible="{Binding NotesUnavailable}" LineBreakMode="WordWrap" />
+
+                <!-- New, Improved and Fixed, each a card of changes - desktop's sheet (desktop#244). -->
+                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Groups}" Spacing="4">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate x:DataType="vm:WhatsNewGroup">
+                            <VerticalStackLayout Spacing="4">
+                                <Label Style="{StaticResource SectionHeader}" Text="{Binding Name}" SemanticProperties.HeadingLevel="Level2" LineBreakMode="WordWrap" />
+                                <Border Style="{StaticResource Card}">
+                                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Rows}" Spacing="14">
+                                        <BindableLayout.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:WhatsNewRow">
+                                                <Grid ColumnDefinitions="24,*" ColumnSpacing="12">
+                                                    <!-- In the theme's secondary text colour, readable in light and dark (#268). -->
+                                                    <controls:Glyph Name="{Binding Image}" IsVisible="{Binding HasImage}" Margin="0,1,0,0" VerticalOptions="Start" AutomationProperties.IsInAccessibleTree="False" />
+                                                    <VerticalStackLayout Grid.Column="1" Spacing="2">
+                                                        <Label Text="{Binding Title}" FontFamily="BodySemibold" LineBreakMode="WordWrap" />
+                                                        <Label Style="{StaticResource Caption}" Text="{Binding Text}" LineBreakMode="WordWrap" />
+                                                    </VerticalStackLayout>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </BindableLayout.ItemTemplate>
+                                    </VerticalStackLayout>
+                                </Border>
+                            </VerticalStackLayout>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+
+                <Button Style="{StaticResource LinkButton}" Text="Full release notes" Command="{Binding OpenReleaseNotesCommand}"
+                        MinimumHeightRequest="{OnPlatform iOS=44, Default=48}" LineBreakMode="WordWrap" Margin="0,4,0,0" SemanticProperties.Hint="Opens GitHub in your browser" />
+            </VerticalStackLayout>
         </ScrollView>
-        <BoxView x:Name="Fade" Grid.Row="1" HeightRequest="20" VerticalOptions="Start" InputTransparent="True" AutomationProperties.IsInAccessibleTree="False">
+        <BoxView x:Name="Fade" Grid.Row="1" HeightRequest="20" VerticalOptions="Start" InputTransparent="True" ZIndex="1" AutomationProperties.IsInAccessibleTree="False">
             <BoxView.Background>
                 <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                     <GradientStop Color="{AppThemeBinding Light={StaticResource BackgroundLight}, Dark={StaticResource BackgroundDark}}" Offset="0" />
@@ -57,6 +59,11 @@
                 </LinearGradientBrush>
             </BoxView.Background>
         </BoxView>
-        <Button x:Name="GotIt" Grid.Row="2" Margin="16,12,16,12" Text="Got it" Clicked="OnGotItClicked" IsEnabled="{Binding CanDismiss}" MinimumHeightRequest="{OnPlatform iOS=44, Default=48}" LineBreakMode="WordWrap" />
+        <controls:FootFade x:Name="BottomFade" Grid.Row="1" ZIndex="1" />
+        <Button x:Name="GotIt" Grid.Row="2" Style="{StaticResource SecondaryButton}"
+                CornerRadius="12" FontSize="14" Padding="14,10" BorderWidth="1"
+                BorderColor="{AppThemeBinding Light={StaticResource StrokeLight}, Dark={StaticResource ChipStrokeDark}}"
+                Margin="16,12,16,12" Text="Got it" Clicked="OnGotItClicked" IsEnabled="{Binding CanDismiss}"
+                MinimumHeightRequest="{OnPlatform iOS=44, Default=48}" LineBreakMode="WordWrap" />
     </Grid>
 </ContentPage>
