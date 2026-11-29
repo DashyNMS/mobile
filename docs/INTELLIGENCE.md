@@ -1158,13 +1158,19 @@ successful generation-bound background monitor polls.
 
 ## Batch 7 packages (core#90)
 
-Mobile pins Shared `2.0.0-nightly.6` from DashyNMS/mcp, commit
-`65580bb0b4fa0dc6d465b466b2f2e070183e8e8e`, built and compatibility-tested against
-Core `2.0.0-nightly.5`, and Core `2.0.0-nightly.7`, which adds only the demo network
-(DashyNMS/core#120) to it. The package SHA-256 is
-`ec9c88cd29c1206934928cd80a0af85447727722403ab006bce1f70a3fa7083f`; its
-GitHub-hosted provenance attestation was verified against that commit and
-`shared-package.yml` before pinning. It spans MCP's Batches 4 to 6. Reading logs
+Mobile pins Shared `2.0.0-edge.17` from DashyNMS/mcp, protected `main` commit
+`9862d23e690ba0410f54a75bef3d0afe48644f12`, published by `shared-package.yml`
+in Edge build run 46201985142. Its minimum Core remains `2.0.0-nightly.3`;
+the publish run's mobile compatibility job passed against the direct Core pin,
+`2.0.0-nightly.11`. The Shared package SHA-256 is
+`629cbf923edbacb77695e17f7e538dbbe1dde4b37f64c4fdf2b3a83471c1f585`.
+Its GitHub-hosted provenance attestation was verified against that commit and
+`shared-package.yml` before pinning. Core's changes since nightly.8 align the
+net10.0 Microsoft.Extensions dependencies with the runtime; no mobile API or
+settings migration is needed. MCP changed no shared fixtures or tool output in
+this range, so the fixture pins and McpJson recordings remain unchanged.
+
+The package spans MCP's Batches 4 to 6. Reading logs
 back from a time (DashyNMS/mcp#70) and reading sensors device by device
 (DashyNMS/mcp#71) need capabilities the phone's connection-bound client doesn't
 offer, so both read as before: the catalogue's descriptions of `device_events`,
