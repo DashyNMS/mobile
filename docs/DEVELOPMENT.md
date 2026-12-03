@@ -763,7 +763,7 @@ content can be reported:
 > use the answer's Report this answer action from the Actions rotor. Choose
 > Offensive, Wrong or misleading, or Other. A preview shows the question,
 > answer and reason, which can be edited to remove names and addresses. It
-> then opens a draft email to dashynms@pckp.net, the address on the support
+> then opens a draft email to support@dashynms.net, the address on the support
 > page. Nothing is sent until the person sends that email.
 
 Also keep this in the notes, so a reviewer without a LibreNMS server can try
@@ -1565,7 +1565,7 @@ Open in email app hands the draft to `IEmailComposer`. In the head this is
 MAUI's email API: Mail's compose sheet on iOS, or a mailto intent on Android.
 The person reviews and sends the email there, so the app sends nothing itself
 and has no reporting backend. The address is `AppLinks.SupportEmail`
-(dashynms@pckp.net), the one already published on the support page and in the
+(support@dashynms.net), the one already published on the support page and in the
 privacy policy. `mailto` is declared in `LSApplicationQueriesSchemes` and the
 Android `queries` element so availability can be checked. Without an email app
 the preview says so and offers Copy report, which copies the same recipient,

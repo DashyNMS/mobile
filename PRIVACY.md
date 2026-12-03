@@ -15,6 +15,6 @@ Data leaves your phone only in the ways described here:
 - **Help pages.** The user guide comes bundled with the app. Opening Help also checks GitHub (`raw.githubusercontent.com`) for public guide pages for the same version, keeps a local copy, and does not check again for 30 days once it has one. It asks for files by name with a general client name. Nothing about you or your network is sent, though GitHub sees your phone's IP address as any website would. Searching help stays on your phone.
 - **Map backgrounds.** Map tiles come from OpenStreetMap's tile servers, which see which map areas are loaded, as for any map website.
 
-The full privacy policy is on the website: **<https://dashynms.pckp.net/mobile/privacy/>**. It is also linked in the app under Settings → Privacy policy.
+The full privacy policy is on the website: **<https://dashynms.net/mobile/privacy/>**. It is also linked in the app under Settings → Privacy policy.
 
 The website is the official copy; this file is a summary of it.
