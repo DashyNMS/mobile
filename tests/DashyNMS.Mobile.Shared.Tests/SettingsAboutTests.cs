@@ -111,8 +111,8 @@ public sealed class SettingsAboutTests
         await vm.OpenLinkCommand.ExecuteAsync(AppLinks.PrivacyPolicy);
         await vm.OpenLinkCommand.ExecuteAsync(AppLinks.Support);
 
-        await launcher.Received(1).OpenAsync(new Uri("https://dashynms.pckp.net/mobile/privacy/"));
-        await launcher.Received(1).OpenAsync(new Uri("https://dashynms.pckp.net/mobile/support/"));
+        await launcher.Received(1).OpenAsync(new Uri("https://dashynms.net/mobile/privacy/"));
+        await launcher.Received(1).OpenAsync(new Uri("https://dashynms.net/mobile/support/"));
     }
 
     internal static SettingsViewModel NewViewModel(

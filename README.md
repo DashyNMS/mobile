@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://dashynms.pckp.net/assets/img/favicon.svg" alt="" width="96" height="96">
+  <img src="https://dashynms.net/assets/img/favicon.svg" alt="" width="96" height="96">
 </p>
 
 <h1 align="center">DashyNMS Mobile</h1>
@@ -10,10 +10,10 @@
 </p>
 
 <p align="center">
-  <a href="https://dashynms.pckp.net/mobile/">Website</a> ·
+  <a href="https://dashynms.net/mobile/">Website</a> ·
   <a href="docs/guide/README.md">User guide</a> ·
-  <a href="https://dashynms.pckp.net/mobile/support/">Help and support</a> ·
-  <a href="https://dashynms.pckp.net/mobile/privacy/">Privacy policy</a>
+  <a href="https://dashynms.net/mobile/support/">Help and support</a> ·
+  <a href="https://dashynms.net/mobile/privacy/">Privacy policy</a>
 </p>
 
 <p align="center">
@@ -66,11 +66,11 @@ DashyNMS connects straight to your own LibreNMS server, and to Graylog and Unimu
 - Intelligence runs on your device with Apple Intelligence. Your questions and network data don't go to DashyNMS or to a third-party AI service.
 - Error reports and usage data are off unless you turn them on, and never include your server, device names, addresses or tokens.
 
-Read the [privacy summary](PRIVACY.md) or the full [privacy policy](https://dashynms.pckp.net/mobile/privacy/).
+Read the [privacy summary](PRIVACY.md) or the full [privacy policy](https://dashynms.net/mobile/privacy/).
 
 ## Get started
 
-1. **Install the app.** On iPhone and iPad, get it from the App Store; the [DashyNMS Mobile page](https://dashynms.pckp.net/mobile/) has the link. It needs iOS or iPadOS 15 or later. Android is coming later, and test builds are on [GitHub Releases](https://github.com/DashyNMS/mobile/releases).
+1. **Install the app.** On iPhone and iPad, get it from the App Store; the [DashyNMS Mobile page](https://dashynms.net/mobile/) has the link. It needs iOS or iPadOS 15 or later. Android is coming later, and test builds are on [GitHub Releases](https://github.com/DashyNMS/mobile/releases).
 2. **Try the demo, or sign in.** Choose **Try the demo** to look round an example network, or enter your server's address and sign in.
 
 To sign in you need a LibreNMS server your phone can reach, over your network or a VPN, and an account with API access. There are three ways in:
@@ -84,7 +84,7 @@ To sign in you need a LibreNMS server your phone can reach, over your network or
 ## Help and feedback
 
 - The [user guide](docs/guide/README.md) covers signing in, alerts, devices, notifications, widgets and Intelligence. It's in the app too, under Settings.
-- The [support page](https://dashynms.pckp.net/mobile/support/) answers common problems, such as a server the app can't reach, self-signed certificates, missing notifications and empty widgets.
+- The [support page](https://dashynms.net/mobile/support/) answers common problems, such as a server the app can't reach, self-signed certificates, missing notifications and empty widgets.
 - Found a bug or have an idea? [Open an issue](https://github.com/DashyNMS/mobile/issues).
 
 ## Contributing

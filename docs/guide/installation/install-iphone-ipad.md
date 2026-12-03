@@ -11,7 +11,7 @@ DashyNMS Mobile needs iOS or iPadOS 15 or later. Some features need a newer syst
 
 ## Install
 
-1. Open the App Store and search for **DashyNMS Mobile**, or follow the store link on the [DashyNMS Mobile page](https://dashynms.pckp.net/mobile/).
+1. Open the App Store and search for **DashyNMS Mobile**, or follow the store link on the [DashyNMS Mobile page](https://dashynms.net/mobile/).
 2. Install the app and open it.
 3. Follow [Getting started](../getting-started.md) to sign in.
 

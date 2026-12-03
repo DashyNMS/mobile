@@ -87,7 +87,7 @@ public sealed class IntelligenceReportTests
         await _email.DidNotReceiveWithAnyArgs().ComposeAsync(default!);
 
         Assert.Equal(IntelligenceReportOutcome.Opened, await report!.ComposeAsync());
-        await _email.Received(1).ComposeAsync(new EmailDraft("dashynms@pckp.net",
+        await _email.Received(1).ComposeAsync(new EmailDraft("support@dashynms.net",
             "DashyNMS Intelligence answer report: Offensive",
             "Reason: Offensive\n\nQuestion:\nHow is the network?\n\nAnswer:\nAll good.\n"));
         Assert.True(report.IsOpened);
@@ -249,7 +249,7 @@ public sealed class IntelligenceReportTests
         Assert.Contains("No email app", report.Status);
         Assert.Contains(AppLinks.SupportEmail, report.Status);
         Assert.True(report.CanCopy);
-        Assert.Equal("To: dashynms@pckp.net\nSubject: DashyNMS Intelligence answer report: Other\n\n"
+        Assert.Equal("To: support@dashynms.net\nSubject: DashyNMS Intelligence answer report: Other\n\n"
             + "Reason: Other\n\nQuestion:\nQuestion\n\nAnswer:\nAnswer\n", report.CopyText());
         await _email.DidNotReceiveWithAnyArgs().ComposeAsync(default!);
     }

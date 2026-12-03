@@ -44,7 +44,7 @@ DashyNMS Mobile puts a user's LibreNMS network in their pocket as the mobile com
 - **Affiliation:** DashyNMS is not affiliated with LibreNMS; LibreNMS is a trademark of its respective owners.
 - **Voice and language:** British English (`en-GB`) in all user-facing text; clear, direct, honest operational copy (sentence-case headings, standard unit casing such as `dBm`).
 - **Licensing:** MIT-licensed for project-owned code and assets (`LICENSE`, `NOTICES.md`).
-- **Existing assets and links:** App icon and logo in `src/DashyNMS.Mobile/Resources/AppIcon/` and `src/DashyNMS.Mobile/Resources/Images/dashynms_logo.svg`; website at `https://dashynms.pckp.net/mobile/`; privacy policy at `https://dashynms.pckp.net/mobile/privacy/`; support at `https://dashynms.pckp.net/mobile/support/`.
+- **Existing assets and links:** App icon and logo in `src/DashyNMS.Mobile/Resources/AppIcon/` and `src/DashyNMS.Mobile/Resources/Images/dashynms_logo.svg`; website at `https://dashynms.net/mobile/`; privacy policy at `https://dashynms.net/mobile/privacy/`; support at `https://dashynms.net/mobile/support/`.
 
 ## Evidence on Hand
 
@@ -66,5 +66,5 @@ DashyNMS Mobile puts a user's LibreNMS network in their pocket as the mobile com
 ## Accessibility & Inclusion
 
 - No formal accessibility conformance audit has been completed and the project does not claim WCAG conformance (`ACCESSIBILITY.md`).
-- Accessibility barriers are triaged alongside other bugs via GitHub issues (`accessibility` label) or `dashynms@pckp.net`.
+- Accessibility barriers are triaged alongside other bugs via GitHub issues (`accessibility` label) or `support@dashynms.net`.
 - Existing iOS implementation guidelines (`docs/DESIGN.md`) require Dynamic Type support, at least 4.5:1 contrast for enabled normal-size text, and at least 3:1 non-text contrast for interactive boundaries without visible labels.
