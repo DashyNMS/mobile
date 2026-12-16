@@ -10,6 +10,7 @@
 </p>
 
 <p align="center">
+  <a href="https://apps.apple.com/app/dashynms/id6761732613">App Store</a> ·
   <a href="https://dashynms.net/mobile/">Website</a> ·
   <a href="docs/guide/README.md">User guide</a> ·
   <a href="https://dashynms.net/mobile/support/">Help and support</a> ·
@@ -70,7 +71,7 @@ Read the [privacy summary](PRIVACY.md) or the full [privacy policy](https://dash
 
 ## Get started
 
-1. **Install the app.** On iPhone and iPad, get it from the App Store; the [DashyNMS Mobile page](https://dashynms.net/mobile/) has the link. It needs iOS or iPadOS 15 or later. Android is coming later, and test builds are on [GitHub Releases](https://github.com/DashyNMS/mobile/releases).
+1. **Install the app.** On iPhone and iPad, get it from the [App Store](https://apps.apple.com/app/dashynms/id6761732613). It needs iOS or iPadOS 15 or later. Android is coming later, and test builds are on [GitHub Releases](https://github.com/DashyNMS/mobile/releases).
 2. **Try the demo, or sign in.** Choose **Try the demo** to look round an example network, or enter your server's address and sign in.
 
 To sign in you need a LibreNMS server your phone can reach, over your network or a VPN, and an account with API access. There are three ways in:
