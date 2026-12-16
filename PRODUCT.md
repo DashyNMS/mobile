@@ -36,7 +36,7 @@ DashyNMS Mobile puts a user's LibreNMS network in their pocket as the mobile com
 - **Explicit scope boundaries (not on mobile / not in 2.0):** Editing alert rules or templates; adding, editing, or deleting devices; custom maps; triggering on-demand Unimus backups; instant push alerts (notifications come from periodic background checks); Intelligence on Android (planned 2.1); ChatGPT/other LLM providers and web search in Intelligence (planned 2.1).
 - **Privacy and telemetry:** Error reports and usage/performance diagnostics (via Sentry) are strictly opt-in, off by default, and must never contain server addresses, device or network names, IP addresses, tokens, passwords, readings, logs, or user input.
 - **Data hygiene:** Never include real device names, hostnames, addresses, credentials, or identifiable network data in documentation, screenshots, issues, or fixtures; use `example.net` and documentation IP ranges.
-- **Open / undecided:** App Store and Play Store release dates and pricing/distribution terms (currently listed as coming soon to the App Store, with Android to follow).
+- **Open / undecided:** Play Store release date and pricing/distribution terms. The iPhone and iPad app is on the App Store (https://apps.apple.com/app/dashynms/id6761732613); Android follows.
 
 ## Brand Commitments
 
@@ -44,7 +44,7 @@ DashyNMS Mobile puts a user's LibreNMS network in their pocket as the mobile com
 - **Affiliation:** DashyNMS is not affiliated with LibreNMS; LibreNMS is a trademark of its respective owners.
 - **Voice and language:** British English (`en-GB`) in all user-facing text; clear, direct, honest operational copy (sentence-case headings, standard unit casing such as `dBm`).
 - **Licensing:** MIT-licensed for project-owned code and assets (`LICENSE`, `NOTICES.md`).
-- **Existing assets and links:** App icon and logo in `src/DashyNMS.Mobile/Resources/AppIcon/` and `src/DashyNMS.Mobile/Resources/Images/dashynms_logo.svg`; website at `https://dashynms.net/mobile/`; privacy policy at `https://dashynms.net/mobile/privacy/`; support at `https://dashynms.net/mobile/support/`.
+- **Existing assets and links:** App icon and logo in `src/DashyNMS.Mobile/Resources/AppIcon/` and `src/DashyNMS.Mobile/Resources/Images/dashynms_logo.svg`; App Store listing at `https://apps.apple.com/app/dashynms/id6761732613`; website at `https://dashynms.net/mobile/`; privacy policy at `https://dashynms.net/mobile/privacy/`; support at `https://dashynms.net/mobile/support/`.
 
 ## Evidence on Hand
 
