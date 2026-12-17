@@ -258,7 +258,7 @@ results so untouched siblings do not appear as failures. It reads and writes the
 sign-in link desktop shows as a QR code (#171). Mobile's versioned
 notification baseline must accompany these APIs before a build ships.
 Mobile's app version stays independent of Core and desktop; the next mobile
-release remains 2.0.0.
+release is 2.1.0.
 
 ### Moving the Core and Shared pins
 
@@ -685,14 +685,14 @@ Every DashyNMS repository builds the same way.
 | Workflow | When | Version | Where it goes |
 | --- | --- | --- | --- |
 | **CI** (`ci.yml`) | every pull request, and first in each build below | none | nowhere |
-| **Edge build** (`edge-build.yml`) | every commit to `main` | `2.0.0-edge.<build>` | TestFlight, Play internal testing, and the APK on a prerelease |
-| **Nightly build** (`nightly-build.yml`) | 00:00 UTC (GitHub may start it late) if `main` changed since the last nightly, or by hand | `2.0.0-nightly.<build>` | the same two, and the APK on a prerelease |
-| **Release build** (`release-build.yml`) | a tag `v2.0.0` is pushed | `2.0.0` | TestFlight, and a draft on Play's production track |
+| **Edge build** (`edge-build.yml`) | every commit to `main` | `2.1.0-edge.<build>` | TestFlight, Play internal testing, and the APK on a prerelease |
+| **Nightly build** (`nightly-build.yml`) | 00:00 UTC (GitHub may start it late) if `main` changed since the last nightly, or by hand | `2.1.0-nightly.<build>` | the same two, and the APK on a prerelease |
+| **Release build** (`release-build.yml`) | a tag `v2.1.0` is pushed | `2.1.0` | TestFlight, and a draft on Play's production track |
 | **CodeQL** and **Dependency submission** | as their names say | none | nowhere |
 | **Wiki** (`wiki.yml`) | the guide changes on `main` | none | the [repository wiki](https://github.com/DashyNMS/mobile/wiki) |
 
 The builds share `ios.yml` and `android.yml`. Stores only take numeric
-versions, so all of them show `2.0.0` and the build number tells them apart:
+versions, so all of them show `2.1.0` and the build number tells them apart:
 the minutes since 2026 began, which keeps rising whichever workflow made the
 build. The three builds share one queue, because a store refuses a number that
 isn't above the last one uploaded. A nightly's release says which TestFlight build it is. Google Play
@@ -708,7 +708,7 @@ update each other but not an app installed from Play.
 2. Tag `main`'s newest commit and push only the tag:
 
    ```bash
-   git tag v2.0.0 origin/main && git push origin v2.0.0
+   git tag v2.1.0 origin/main && git push origin v2.1.0
    ```
 
    It has to match `<Version>` in `Directory.Build.props`. Don't create the
@@ -724,8 +724,8 @@ If it fails there's no release:
 - **Nothing on `main` has to change:** run **Release build** by hand with the
   tag. The stores get another build number.
 - **It needs a fix:** the tag has to be on `main`'s newest commit, so merge the
-  fix, then move the tag: `git push --delete origin v2.0.0`, `git fetch origin`,
-  `git tag -f v2.0.0 origin/main` and `git push origin v2.0.0`.
+  fix, then move the tag: `git push --delete origin v2.1.0`, `git fetch origin`,
+  `git tag -f v2.1.0 origin/main` and `git push origin v2.1.0`.
 
 ### Release notes
 
@@ -735,7 +735,7 @@ If it fails there's no release:
 
 - If a user of this repository would notice it, add or update its line in that file. A `feat`, `fix` or `perf` nearly always needs one. `ci`, `test`, `docs`, `chore`, `refactor` and dependency updates don't, unless someone would notice.
 - Put it under `## Breaking`, `## New`, `## Changed` or `## Fixed`, in that order, as a list item: `- **What it's about:** what's different now, in plain words (#NN).` Other headings fail CI.
-- When a change merits highlighting to app users, add or update it in `src/DashyNMS.Mobile.Shared/WhatsNew.md`, with a `{icon}` from the tab glyphs, under New, Improved or Fixed. Select and format the highlights for users; not every release-note entry belongs here. Keep the version's `# 2.0.0` heading, or What's new won't show.
+- When a change merits highlighting to app users, add or update it in `src/DashyNMS.Mobile.Shared/WhatsNew.md`, with a `{icon}` from the tab glyphs, under New, Improved or Fixed. Select and format the highlights for users; not every release-note entry belongs here. Keep the version's `# 2.1.0` heading, or What's new won't show.
 - Say what's true of the release as a whole. If a later change alters or undoes something that hasn't been released, edit its line rather than adding another. A fix to something that has never been released has no line.
 - Breaking changes say what the reader has to do.
 - Never edit a released version's file. Never put download tables, filenames or build numbers in it: they differ for each build.
@@ -763,7 +763,7 @@ content can be reported:
 > use the answer's Report this answer action from the Actions rotor. Choose
 > Offensive, Wrong or misleading, or Other. A preview shows the question,
 > answer and reason, which can be edited to remove names and addresses. It
-> then opens a draft email to dashynms@pckp.net, the address on the support
+> then opens a draft email to support@dashynms.net, the address on the support
 > page. Nothing is sent until the person sends that email.
 
 Also keep this in the notes, so a reviewer without a LibreNMS server can try
@@ -1565,7 +1565,7 @@ Open in email app hands the draft to `IEmailComposer`. In the head this is
 MAUI's email API: Mail's compose sheet on iOS, or a mailto intent on Android.
 The person reviews and sends the email there, so the app sends nothing itself
 and has no reporting backend. The address is `AppLinks.SupportEmail`
-(dashynms@pckp.net), the one already published on the support page and in the
+(support@dashynms.net), the one already published on the support page and in the
 privacy policy. `mailto` is declared in `LSApplicationQueriesSchemes` and the
 Android `queries` element so availability can be checked. Without an email app
 the preview says so and offers Copy report, which copies the same recipient,

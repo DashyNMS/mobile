@@ -1,12 +1,12 @@
 # DashyNMS Mobile user guide
 
-<img src="https://dashynms.pckp.net/assets/img/favicon.svg" alt="DashyNMS" width="80" height="80">
+<img src="https://dashynms.net/assets/img/favicon.svg" alt="DashyNMS" width="80" height="80">
 
 **Your LibreNMS network, in your pocket.**
 
 See what's down, find out why an alert fired and look into a device from wherever you are. This guide walks you through the jobs you do in DashyNMS on a phone or tablet.
 
-[Website](https://dashynms.pckp.net/mobile/) · [Help and support](https://dashynms.pckp.net/mobile/support/) · [Report a problem](https://github.com/DashyNMS/mobile/issues)
+[Website](https://dashynms.net/mobile/) · [Help and support](https://dashynms.net/mobile/support/) · [Report a problem](https://github.com/DashyNMS/mobile/issues)
 
 These pages cover DashyNMS Mobile 2.0. What you see depends on your LibreNMS permissions and on the data your server collects. A few buttons sit in a different place on iPhone, iPad and Android; the guide says so where it matters.
 

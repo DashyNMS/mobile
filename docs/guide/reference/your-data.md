@@ -1,6 +1,6 @@
 # Privacy and your data
 
-DashyNMS Mobile talks to your LibreNMS server, and to Graylog and Unimus if you set them up. There is no DashyNMS account, no advertising and no tracking. This page is a summary; the [privacy policy](https://dashynms.pckp.net/mobile/privacy/) is the full version.
+DashyNMS Mobile talks to your LibreNMS server, and to Graylog and Unimus if you set them up. There is no DashyNMS account, no advertising and no tracking. This page is a summary; the [privacy policy](https://dashynms.net/mobile/privacy/) is the full version.
 
 ## What's kept on your phone
 

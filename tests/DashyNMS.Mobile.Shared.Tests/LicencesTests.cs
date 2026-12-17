@@ -155,7 +155,7 @@ public sealed class LicencesTests
     [Theory]
     [InlineData("https://www.openstreetmap.org/copyright", true)]
     [InlineData("https://leafletjs.com/", true)]
-    [InlineData("https://dashynms.pckp.net/mobile/", false)] // the page itself, loading
+    [InlineData("https://dashynms.net/mobile/", false)] // the page itself, loading
     [InlineData("dashynms-map://pins/3", false)]
     [InlineData("javascript:alert(1)", false)]
     [InlineData("file:///index.html", false)]
@@ -166,7 +166,7 @@ public sealed class LicencesTests
     [Fact]
     public void The_map_names_the_app_to_tile_servers()
     {
-        Assert.Equal("DashyNMS-Mobile/1.1.0 (+https://dashynms.pckp.net/mobile/)", MapHtml.UserAgent("1.1.0"));
-        Assert.Equal("https://dashynms.pckp.net/mobile/", MapHtml.BaseUrl.AbsoluteUri);
+        Assert.Equal("DashyNMS-Mobile/1.1.0 (+https://dashynms.net/mobile/)", MapHtml.UserAgent("1.1.0"));
+        Assert.Equal("https://dashynms.net/mobile/", MapHtml.BaseUrl.AbsoluteUri);
     }
 }

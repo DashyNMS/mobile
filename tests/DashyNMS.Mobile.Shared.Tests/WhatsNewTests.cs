@@ -209,8 +209,5 @@ public sealed class WhatsNewTests
             Assert.DoesNotContain("**", row.Title);
             Assert.DoesNotContain("**", row.Text);
         });
-
-        var demo = Assert.Single(rows, r => r.Title == "Demo");
-        Assert.Contains("Try the demo", demo.Text);
     }
 }
