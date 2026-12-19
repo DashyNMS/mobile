@@ -155,11 +155,11 @@ public sealed partial class GraphWindowNavigator : ObservableObject
     /// <summary>Human-readable summary of the active window in the user's time zone.</summary>
     public string WindowText => Describe(Current);
 
-    /// <summary>True when the window extends to the present (so live readings match the graph).</summary>
-    public bool ShowsPresent => !Current.IsFixed || EndsNow;
+    /// <summary>True when the active resolved window extends to the present (so live readings match the graph).</summary>
+    public bool ShowsPresent => EndsNow;
 
     /// <summary>True when stepping forward would pass the current time.</summary>
-    public bool EndsNow => !Current.IsFixed || Current.End!.Value >= WholeSeconds(Now).AddSeconds(-1);
+    public bool EndsNow => ToFixedRange().End!.Value >= WholeSeconds(Now).AddSeconds(-1);
 
     public bool CanZoomIn => EffectiveFixed().Duration > GraphTimeRange.MinimumDuration;
 
@@ -359,6 +359,11 @@ public sealed partial class GraphWindowNavigator : ObservableObject
     private void Show(GraphTimeRange _)
     {
         CancelPendingGesture();
+        if (IsCustom)
+        {
+            SyncCustomFromCurrent();
+        }
+
         Refresh();
         Changed?.Invoke(this, EventArgs.Empty);
     }
@@ -463,7 +468,28 @@ public sealed partial class GraphWindowNavigator : ObservableObject
     {
         var cts = new CancellationTokenSource();
         _ = RunDelayedAsync(delay, callback, cts.Token);
-        return cts;
+        return new CancelOnDispose(cts);
+    }
+
+    private sealed class CancelOnDispose(CancellationTokenSource cts) : IDisposable
+    {
+        private int _disposed;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+            try
+            {
+                cts.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+            }
+            finally
+            {
+                cts.Dispose();
+            }
+        }
     }
 
     private static async Task RunDelayedAsync(TimeSpan delay, Action callback, CancellationToken token)

@@ -54,7 +54,42 @@ public sealed class GraphGestureSurface : Grid
         var pan = new PanGestureRecognizer();
         pan.PanUpdated += OnPanUpdated;
         GestureRecognizers.Add(pan);
+#if IOS
+        HandlerChanged += (_, _) => ConfigureNativeGestures();
+        Loaded += (_, _) => ConfigureNativeGestures();
+#endif
     }
+
+#if IOS
+    /// <summary>
+    /// Releases vertical drags to the enclosing <see cref="ScrollView"/> on iOS so
+    /// scrolling the page works even when a drag begins on the graph (#766).
+    /// </summary>
+    private void ConfigureNativeGestures()
+    {
+        if (Handler?.PlatformView is not UIKit.UIView view || view.GestureRecognizers is null)
+        {
+            return;
+        }
+
+        foreach (var recognizer in view.GestureRecognizers)
+        {
+            if (recognizer is UIKit.UIPanGestureRecognizer pan)
+            {
+                pan.ShouldBegin = r =>
+                {
+                    if (r is not UIKit.UIPanGestureRecognizer p)
+                    {
+                        return true;
+                    }
+
+                    var velocity = p.VelocityInView(view);
+                    return Math.Abs(velocity.X) >= Math.Abs(velocity.Y);
+                };
+            }
+        }
+    }
+#endif
 
     /// <summary>Binds this gesture surface to its owning view model and graph view.</summary>
     public void Attach(DeviceGraphsViewModel viewModel, View graphHost)
@@ -86,8 +121,13 @@ public sealed class GraphGestureSurface : Grid
                 break;
 
             case GestureStatus.Running:
-                // MAUI reports incremental per-event scale deltas; accumulate across the gesture.
+#if IOS
+                // MAUI on iOS emits additive scale changes around 1.0 (1 + delta).
+                _pinchCurrentScale = Math.Clamp(_pinchCurrentScale + (e.Scale - 1.0), 0.25, 4.0);
+#else
+                // Android emits multiplicative per-event scale factors.
                 _pinchCurrentScale = Math.Clamp(_pinchCurrentScale * e.Scale, 0.25, 4.0);
+#endif
                 if (_graphHost is not null && !ReducedMotion.IsOn)
                 {
                     _graphHost.Scale = Math.Clamp(_pinchCurrentScale, 0.75, 1.5);

@@ -110,12 +110,22 @@ public sealed class GraphExplorationTests
         uk.SetCustomLocal(new DateTime(2026, 10, 25, 0, 0, 0), new DateTime(2026, 10, 26, 0, 0, 0));
         Assert.Equal(TimeSpan.FromHours(25), uk.Current.Duration);
 
-        // Editing custom dates adds to history so Back can return to the earlier window.
+        // Editing custom dates adds to history so Back can return to the earlier window and sync pickers.
         var previousWindow = uk.Current;
         uk.SetCustomLocal(new DateTime(2026, 10, 25, 6, 0, 0), new DateTime(2026, 10, 25, 18, 0, 0));
         Assert.True(uk.CanGoBack);
+        Assert.Equal(new TimeSpan(6, 0, 0), uk.CustomFromTime);
         uk.BackCommand.Execute(null);
         Assert.Equal(previousWindow, uk.Current);
+        Assert.Equal(TimeSpan.Zero, uk.CustomFromTime);
+
+        // A frozen preset endpoint stops counting as present once time moves on.
+        var agingNav = new GraphWindowNavigator(GraphTimeRangePreset.Day, time, TimeZoneInfo.Utc);
+        _ = agingNav.ToFixedRange();
+        Assert.True(agingNav.ShowsPresent);
+        time.Advance(TimeSpan.FromHours(2));
+        Assert.False(agingNav.ShowsPresent);
+        Assert.False(agingNav.EndsNow);
 
         // Invalid custom range (end <= start) reports validation error and leaves previous valid range intact.
         var validBefore = uk.Current;
@@ -370,5 +380,25 @@ public sealed class GraphExplorationTests
         var embeddedSvg = GraphHtml.ImageOf(html);
         Assert.NotNull(embeddedSvg);
         Assert.Contains("viewBox=\"0 0 1097 433\"", embeddedSvg);
+    }
+
+    [Fact]
+    public async Task Default_scheduler_cancels_replaced_and_cancelled_gestures()
+    {
+        var nav = new GraphWindowNavigator(GraphTimeRangePreset.Day, new FakeTimeProvider(FixedNow), TimeZoneInfo.Utc);
+        var changedCount = 0;
+        nav.Changed += (_, _) => Interlocked.Increment(ref changedCount);
+
+        // Two rapid gestures coalesce into a single Changed event after SettleDelay.
+        nav.Pan(-0.1, settle: true);
+        nav.Pan(-0.1, settle: true);
+        await Task.Delay(GraphWindowNavigator.SettleDelay + TimeSpan.FromMilliseconds(150));
+        Assert.Equal(1, changedCount);
+
+        // Explicit cancellation prevents the pending delay from firing.
+        nav.Pan(-0.1, settle: true);
+        nav.CancelPendingGesture();
+        await Task.Delay(GraphWindowNavigator.SettleDelay + TimeSpan.FromMilliseconds(150));
+        Assert.Equal(1, changedCount);
     }
 }
