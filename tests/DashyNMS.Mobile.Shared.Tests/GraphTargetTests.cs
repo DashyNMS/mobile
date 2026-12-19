@@ -40,7 +40,7 @@ public sealed class GraphTargetTests
         vm.DarkTheme = true;
         vm.RedrawTheme();
         Assert.NotEqual(before, vm.GraphPage);
-        await _client.Graphs.Received(1).GetSvgAsync(7, "g1", GraphTimeRange.LastDay, 1000, 520, Arg.Any<CancellationToken>(), true);
+        await _client.Graphs.Received(1).GetSvgAsync(7, "g1", Arg.Is<GraphTimeRange>(r => r.IsFixed && r.Duration == TimeSpan.FromDays(1)), 1000, 520, Arg.Any<CancellationToken>(), true);
     }
 
     [Fact]
@@ -61,9 +61,9 @@ public sealed class GraphTargetTests
         Assert.Null(vm.PortIfName);
         Assert.Equal("device_ping", vm.SelectedGraph!.Name);
         Assert.NotNull(vm.GraphPage);
-        await _client.Graphs.Received(1).GetPortSvgAsync(7, "Gi0/1", "port_bits", GraphTimeRange.LastWeek, 1000, 520, Arg.Any<CancellationToken>(), true);
-        await _client.Graphs.Received(1).GetPortSvgAsync(7, "Gi0/2", "port_bits", GraphTimeRange.LastWeek, 1000, 520, Arg.Any<CancellationToken>(), true);
-        await _client.Graphs.Received(1).GetSvgAsync(7, "device_ping", GraphTimeRange.LastWeek, 1000, 520, Arg.Any<CancellationToken>(), true);
+        await _client.Graphs.Received(1).GetPortSvgAsync(7, "Gi0/1", "port_bits", Arg.Is<GraphTimeRange>(r => r.IsFixed && r.Duration == TimeSpan.FromDays(7)), 1000, 520, Arg.Any<CancellationToken>(), true);
+        await _client.Graphs.Received(1).GetPortSvgAsync(7, "Gi0/2", "port_bits", Arg.Is<GraphTimeRange>(r => r.IsFixed && r.Duration == TimeSpan.FromDays(7)), 1000, 520, Arg.Any<CancellationToken>(), true);
+        await _client.Graphs.Received(1).GetSvgAsync(7, "device_ping", Arg.Is<GraphTimeRange>(r => r.IsFixed && r.Duration == TimeSpan.FromDays(7)), 1000, 520, Arg.Any<CancellationToken>(), true);
     }
 
     [Fact]

@@ -162,7 +162,7 @@ public sealed class GraphLegendTests
         Assert.False(vm.SomeHidden);
         Assert.False(vm.ShowAllCommand.CanExecute(null));
         Assert.True(vm.GraphAspect < 433.0 / 1137); // legend cropped off
-        await _client.Graphs.Received(1).GetSvgAsync(7, "device_temperature", GraphTimeRange.LastDay, 1000, 520, Arg.Any<CancellationToken>(), true);
+        await _client.Graphs.Received(1).GetSvgAsync(7, "device_temperature", Arg.Is<GraphTimeRange>(r => r.IsFixed && r.Duration == TimeSpan.FromDays(1)), 1000, 520, Arg.Any<CancellationToken>(), true);
     }
 
     [Fact]

@@ -38,6 +38,27 @@ public static class Icons
 
     /// <summary>Three lines narrowing down: sort and filter.</summary>
     public const string Filter = "M4 7H20 M7 12H17 M10 17H14";
+
+    /// <summary>Left chevron: step to previous graph interval (#766).</summary>
+    public const string ChevronLeft = "M15 6 9 12 15 18";
+
+    /// <summary>Right chevron: step to next graph interval (#766).</summary>
+    public const string ChevronRight = "M9 6 15 12 9 18";
+
+    /// <summary>Magnifier with plus: zoom in on a graph (#766).</summary>
+    public const string ZoomIn = "M10.5 4A6.5 6.5 0 1 0 10.5 17A6.5 6.5 0 1 0 10.5 4Z M15.5 15.5 20 20 M10.5 7.5V13.5 M7.5 10.5H13.5";
+
+    /// <summary>Magnifier with minus: zoom out on a graph (#766).</summary>
+    public const string ZoomOut = "M10.5 4A6.5 6.5 0 1 0 10.5 17A6.5 6.5 0 1 0 10.5 4Z M15.5 15.5 20 20 M7.5 10.5H13.5";
+
+    /// <summary>Curved arrow left: back in graph history (#766).</summary>
+    public const string HistoryBack = "M9 14 4 9 9 4 M4 9H15A5 5 0 0 1 15 19H12";
+
+    /// <summary>Curved arrow right: forward in graph history (#766).</summary>
+    public const string HistoryForward = "M15 14 20 9 15 4 M20 9H9A5 5 0 0 0 9 19H12";
+
+    /// <summary>Counter-clockwise arrow: reset graph window (#766).</summary>
+    public const string Reset = "M4 12A8 8 0 1 0 6.3 6.3 M4 4V10H10";
 }
 
 /// <summary>How an <see cref="IconButton"/> draws.</summary>

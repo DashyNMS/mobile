@@ -12,12 +12,26 @@ internal static class Fakes
     public static ILibreNmsClient Client(IReadOnlyList<Device>? devices = null, IReadOnlyList<Alert>? alerts = null)
     {
         var client = Substitute.For<ILibreNmsClient>();
+        client.Connection.Returns(new LibreNmsConnection(new Uri("https://nms.example.net"), "test-token"));
         client.Devices.ListAsync(Arg.Any<CancellationToken>()).Returns(devices ?? []);
         client.Alerts.ListAsync(Arg.Any<AlertQuery?>(), Arg.Any<CancellationToken>()).Returns(alerts ?? []);
         client.Alerts.GetSourceAsync(Arg.Any<CancellationToken>()).Returns(alerts?.FirstOrDefault()?.Source ?? AlertSource.Alert);
         client.Sensors.ListAsync(Arg.Any<CancellationToken>()).Returns(Array.Empty<Sensor>());
         client.DeviceGroups.ListAsync(Arg.Any<CancellationToken>()).Returns(Array.Empty<DeviceGroup>());
         client.Ports.ListForDeviceAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(Array.Empty<Port>());
+        client.Graphs.GetImageAsync(Arg.Any<GraphImageRequest>(), Arg.Any<CancellationToken>())
+            .Returns(async call =>
+            {
+                var request = call.Arg<GraphImageRequest>();
+                var ct = call.Arg<CancellationToken>();
+                var svg = request.Target switch
+                {
+                    { IfName: { } ifName } => await client.Graphs.GetPortSvgAsync(request.Target.DeviceId, ifName, request.Target.GraphType, request.Range, request.Width, request.Height, ct, request.Legend),
+                    { SensorId: { } sensorId } => await client.Graphs.GetSensorSvgAsync(request.Target.DeviceId, request.Target.GraphType, sensorId, request.Range, request.Width, request.Height, ct, request.Legend),
+                    _ => await client.Graphs.GetSvgAsync(request.Target.DeviceId, request.Target.GraphType, request.Range, request.Width, request.Height, ct, request.Legend),
+                };
+                return new GraphImage(request, svg, request.Range, null);
+            });
         return client;
     }
 
