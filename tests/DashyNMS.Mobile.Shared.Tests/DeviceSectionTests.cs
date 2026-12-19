@@ -1754,7 +1754,7 @@ public sealed class GraphTests
         Assert.Equal(["Temperature", "Uptime"], vm.Graphs.Select(g => g.Description));
         Assert.Equal("device_temperature", vm.SelectedGraph!.Name);
         Assert.Contains("viewBox", GraphHtml.ImageOf(vm.GraphPage!));
-        await client.Graphs.Received(1).GetSvgAsync(7, "device_temperature", GraphTimeRange.LastDay, Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        await client.Graphs.Received(1).GetSvgAsync(7, "device_temperature", Arg.Is<GraphTimeRange>(r => r.IsFixed && r.Duration == TimeSpan.FromDays(1)), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -1775,7 +1775,7 @@ public sealed class GraphTests
 
         Assert.Equal("device_icmp_perf", vm.SelectedGraph!.Name); // not Ping response's alphabetical neighbour (#119)
         Assert.Equal(GraphTimeRangePreset.Week, vm.SelectedRange.Range.Preset);
-        await client.Graphs.Received().GetSvgAsync(7, "device_icmp_perf", GraphTimeRange.LastWeek, Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        await client.Graphs.Received().GetSvgAsync(7, "device_icmp_perf", Arg.Is<GraphTimeRange>(r => r.IsFixed && r.Duration == TimeSpan.FromDays(7)), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
 
         // One the device no longer has: its first, as before.
         var again = new DeviceGraphsViewModel(client);
@@ -1799,8 +1799,8 @@ public sealed class GraphTests
         vm.SelectRangeCommand.Execute(vm.Ranges[1]); // back to day
         await vm.LoadGraphAsync();
 
-        await client.Graphs.Received(1).GetSvgAsync(7, "device_uptime", GraphTimeRange.LastWeek, Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
-        await client.Graphs.Received(1).GetSvgAsync(7, "device_uptime", GraphTimeRange.LastDay, Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        await client.Graphs.Received(1).GetSvgAsync(7, "device_uptime", Arg.Is<GraphTimeRange>(r => r.IsFixed && r.Duration == TimeSpan.FromDays(7)), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        await client.Graphs.Received(1).GetSvgAsync(7, "device_uptime", Arg.Is<GraphTimeRange>(r => r.IsFixed && r.Duration == TimeSpan.FromDays(1)), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -1816,13 +1816,13 @@ public sealed class GraphTests
         Assert.Equal(["port_nupkts", "port_errors", "port_bits", "port_upkts"], vm.Graphs.Select(g => g.Name));
         Assert.Equal("port_bits", vm.SelectedGraph!.Name);
         Assert.NotNull(vm.GraphPage);
-        await client.Graphs.Received(1).GetPortSvgAsync(7, "Gi0/5", "port_bits", GraphTimeRange.LastDay, Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        await client.Graphs.Received(1).GetPortSvgAsync(7, "Gi0/5", "port_bits", Arg.Is<GraphTimeRange>(r => r.IsFixed && r.Duration == TimeSpan.FromDays(1)), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
         await client.Graphs.DidNotReceiveWithAnyArgs().GetSvgAsync(default, default!, default, default, default, default);
         await client.Graphs.DidNotReceiveWithAnyArgs().ListAsync(default, default);
 
         vm.SelectedGraph = vm.Graphs.Single(g => g.Name == "port_errors");
         await vm.LoadGraphAsync();
-        await client.Graphs.Received(1).GetPortSvgAsync(7, "Gi0/5", "port_errors", GraphTimeRange.LastDay, Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
+        await client.Graphs.Received(1).GetPortSvgAsync(7, "Gi0/5", "port_errors", Arg.Is<GraphTimeRange>(r => r.IsFixed && r.Duration == TimeSpan.FromDays(1)), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>());
     }
 }
 

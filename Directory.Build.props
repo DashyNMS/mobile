@@ -21,8 +21,9 @@
     <!-- Both from GitHub Packages (see nuget.config), moved together as
          docs/DEVELOPMENT.md, "Moving the Core and Shared pins", says.
          Shared is DashyNMS/mcp's 2.0.0 release (commit 7bbe066),
-         compatibility-tested against the mobile Core 2.0.0 pin. -->
-    <DashyNMSCoreVersion>2.0.0</DashyNMSCoreVersion>
+         compatibility-tested against Core 2.1.0-edge.24 in DashyNMS/mcp's
+         shared-checks.yml. -->
+    <DashyNMSCoreVersion>2.1.0-edge.24</DashyNMSCoreVersion>
     <DashyNMSSharedVersion>2.0.0</DashyNMSSharedVersion>
   </PropertyGroup>
 

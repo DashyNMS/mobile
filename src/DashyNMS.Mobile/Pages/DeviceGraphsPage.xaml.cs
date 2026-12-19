@@ -22,10 +22,18 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 		BindingContext = _viewModel = viewModel;
 		_viewModel.DarkTheme = Application.Current?.RequestedTheme == AppTheme.Dark;
 		_viewModel.PropertyChanged += OnViewModelChanged;
+
+		GraphGestures.Attach(_viewModel, GraphView);
+		FullScreenGestures.Attach(_viewModel, FullScreenGraphView);
+
 		GraphView.SizeChanged += (_, _) => FitHeight();
+		FullScreenGraphView.SizeChanged += (_, _) => FitFullScreenHeight();
+		SizeChanged += (_, _) => PlaceControls();
 #if IOS
 		GraphView.HandlerChanged += (_, _) => Controls.GraphView.ConfigureNative(GraphView);
 		GraphView.Loaded += (_, _) => Controls.GraphView.ConfigureNative(GraphView);
+		FullScreenGraphView.HandlerChanged += (_, _) => Controls.GraphView.ConfigureNative(FullScreenGraphView);
+		FullScreenGraphView.Loaded += (_, _) => Controls.GraphView.ConfigureNative(FullScreenGraphView);
 		// Keep only the status bar's inset; place side and bottom clearances ourselves.
 		SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.None, SafeAreaRegions.Container, SafeAreaRegions.None, SafeAreaRegions.None);
 		Header.BackInGlass = TabBarButtons.IsAvailable;
@@ -33,18 +41,20 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 		GraphScroll.Loaded += (_, _) => StopInsetAdjustment();
 #endif
 		ShowAllButton.Command = _viewModel.ShowAllCommand;
-        UpdateShowAllFallback();
+		UpdateShowAllFallback();
 
 		// The page is only ever our own graph page: never follow a link or
 		// redirect out of it, whatever the (untrusted) graph contains.
-		GraphView.Navigating += (_, e) =>
-		{
-			if (!IsOwnPage(e.Url))
-			{
-				e.Cancel = true;
-			}
-		};
+		GraphView.Navigating += OnGraphNavigating;
+		FullScreenGraphView.Navigating += OnGraphNavigating;
+	}
 
+	private static void OnGraphNavigating(object? sender, WebNavigatingEventArgs e)
+	{
+		if (!IsOwnPage(e.Url))
+		{
+			e.Cancel = true;
+		}
 	}
 
 	public void ApplyQueryAttributes(IDictionary<string, object> query)
@@ -74,11 +84,41 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 	{
 		if (e.PropertyName == nameof(DeviceGraphsViewModel.SomeHidden))
 		{
-            UpdateShowAllFallback();
+			UpdateShowAllFallback();
 #if IOS
 			ShowGlass();
 #endif
 		}
+		else if (e.PropertyName == nameof(DeviceGraphsViewModel.IsFullScreen))
+		{
+			MainLayout.IsVisible = !_viewModel.IsFullScreen;
+			ApplyFullScreenSource();
+#if IOS
+			if (_viewModel.IsFullScreen)
+			{
+				TabBarButtons.Hide(this);
+				_glassShowsAll = null;
+			}
+			else
+			{
+				ShowGlass(force: true);
+			}
+#endif
+			Dispatcher.Dispatch(() =>
+			{
+				PlaceControls();
+				FitFullScreenHeight();
+				if (_viewModel.IsFullScreen)
+				{
+					FullScreenDoneButton.Focus();
+				}
+				else
+				{
+					FullScreenButton.Focus();
+				}
+			});
+		}
+
 		if (e.PropertyName == nameof(DeviceGraphsViewModel.HasSeries))
 		{
 			Dispatcher.Dispatch(PlaceControls);
@@ -86,11 +126,24 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 		else if (e.PropertyName == nameof(DeviceGraphsViewModel.GraphAspect))
 		{
 			FitHeight();
+			FitFullScreenHeight();
 		}
 		else if (e.PropertyName == nameof(DeviceGraphsViewModel.GraphPage))
 		{
-			GraphView.Source = _viewModel.GraphPage is { } html ? new HtmlWebViewSource { Html = html } : null;
+			var source = _viewModel.GraphPage is { } html ? new HtmlWebViewSource { Html = html } : null;
+			GraphView.Source = source;
+			if (_viewModel.IsFullScreen)
+			{
+				FullScreenGraphView.Source = _viewModel.GraphPage is { } fsHtml ? new HtmlWebViewSource { Html = fsHtml } : null;
+			}
 		}
+	}
+
+	private void ApplyFullScreenSource()
+	{
+		FullScreenGraphView.Source = _viewModel.IsFullScreen && _viewModel.GraphPage is { } html
+			? new HtmlWebViewSource { Html = html }
+			: null;
 	}
 
 	/// <summary>
@@ -112,6 +165,47 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 			// The graph's own shape: shorter once its legend is cropped for ours (#158).
 			GraphView.HeightRequest = GraphView.Width * _viewModel.GraphAspect;
 		}
+	}
+
+	private void FitFullScreenHeight()
+	{
+		if (Width <= 0 || Height <= 0)
+		{
+			return;
+		}
+
+		var clear = CoveredEdges.ForScrolling(this);
+		var safe = CoveredEdges.Of(this);
+		var availableWidth = Math.Max(160, Width - (32 + clear.Left + clear.Right) - 18);
+		var chromeHeight = (FullScreenHeader.Height > 0 ? FullScreenHeader.Height : 64)
+			+ (FullScreenBar.Height > 0 ? FullScreenBar.Height : 96)
+			+ 56 + Math.Max(safe.Bottom, clear.Bottom);
+		var maxHeight = Math.Max(140, Height - chromeHeight);
+		var aspect = _viewModel.GraphAspect > 0 ? _viewModel.GraphAspect : 0.52;
+		var naturalHeight = availableWidth * aspect;
+
+		if (naturalHeight > maxHeight)
+		{
+			var fittedWidth = Math.Max(160, maxHeight / aspect);
+			FullScreenGraphView.WidthRequest = fittedWidth;
+			FullScreenGraphView.HeightRequest = maxHeight;
+		}
+		else
+		{
+			FullScreenGraphView.WidthRequest = availableWidth;
+			FullScreenGraphView.HeightRequest = naturalHeight;
+		}
+	}
+
+	protected override bool OnBackButtonPressed()
+	{
+		if (_viewModel.IsFullScreen)
+		{
+			_viewModel.IsFullScreen = false;
+			return true;
+		}
+
+		return base.OnBackButtonPressed();
 	}
 
 	/// <summary>The app's own header, as every page (#142).</summary>
@@ -136,7 +230,10 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 #if IOS
 		TabBarButtons.Moved -= OnTabBarButtonsMoved;
 		TabBarButtons.Moved += OnTabBarButtonsMoved;
-		ShowGlass(force: true);
+		if (!_viewModel.IsFullScreen)
+		{
+			ShowGlass(force: true);
+		}
 		StopInsetAdjustment();
 #endif
 		PlaceControls();
@@ -144,14 +241,14 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 
 	private void OnThemeChanged(object? sender, AppThemeChangedEventArgs e) => UpdateTheme();
 
-    private void UpdateShowAllFallback()
-    {
-        var visible = _viewModel.SomeHidden;
+	private void UpdateShowAllFallback()
+	{
+		var visible = _viewModel.SomeHidden;
 #if IOS
-        visible &= !TabBarButtons.IsAvailable;
+		visible &= !TabBarButtons.IsAvailable;
 #endif
-        ShowAllButton.IsVisible = visible;
-    }
+		ShowAllButton.IsVisible = visible;
+	}
 
 	private void UpdateTheme()
 	{
@@ -179,7 +276,7 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 #if IOS
 	private void ShowGlass(bool force = false)
 	{
-		if (!_active || !TabBarButtons.IsAvailable) return;
+		if (!_active || _viewModel.IsFullScreen || !TabBarButtons.IsAvailable) return;
 		var showAll = _viewModel.SomeHidden;
 		if (!force && _glassShowsAll == showAll) return;
 		_glassShowsAll = showAll;
@@ -215,6 +312,19 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 		var right = 16 + clear.Right;
 		Header.Margin = new Thickness(left, 0, right, 0);
 		ContentColumn.Padding = new Thickness(left, 20, right, 24 + clear.Bottom);
+		FootFade.SetCoveredHeight(clear.Bottom);
+
+		var safe = CoveredEdges.Of(this);
+		FullScreenOverlay.Padding = new Thickness(
+			left,
+			12,
+			right,
+			12 + Math.Max(safe.Bottom, clear.Bottom));
+		if (_viewModel.IsFullScreen)
+		{
+			FitFullScreenHeight();
+		}
+
 		var wide = Width - left - right >= 800 && _viewModel.HasSeries;
 		var columns = wide ? 2 : 1;
 		if (GraphAndSeries.ColumnDefinitions.Count != columns)

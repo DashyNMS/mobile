@@ -69,10 +69,10 @@ public static partial class GraphHtml
             <!DOCTYPE html>
             <html><head>
             <meta http-equiv="Content-Security-Policy" content="{{ContentSecurityPolicy}}">
-            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
             <style>
-              html, body { margin: 0; padding: 0; background: {{background}}; }
-              img { display: block; width: 100%; height: auto; }
+              html, body { margin: 0; padding: 0; background: {{background}}; touch-action: none; user-select: none; -webkit-user-select: none; overflow: hidden; }
+              img { display: block; width: 100%; height: auto; pointer-events: none; -webkit-user-drag: none; }
             </style>
             </head><body><img alt="" src="data:image/svg+xml;base64,{{image}}"></body></html>
             """;
