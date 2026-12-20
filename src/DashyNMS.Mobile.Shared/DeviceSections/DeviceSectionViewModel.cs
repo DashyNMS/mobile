@@ -439,7 +439,8 @@ public sealed partial class DeviceSectionViewModel : ViewModelBase, IRefreshable
         }
 
         // Kept readings after a slow or failed sensor list say how old they are.
-        if (Section is DeviceSection.Sensors or DeviceSection.Transceivers)
+        if (Section is DeviceSection.Sensors or DeviceSection.Transceivers
+            || (Section == DeviceSection.Resources && _all.Any(g => g.Name == "PoE budget")))
         {
             ErrorMessage = _loader.SensorStatus;
         }

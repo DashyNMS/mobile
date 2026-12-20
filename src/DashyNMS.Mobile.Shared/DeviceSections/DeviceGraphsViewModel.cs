@@ -147,6 +147,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
     private IReadOnlyList<GraphType>? _deviceGraphs;
     private int _loadVersion;
     private int _targetVersion;
+    private int _statisticsGeneration;
     private int _selectionVersion;
     private int _loadedSelectionVersion = -1;
     private int _renderVersion;
@@ -506,6 +507,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
                 _sensors = null;
                 _ports = null;
                 _portStatistics.Clear();
+                ++_statisticsGeneration;
                 _deviceGraphs = null;
                 _targetsDeviceId = null;
                 ResetEventsForDeviceSwitch();
@@ -514,6 +516,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
             {
                 // Re-opening the same device refreshes port statistics rather than holding stale values forever.
                 _portStatistics.Clear();
+                ++_statisticsGeneration;
             }
             DeviceId = deviceId;
             _deviceName = deviceName;
@@ -536,6 +539,11 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
                     try
                     {
                         var ports = await _client.Ports.ListForDeviceAsync(deviceId);
+                        if (contextVersion != _targetVersion || DeviceId != deviceId)
+                        {
+                            return;
+                        }
+
                         _ports = ports;
                         targets.AddRange(ports.Where(p => !p.Deleted && !string.IsNullOrWhiteSpace(p.IfName))
                             .GroupBy(p => p.IfName, StringComparer.Ordinal).Select(g => g.First())
@@ -1470,13 +1478,14 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
     /// </summary>
     private async Task<PortStatisticsOutcome> LoadPortStatisticsAsync(string ifName)
     {
+        var generation = _statisticsGeneration;
         var port = await PortAsync(ifName);
         if (port is null)
         {
             return new PortStatisticsOutcome(null, PortDiscardsSummary.Unavailable("Port statistics could not be loaded."));
         }
 
-        if (_portStatistics.TryGetValue(port.PortId, out var cached))
+        if (generation == _statisticsGeneration && _portStatistics.TryGetValue(port.PortId, out var cached))
         {
             return cached;
         }
@@ -1488,7 +1497,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
             outcome = stats is not null
                 ? new PortStatisticsOutcome(stats, PortDiscardsSummary.From(stats))
                 : new PortStatisticsOutcome(null, PortDiscardsSummary.Unavailable("This port is no longer reported by LibreNMS.", port));
-            if (stats is not null)
+            if (stats is not null && generation == _statisticsGeneration)
             {
                 _portStatistics[port.PortId] = outcome;
             }
@@ -1497,7 +1506,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
         {
             outcome = new PortStatisticsOutcome(null, PortDiscardsSummary.Unavailable("Your account does not have permission to read port statistics.", port));
         }
-        catch (LibreNmsApiException)
+        catch (Exception ex) when (ex is LibreNmsApiException or HttpRequestException)
         {
             outcome = new PortStatisticsOutcome(null, PortDiscardsSummary.Unavailable("Port statistics could not be loaded.", port));
         }
@@ -1513,12 +1522,20 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
             return cached.FirstOrDefault(p => !p.Deleted && p.IfName == ifName);
         }
 
+        var deviceId = DeviceId;
+        var generation = _statisticsGeneration;
         try
         {
-            _ports = await _client.Ports.ListForDeviceAsync(DeviceId);
-            return _ports.FirstOrDefault(p => !p.Deleted && p.IfName == ifName);
+            var ports = await _client.Ports.ListForDeviceAsync(deviceId);
+            if (deviceId != DeviceId || generation != _statisticsGeneration)
+            {
+                return null;
+            }
+
+            _ports = ports;
+            return ports.FirstOrDefault(p => !p.Deleted && p.IfName == ifName);
         }
-        catch (LibreNmsApiException)
+        catch (Exception ex) when (ex is LibreNmsApiException or HttpRequestException)
         {
             return null;
         }

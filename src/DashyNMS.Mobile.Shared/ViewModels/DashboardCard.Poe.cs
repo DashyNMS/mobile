@@ -141,7 +141,10 @@ public sealed partial class DashboardCard
         PoeSwitchCount = allRows.Count;
         var totalWatts = allRows.Where(r => r.TotalUsedWatts is not null).Sum(r => r.TotalUsedWatts!.Value);
         var hasAnyWatts = allRows.Any(r => r.TotalUsedWatts is not null);
-        PoeTotalDrawText = hasAnyWatts ? FormatPoeWatts(totalWatts) : "—";
+        var anyMissingUsage = allRows.Any(r => r.TotalUsedWatts is null);
+        PoeTotalDrawText = hasAnyWatts
+            ? anyMissingUsage ? $"≥ {FormatPoeWatts(totalWatts)}" : FormatPoeWatts(totalWatts)
+            : "—";
 
         var peak = allRows.Where(r => r.PeakPercent is not null).Select(r => r.PeakPercent!.Value).DefaultIfEmpty(-1).Max();
         if (peak >= 0)
