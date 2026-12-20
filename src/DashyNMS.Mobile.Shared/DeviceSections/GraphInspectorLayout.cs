@@ -19,6 +19,7 @@ public enum GraphInspectorMode
 public enum GraphInspectorTab
 {
     Range,
+    Events,
     Series,
     Compare,
 }

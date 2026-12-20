@@ -97,6 +97,9 @@ public static class Routes
     /// <summary>Query attribute: the event type an Event log card's See all opens <see cref="Logs"/> on; empty for every type.</summary>
     public const string LogTypeParameter = "logtype";
 
+    /// <summary>Query attribute: true to open <see cref="Logs"/> on the alert log instead of the event log (#770).</summary>
+    public const string LogAlertsParameter = "logalerts";
+
     /// <summary>Graylog messages - every device's, or with <see cref="DeviceIdParameter"/> one device's.</summary>
     public const string Graylog = "graylog";
 

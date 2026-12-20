@@ -126,6 +126,13 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
     private readonly ILibreNmsClient _client;
     private readonly ISettingsStore? _settings;
     private readonly Func<TimeSpan, Action, IDisposable> _schedule;
+    private readonly TimeProvider _time;
+    private readonly TimeZoneInfo _zone;
+    private readonly IGraylogApi? _graylog;
+    private readonly Graylog.GraylogSetup? _graylogSetup;
+    private readonly IUnimusApi? _unimus;
+    private readonly Unimus.UnimusSetup? _unimusSetup;
+    private readonly INavigationService? _navigation;
     private readonly GraphImageCache _cache = new();
     private readonly Dictionary<(CoreGraphTarget Target, GraphTimeRange Range, GraphRequestSize Size), Task<GraphImage>> _sensorRequests = new();
 
@@ -198,9 +205,11 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(
         nameof(IsRangeTab),
+        nameof(IsEventsTab),
         nameof(IsSeriesTab),
         nameof(IsCompareTab),
         nameof(RangeTabAccessibleName),
+        nameof(EventsTabAccessibleName),
         nameof(SeriesTabAccessibleName),
         nameof(CompareTabAccessibleName))]
     private GraphInspectorTab _activeTab = GraphInspectorTab.Range;
@@ -227,12 +236,24 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
         ISettingsStore? settings = null,
         TimeProvider? time = null,
         TimeZoneInfo? zone = null,
-        Func<TimeSpan, Action, IDisposable>? schedule = null)
+        Func<TimeSpan, Action, IDisposable>? schedule = null,
+        IGraylogApi? graylog = null,
+        Graylog.GraylogSetup? graylogSetup = null,
+        IUnimusApi? unimus = null,
+        Unimus.UnimusSetup? unimusSetup = null,
+        INavigationService? navigation = null)
     {
         _client = client;
         _settings = settings;
+        _time = time ?? TimeProvider.System;
+        _zone = zone ?? TimeZoneInfo.Local;
         _schedule = schedule ?? GraphWindowNavigator.DefaultSchedule;
-        Window = new GraphWindowNavigator(GraphTimeRangePreset.Day, time, zone, schedule);
+        _graylog = graylog;
+        _graylogSetup = graylogSetup;
+        _unimus = unimus;
+        _unimusSetup = unimusSetup;
+        _navigation = navigation;
+        Window = new GraphWindowNavigator(GraphTimeRangePreset.Day, _time, _zone, schedule);
         Window.Moved += OnWindowMoved;
         Window.Changed += OnWindowChanged;
         Window.PropertyChanged += (_, e) =>
@@ -254,6 +275,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
         RangeChips = Ranges.Select(r => new GraphRangeChip(r) { IsSelected = r == _selectedRange }).ToList();
         _customRangeChip = new GraphRangeChip(null, "Custom");
         RangeBarChips = [.. RangeChips, _customRangeChip];
+        InitializeEvents();
     }
 
     private readonly GraphRangeChip _customRangeChip;
@@ -320,11 +342,15 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
 
     public bool IsRangeTab => ActiveTab == GraphInspectorTab.Range;
 
+    public bool IsEventsTab => ActiveTab == GraphInspectorTab.Events;
+
     public bool IsSeriesTab => ActiveTab == GraphInspectorTab.Series;
 
     public bool IsCompareTab => ActiveTab == GraphInspectorTab.Compare;
 
     public string RangeTabAccessibleName => $"Range tab. {(IsRangeTab ? "Selected" : "Not selected")}";
+
+    public string EventsTabAccessibleName => $"Events tab, {VisibleEvents.Count.ToString(CultureInfo.InvariantCulture)} events. {(IsEventsTab ? "Selected" : "Not selected")}";
 
     public string SeriesTabAccessibleName => $"Series tab. {(IsSeriesTab ? "Selected" : "Not selected")}";
 
@@ -434,6 +460,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
                 _sensors = null;
                 _deviceGraphs = null;
                 _targetsDeviceId = null;
+                ResetEventsForDeviceSwitch();
             }
             DeviceId = deviceId;
             _deviceName = deviceName;
@@ -473,6 +500,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
         finally { _loadingList = false; }
 
         if (SelectedTarget is { } target) await DisplayTargetAsync(target, graph);
+        _ = LoadEnabledEventsAsync();
     }
 
     /// <summary>Changes the graph target while retaining the range and per-target hidden series.</summary>
@@ -495,7 +523,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
         _raw = null;
         _comparedWith = null;
         _aggregateAxis = null;
-        PlotArea = GraphPlotArea.Whole;
+        SetPlotArea(null);
         _entries = null;
         Series.ReplaceAll([]);
         RaiseComparisonChanged();
@@ -748,7 +776,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
             _raw = null;
             _comparedWith = null;
             _aggregateAxis = null;
-            PlotArea = GraphPlotArea.Whole;
+            SetPlotArea(null);
             _entries = null;
             _loadedSize = null;
             _loadedSelectionVersion = -1;
@@ -806,7 +834,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
                 _raw = raw;
                 _comparedWith = comparedWith;
                 _aggregateAxis = GraphPlotArea.Find(raw);
-                PlotArea = _aggregateAxis ?? GraphPlotArea.Whole;
+                SetPlotArea(_aggregateAxis);
                 _entries = entries;
                 _loadedSize = size;
                 _loadedSelectionVersion = selectionVersion;
@@ -902,6 +930,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
             _inFlightIsResize = false;
             _failedSize = null;
             _preservePresentValues = false;
+            InvalidateEventsForWindowMove();
         }
     }
 
@@ -911,6 +940,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
         {
             ++_selectionVersion;
             _ = LoadGraphAsync(clearCurrent: false);
+            _ = LoadEnabledEventsAsync();
         }
     }
 
@@ -1000,7 +1030,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
             // Unnamed: LibreNMS's own legend stays, in the app's colours.
             Series.ReplaceAll([]);
             RaiseSeriesChanged();
-            PlotArea = _aggregateAxis ?? GraphPlotArea.Whole;
+            SetPlotArea(_aggregateAxis);
             Show(GraphSvgStyle.Restyle(raw, Palette, hidden: null, cropLegend: false, comparison: compared).Svg);
             return;
         }
@@ -1014,7 +1044,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
             _hidden.Clear();
             Series.ReplaceAll([]);
             RaiseSeriesChanged();
-            PlotArea = _aggregateAxis ?? GraphPlotArea.Whole;
+            SetPlotArea(_aggregateAxis);
             Show(GraphSvgStyle.Restyle(raw, Palette, hidden: null, cropLegend: false, comparison: compared).Svg);
             return;
         }
@@ -1045,7 +1075,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
                 {
                     if (current())
                     {
-                        PlotArea = _aggregateAxis ?? GraphPlotArea.Whole;
+                        SetPlotArea(_aggregateAxis);
                         Show(styled.Svg);
                     }
 
@@ -1058,7 +1088,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
                     return;
                 }
 
-                PlotArea = GraphPlotArea.Find(single) ?? GraphPlotArea.Whole;
+                SetPlotArea(GraphPlotArea.Find(single));
                 Show(GraphSvgStyle.Restyle(single, Palette with { Accent = colour }).Svg);
                 return;
             }
@@ -1072,7 +1102,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
                 // even when the optional single-sensor request fails.
                 if (current())
                 {
-                    PlotArea = _aggregateAxis ?? GraphPlotArea.Whole;
+                    SetPlotArea(_aggregateAxis);
                     Show(styled.Svg);
                 }
 
@@ -1082,7 +1112,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
 
         if (current())
         {
-            PlotArea = _aggregateAxis ?? GraphPlotArea.Whole;
+            SetPlotArea(_aggregateAxis);
             Show(styled.Svg);
         }
     }
