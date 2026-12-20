@@ -58,7 +58,23 @@ public sealed class CountsTests
         await vm.MaintenanceCounted;
 
         Assert.Equal((1, 1, 1, 1), (vm.DevicesUp, vm.DevicesDown, vm.DevicesMaintenance, vm.DevicesInactive));
+        Assert.Equal("4 total", vm.DevicesTotalText);
         await _client.Devices.DidNotReceive().IsUnderMaintenanceAsync(4, Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Devices_total_does_not_double_count_a_down_device_in_maintenance()
+    {
+        DashboardLayout.Add(_appSettings, DashboardLayout.DeviceStatus);
+        _client.Devices.IsUnderMaintenanceAsync(3, Arg.Any<CancellationToken>()).Returns(true);
+        var vm = NewDashboard();
+
+        await vm.RefreshCommand.ExecuteAsync(null);
+        await vm.MaintenanceCounted;
+
+        Assert.Equal(1, vm.DevicesDown);
+        Assert.Equal(1, vm.DevicesMaintenance);
+        Assert.Equal("4 total", vm.DevicesTotalText);
     }
 
     [Theory]

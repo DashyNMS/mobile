@@ -323,16 +323,13 @@ public sealed partial class DashboardViewModel : ViewModelBase, IRefreshable
 
     /// <summary>Up and not in a maintenance window - maintenance is counted on its own, as on the Devices tab.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DevicesTotalText))]
     private int _devicesUp;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DevicesTotalText))]
     private int _devicesDown;
 
     /// <summary>In a maintenance window (#33) - filled in after the rest, since it's one request per device.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DevicesTotalText))]
     private int _devicesMaintenance;
 
     /// <summary>
@@ -344,8 +341,12 @@ public sealed partial class DashboardViewModel : ViewModelBase, IRefreshable
 
     /// <summary>Disabled plus ignored - not being watched either way.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(DevicesTotalText))]
     private int _devicesInactive;
+
+    /// <summary>Total fetched devices, avoiding double-counting when a down device is also in maintenance.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DevicesTotalText))]
+    private int _devicesTotal;
 
     [ObservableProperty]
     private int _criticalAlerts;
@@ -366,7 +367,7 @@ public sealed partial class DashboardViewModel : ViewModelBase, IRefreshable
     public bool HasLastUpdated => LastUpdated is not null;
 
     public string DevicesTotalText =>
-        HasLastUpdated ? $"{DevicesUp + DevicesDown + DevicesMaintenance + DevicesInactive} total" : string.Empty;
+        HasLastUpdated ? $"{DevicesTotal} total" : string.Empty;
 
     public string CheckedText =>
         LastUpdated is { } updated ? $"Checked {updated:HH:mm}"
@@ -632,6 +633,7 @@ public sealed partial class DashboardViewModel : ViewModelBase, IRefreshable
         await Task.WhenAll(devicesTask, alertsTask);
 
         var devices = devicesTask.Result;
+        DevicesTotal = devices.Count;
         DevicesDown = devices.Count(d => d.ReportedState == DeviceState.Down);
         DevicesInactive = devices.Count(d => d.ReportedState is DeviceState.Disabled or DeviceState.Ignored);
         CountUp(devices, _maintenanceIds);
