@@ -2,7 +2,7 @@
 
 ## Schedule maintenance
 
-1. Open a device and choose **Maintenance**. For several devices, press and hold one in **Devices**, tick the others, then choose **Maintenance** in the bar.
+1. Open a device and choose **Maintenance** (labelled **Maintain** in the compact phone strip). For several devices, press and hold one in **Devices**, tick the others, then choose **Maintenance** in the bar.
 2. Leave **Start now** on, or turn it off and choose a date and time. Times use the LibreNMS server's own clock.
 3. Choose how long maintenance lasts.
 4. Under **Alerts during maintenance**, choose **Skip alerts**, **Mute alerts** or **Run alerts as normal**.

@@ -28,9 +28,17 @@ public sealed partial class DeviceDetailViewModel : ViewModelBase, IRefreshable
     private readonly Unimus.UnimusSetup? _unimus;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Title), nameof(StateText), nameof(State), nameof(UptimeText), nameof(Properties), nameof(PinText), nameof(FreshnessText), nameof(Subtitle), nameof(TypeText))]
+    [NotifyPropertyChangedFor(nameof(Title), nameof(StateText), nameof(State), nameof(UptimeText), nameof(Properties), nameof(VisibleProperties), nameof(HiddenPropertyCount), nameof(HasHiddenProperties), nameof(MorePropertiesText), nameof(PinText), nameof(FreshnessText), nameof(Subtitle), nameof(TypeText))]
     [NotifyCanExecuteChangedFor(nameof(TogglePinCommand), nameof(RediscoverCommand), nameof(ScheduleMaintenanceCommand), nameof(OpenSshCommand), nameof(OpenTelnetCommand))]
     private Device? _device;
+
+    /// <summary>
+    /// Whether secondary device metadata rows (serial, OID, discovery times,
+    /// description) are expanded inside the Device card (#790).
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(VisibleProperties), nameof(HiddenPropertyCount), nameof(HasHiddenProperties), nameof(MorePropertiesText))]
+    private bool _showAllProperties;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PinText))]
@@ -387,6 +395,54 @@ public sealed partial class DeviceDetailViewModel : ViewModelBase, IRefreshable
         }
     }
 
+    private static readonly HashSet<string> PrimaryPropertyLabels = new(StringComparer.Ordinal)
+    {
+        "Also known as",
+        "IP address",
+        "Operating system",
+        "Hardware",
+        "Location",
+        "Groups",
+    };
+
+    /// <summary>Maximum key facts shown when secondary metadata is collapsed (#790).</summary>
+    internal const int CollapsedPropertyLimit = 5;
+
+    /// <summary>
+    /// Key device facts when collapsed, or every property when expanded (#790),
+    /// keeping live telemetry reachable above the fold on phones and tablets.
+    /// </summary>
+    public IReadOnlyList<DeviceProperty> VisibleProperties
+    {
+        get
+        {
+            var all = Properties;
+            if (ShowAllProperties || all.Count <= CollapsedPropertyLimit)
+            {
+                return all;
+            }
+
+            var primary = all.Where(p => PrimaryPropertyLabels.Contains(p.Key)).Take(CollapsedPropertyLimit).ToList();
+            return primary.Count > 0 ? primary : all.Take(CollapsedPropertyLimit).ToList();
+        }
+    }
+
+    /// <summary>How many secondary metadata rows are hidden while collapsed.</summary>
+    public int HiddenPropertyCount => Math.Max(0, Properties.Count - VisibleProperties.Count);
+
+    /// <summary>Whether the Device card has secondary rows to toggle.</summary>
+    public bool HasHiddenProperties => Properties.Count > CollapsedPropertyLimit;
+
+    /// <summary>Toggle button label for the Device card's secondary metadata.</summary>
+    public string MorePropertiesText => ShowAllProperties
+        ? "Show fewer details"
+        : HiddenPropertyCount == 1
+            ? "Show 1 more detail"
+            : $"Show {HiddenPropertyCount.ToString("N0", CultureInfo.CurrentCulture)} more details";
+
+    [RelayCommand]
+    private void ToggleAllProperties() => ShowAllProperties = !ShowAllProperties;
+
     // ------------------------------------------------------------ ping
 
     /// <summary>Set by the page from the phone's theme, for the ping graph.</summary>
@@ -493,6 +549,10 @@ public sealed partial class DeviceDetailViewModel : ViewModelBase, IRefreshable
         }
 
         OnPropertyChanged(nameof(Properties));
+        OnPropertyChanged(nameof(VisibleProperties));
+        OnPropertyChanged(nameof(HiddenPropertyCount));
+        OnPropertyChanged(nameof(HasHiddenProperties));
+        OnPropertyChanged(nameof(MorePropertiesText));
     }
 
     public BulkObservableCollection<AlertItem> Alerts { get; } = new();
@@ -532,8 +592,9 @@ public sealed partial class DeviceDetailViewModel : ViewModelBase, IRefreshable
     {
         if (deviceId != DeviceId)
         {
-            // The last device's window says nothing about this one.
+            // The last device's window and expanded metadata state say nothing about this one.
             IsUnderMaintenance = false;
+            ShowAllProperties = false;
         }
 
         DeviceId = deviceId;

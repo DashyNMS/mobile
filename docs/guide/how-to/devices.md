@@ -25,8 +25,9 @@ Press and hold a device, then tick the others. Use **Pin**, **Unpin**, **Redisco
 Tap a device to open it. Its page starts with:
 
 - its name, state, hardware, operating system and IP address;
-- **Rediscover**, **Maintenance**, **SSH** and **Telnet** (SSH and Telnet open in whichever app on your phone handles those links);
-- 30-day availability, uptime, ports up and active alerts.
+- **Rediscover**, **Maintenance** (labelled **Maintain** in the compact phone strip), **SSH** and **Telnet** (SSH and Telnet open in whichever app on your phone handles those links);
+- 30-day availability, uptime, ports up and active alerts;
+- the **Device** card with key facts first (choose **Show more details** to expand serial number, object ID, polling times and description).
 
 ![Device detail page for core-sw-01 showing actions and status tiles](../images/device-detail.png)
 
