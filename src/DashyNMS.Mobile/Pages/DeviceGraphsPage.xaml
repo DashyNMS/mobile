@@ -65,12 +65,19 @@
                     <Label Style="{StaticResource Caption}" Text="{Binding ComparedText}" IsVisible="{Binding IsCompared}" LineBreakMode="WordWrap" />
                 </VerticalStackLayout>
 
-                <!-- Graph canvas: sits directly on the page background and requests SVG at this measured size. -->
+                <!-- Graph canvas + plot-aligned event rail: grouped together so the rail always hugs the time axis. -->
                 <Grid x:Name="GraphFrame" Grid.Row="2" SafeAreaEdges="None">
-                    <controls:GraphGestureSurface x:Name="GraphGestures" HorizontalOptions="Center" VerticalOptions="Center">
-                        <WebView x:Name="GraphView" HorizontalOptions="Center" VerticalOptions="Center"
-                                 BackgroundColor="Transparent" InputTransparent="True" />
-                    </controls:GraphGestureSurface>
+                    <VerticalStackLayout HorizontalOptions="Center" VerticalOptions="Center" Spacing="4" SafeAreaEdges="None">
+                        <controls:GraphGestureSurface x:Name="GraphGestures" HorizontalOptions="Center" VerticalOptions="Center">
+                            <WebView x:Name="GraphView" HorizontalOptions="Center" VerticalOptions="Center"
+                                     BackgroundColor="Transparent" InputTransparent="True" />
+                        </controls:GraphGestureSurface>
+
+                        <!-- Option A: dedicated plot-aligned event marker rail beneath the time axis (#770). -->
+                        <controls:GraphEventRail x:Name="EventRail"
+                                                 HorizontalOptions="Center"
+                                                 IsVisible="{Binding ShowEventRail}" />
+                    </VerticalStackLayout>
 
                     <ActivityIndicator x:Name="BusySpinner" IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}"
                                        HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True" />
@@ -137,9 +144,9 @@
                         </Button>
                     </Grid>
 
-                    <!-- Compact mode segmented tabs: Range, Series, Compare (when supported). -->
+                    <!-- Compact mode segmented tabs: Range, Events, Series, Compare (when supported). -->
                     <Border x:Name="TabBarBorder" Grid.Row="1" Style="{StaticResource SegmentBar}" Margin="16,0,16,6" SafeAreaEdges="None">
-                        <FlexLayout Direction="Row" Wrap="NoWrap" AlignItems="Stretch" SafeAreaEdges="None">
+                        <FlexLayout Direction="Row" Wrap="Wrap" AlignItems="Stretch" SafeAreaEdges="None">
                             <Button FlexLayout.Grow="1" Style="{StaticResource Segment}"
                                     Text="Range" HeightRequest="-1" MinimumHeightRequest="44" Padding="8,6"
                                     Command="{Binding SelectTabCommand}"
@@ -147,6 +154,19 @@
                                     SemanticProperties.Description="{Binding RangeTabAccessibleName}">
                                 <Button.Triggers>
                                     <DataTrigger TargetType="Button" Binding="{Binding IsRangeTab}" Value="True">
+                                        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}" />
+                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextLight}, Dark={StaticResource TextDark}}" />
+                                    </DataTrigger>
+                                </Button.Triggers>
+                            </Button>
+
+                            <Button FlexLayout.Grow="1" Style="{StaticResource Segment}"
+                                    Text="{Binding EventsTabLabel}" HeightRequest="-1" MinimumHeightRequest="44" Padding="8,6"
+                                    Command="{Binding SelectTabCommand}"
+                                    CommandParameter="{x:Static sections:GraphInspectorTab.Events}"
+                                    SemanticProperties.Description="{Binding EventsTabAccessibleName}">
+                                <Button.Triggers>
+                                    <DataTrigger TargetType="Button" Binding="{Binding IsEventsTab}" Value="True">
                                         <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}" />
                                         <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextLight}, Dark={StaticResource TextDark}}" />
                                     </DataTrigger>
@@ -302,6 +322,220 @@
                                             </DataTrigger>
                                         </Button.Triggers>
                                     </Button>
+                                </VerticalStackLayout>
+
+                                <!-- Events section (#770): selected detail, source toggles, category filters, coverage notice and time-ordered list. -->
+                                <VerticalStackLayout x:Name="EventsSection" Spacing="8" SafeAreaEdges="None">
+                                    <Label x:Name="EventsSectionHeader" Style="{StaticResource InspectorSectionTitle}" Text="Events"
+                                           SemanticProperties.HeadingLevel="Level2" />
+
+                                    <!-- Selected marker detail card pinned to the top of Events so tapping a rail marker reveals it immediately. -->
+                                    <Border IsVisible="{Binding HasSelectedEvent}"
+                                            BackgroundColor="{AppThemeBinding Light={StaticResource BackgroundLight}, Dark={StaticResource BackgroundDark}}"
+                                            Stroke="{StaticResource PrimaryStroke}"
+                                            StrokeThickness="1"
+                                            StrokeShape="RoundRectangle 12"
+                                            Padding="12,10"
+                                            SafeAreaEdges="None">
+                                        <VerticalStackLayout Spacing="6" SafeAreaEdges="None">
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                <Label Text="{Binding SelectedEvent.DetailHeaderText}" Style="{StaticResource Faint}" VerticalOptions="Center" LineBreakMode="WordWrap" />
+                                                <Button Grid.Column="1" Text="Close" Style="{StaticResource LinkButton}"
+                                                        MinimumHeightRequest="44" MinimumWidthRequest="44"
+                                                        Command="{Binding ClearSelectedEventCommand}"
+                                                        SemanticProperties.Description="Close selected event detail" />
+                                            </Grid>
+
+                                            <Label Text="{Binding SelectedEvent.Title}" FontSize="15" FontFamily="BodySemibold" LineBreakMode="WordWrap" />
+                                            <Label Text="{Binding SelectedEvent.MetaText}" Style="{StaticResource Caption}" LineBreakMode="WordWrap" />
+
+                                            <FlexLayout Direction="Row" Wrap="Wrap" AlignItems="Center" JustifyContent="SpaceBetween" SafeAreaEdges="None">
+                                                <HorizontalStackLayout Spacing="6" IsVisible="{Binding HasClusterNavigation}" VerticalOptions="Center">
+                                                    <Button Text="‹" Style="{StaticResource LegendOnlyButton}" MinimumHeightRequest="44" MinimumWidthRequest="44"
+                                                            Command="{Binding PreviousClusterEventCommand}"
+                                                            SemanticProperties.Description="Previous event in cluster" />
+                                                    <Label Text="{Binding ClusterPositionText}" Style="{StaticResource Caption}" VerticalOptions="Center" />
+                                                    <Button Text="›" Style="{StaticResource LegendOnlyButton}" MinimumHeightRequest="44" MinimumWidthRequest="44"
+                                                            Command="{Binding NextClusterEventCommand}"
+                                                            SemanticProperties.Description="Next event in cluster" />
+                                                </HorizontalStackLayout>
+
+                                                <Button Text="{Binding SelectedEvent.RelatedActionLabel}"
+                                                        Style="{StaticResource LinkButton}"
+                                                        IsVisible="{Binding SelectedEvent.HasRelatedAction}"
+                                                        MinimumHeightRequest="44"
+                                                        Command="{Binding SelectedEvent.OpenRelatedCommand}"
+                                                        SemanticProperties.Description="{Binding SelectedEvent.RelatedActionLabel}" />
+                                            </FlexLayout>
+                                        </VerticalStackLayout>
+                                    </Border>
+
+                                    <!-- Independent source selector: LibreNMS (default on), Graylog and Unimus. -->
+                                    <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never" SafeAreaEdges="None">
+                                        <HorizontalStackLayout Spacing="6" BindableLayout.ItemsSource="{Binding EventSourceChips}" SafeAreaEdges="None">
+                                            <BindableLayout.ItemTemplate>
+                                                <DataTemplate x:DataType="sections:GraphEventSourceChip">
+                                                    <Button Style="{StaticResource GraphActionChip}"
+                                                            Margin="0"
+                                                            Text="{Binding Label}"
+                                                            IsEnabled="{Binding IsAvailable}"
+                                                            SemanticProperties.Description="{Binding AccessibleName}"
+                                                            Command="{Binding ToggleCommand}">
+                                                        <Button.Triggers>
+                                                            <DataTrigger TargetType="Button" Binding="{Binding IsEnabled}" Value="True">
+                                                                <Setter Property="BackgroundColor" Value="{StaticResource PrimaryTint}" />
+                                                                <Setter Property="BorderColor" Value="{StaticResource PrimaryStroke}" />
+                                                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource PrimaryTextLight}, Dark={StaticResource PrimaryTextDark}}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger TargetType="Button" Binding="{Binding HasWarning}" Value="True">
+                                                                <Setter Property="BackgroundColor" Value="{StaticResource WarningTint}" />
+                                                                <Setter Property="BorderColor" Value="{StaticResource WarningStroke}" />
+                                                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource WarningTextLight}, Dark={StaticResource WarningTextDark}}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger TargetType="Button" Binding="{Binding HasError}" Value="True">
+                                                                <Setter Property="BackgroundColor" Value="{StaticResource CriticalTint}" />
+                                                                <Setter Property="BorderColor" Value="{StaticResource CriticalStroke}" />
+                                                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource CriticalTextLight}, Dark={StaticResource CriticalTextDark}}" />
+                                                            </DataTrigger>
+                                                        </Button.Triggers>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </BindableLayout.ItemTemplate>
+                                        </HorizontalStackLayout>
+                                    </ScrollView>
+
+                                    <!-- Category filter chips. -->
+                                    <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never" SafeAreaEdges="None">
+                                        <HorizontalStackLayout Spacing="6" BindableLayout.ItemsSource="{Binding EventCategoryChips}" SafeAreaEdges="None">
+                                            <BindableLayout.ItemTemplate>
+                                                <DataTemplate x:DataType="sections:GraphEventCategoryChip">
+                                                    <Button Style="{StaticResource GraphActionChip}"
+                                                            Margin="0"
+                                                            Text="{Binding Label}"
+                                                            SemanticProperties.Description="{Binding AccessibleName}"
+                                                            Command="{Binding ToggleCommand}">
+                                                        <Button.Triggers>
+                                                            <DataTrigger TargetType="Button" Binding="{Binding IsSelected}" Value="True">
+                                                                <Setter Property="BackgroundColor" Value="{StaticResource PrimaryTint}" />
+                                                                <Setter Property="BorderColor" Value="{StaticResource PrimaryStroke}" />
+                                                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource PrimaryTextLight}, Dark={StaticResource PrimaryTextDark}}" />
+                                                            </DataTrigger>
+                                                        </Button.Triggers>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </BindableLayout.ItemTemplate>
+                                        </HorizontalStackLayout>
+                                    </ScrollView>
+
+                                    <!-- Uncertain plot alignment notice: time-ordered list stays fully usable. -->
+                                    <Border IsVisible="{Binding IsPlotAlignmentUncertain}"
+                                            BackgroundColor="{StaticResource WarningTint}"
+                                            Stroke="{StaticResource WarningStroke}"
+                                            StrokeThickness="1"
+                                            StrokeShape="RoundRectangle 12"
+                                            Padding="10,8"
+                                            SafeAreaEdges="None">
+                                        <Label Text="Plot alignment is unavailable for this graph — showing events in time order."
+                                               FontSize="13"
+                                               TextColor="{AppThemeBinding Light={StaticResource WarningTextLight}, Dark={StaticResource WarningTextDark}}"
+                                               LineBreakMode="WordWrap" />
+                                    </Border>
+
+                                    <!-- Partial coverage or independent integration failure notice. -->
+                                    <Border IsVisible="{Binding HasCoverageNotice}"
+                                            BackgroundColor="{StaticResource WarningTint}"
+                                            Stroke="{StaticResource WarningStroke}"
+                                            StrokeThickness="1"
+                                            StrokeShape="RoundRectangle 12"
+                                            Padding="10,8"
+                                            SafeAreaEdges="None">
+                                        <Label Text="{Binding CoverageNotice}"
+                                               FontSize="13"
+                                               TextColor="{AppThemeBinding Light={StaticResource WarningTextLight}, Dark={StaticResource WarningTextDark}}"
+                                               LineBreakMode="WordWrap" />
+                                    </Border>
+
+                                    <!-- Time-ordered event list (newest first). -->
+                                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding VisibleEvents}" IsVisible="{Binding HasEvents}" SafeAreaEdges="None">
+                                        <BindableLayout.ItemTemplate>
+                                            <DataTemplate x:DataType="sections:GraphEventItem">
+                                                <VerticalStackLayout Spacing="0">
+                                                    <Border StrokeThickness="0"
+                                                            StrokeShape="RoundRectangle 10"
+                                                            BackgroundColor="Transparent"
+                                                            Padding="4,0"
+                                                            SafeAreaEdges="None">
+                                                        <Border.Triggers>
+                                                            <DataTrigger TargetType="Border" Binding="{Binding IsSelected}" Value="True">
+                                                                <Setter Property="BackgroundColor" Value="{StaticResource PrimaryTint}" />
+                                                            </DataTrigger>
+                                                        </Border.Triggers>
+                                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" MinimumHeightRequest="48">
+                                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" Padding="4,10" MinimumHeightRequest="48">
+                                                                <Grid Grid.ColumnSpan="2" ColumnDefinitions="Auto,*" ColumnSpacing="10"
+                                                                      InputTransparent="True" AutomationProperties.ExcludedWithChildren="True">
+                                                                    <BoxView WidthRequest="8" HeightRequest="8" CornerRadius="4" VerticalOptions="Start" Margin="0,5,0,0"
+                                                                             Color="{StaticResource InactiveColor}">
+                                                                        <BoxView.Triggers>
+                                                                            <DataTrigger TargetType="BoxView" Binding="{Binding IsCritical}" Value="True">
+                                                                                <Setter Property="Color" Value="{StaticResource CriticalColor}" />
+                                                                            </DataTrigger>
+                                                                            <DataTrigger TargetType="BoxView" Binding="{Binding IsWarning}" Value="True">
+                                                                                <Setter Property="Color" Value="{StaticResource WarningColor}" />
+                                                                            </DataTrigger>
+                                                                            <DataTrigger TargetType="BoxView" Binding="{Binding IsOk}" Value="True">
+                                                                                <Setter Property="Color" Value="{StaticResource OkColor}" />
+                                                                            </DataTrigger>
+                                                                            <DataTrigger TargetType="BoxView" Binding="{Binding IsInfo}" Value="True">
+                                                                                <Setter Property="Color" Value="{StaticResource MaintenanceColor}" />
+                                                                            </DataTrigger>
+                                                                        </BoxView.Triggers>
+                                                                    </BoxView>
+                                                                    <VerticalStackLayout Grid.Column="1" Spacing="2">
+                                                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                                            <Label Text="{Binding Title}" FontSize="14" FontFamily="BodySemibold" LineBreakMode="WordWrap" />
+                                                                            <Label Grid.Column="1" Text="{Binding TimeText}" Style="{StaticResource Faint}" VerticalOptions="Start" />
+                                                                        </Grid>
+                                                                        <Label Text="{Binding MetaText}" Style="{StaticResource Caption}" LineBreakMode="WordWrap" />
+                                                                    </VerticalStackLayout>
+                                                                </Grid>
+                                                                <Button Grid.ColumnSpan="2" Text="" BackgroundColor="Transparent" BorderWidth="0" Padding="0"
+                                                                        MinimumHeightRequest="48" MinimumWidthRequest="44"
+                                                                        SemanticProperties.Description="{Binding AccessibleName}"
+                                                                        Command="{Binding SelectCommand}">
+                                                                    <Button.Style><Style TargetType="Button" /></Button.Style>
+                                                                    <VisualStateManager.VisualStateGroups>
+                                                                        <VisualStateGroup Name="CommonStates">
+                                                                            <VisualState Name="Normal" />
+                                                                            <VisualState Name="Focused">
+                                                                                <VisualState.Setters><Setter Property="BackgroundColor" Value="{StaticResource PrimaryTint}" /></VisualState.Setters>
+                                                                            </VisualState>
+                                                                            <VisualState Name="Pressed">
+                                                                                <VisualState.Setters><Setter Property="BackgroundColor" Value="{StaticResource PrimaryTint}" /></VisualState.Setters>
+                                                                            </VisualState>
+                                                                        </VisualStateGroup>
+                                                                    </VisualStateManager.VisualStateGroups>
+                                                                </Button>
+                                                            </Grid>
+                                                            <Button Grid.Column="1" Text="Open" Style="{StaticResource LinkButton}"
+                                                                    IsVisible="{Binding HasRelatedAction}"
+                                                                    MinimumHeightRequest="44" MinimumWidthRequest="44"
+                                                                    VerticalOptions="Center"
+                                                                    Command="{Binding OpenRelatedCommand}"
+                                                                    SemanticProperties.Description="{Binding RelatedActionLabel}" />
+                                                        </Grid>
+                                                    </Border>
+                                                    <BoxView Style="{StaticResource Divider}" />
+                                                </VerticalStackLayout>
+                                            </DataTemplate>
+                                        </BindableLayout.ItemTemplate>
+                                    </VerticalStackLayout>
+
+                                    <Label Style="{StaticResource Caption}"
+                                           Text="{Binding EventsEmptyText}"
+                                           IsVisible="{Binding HasNoEvents}"
+                                           LineBreakMode="WordWrap"
+                                           Margin="0,4,0,0" />
                                 </VerticalStackLayout>
 
                                 <!-- Compare and Series stacked together so hidden Compare adds no phantom spacing above Series. -->

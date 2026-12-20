@@ -79,6 +79,12 @@ public partial class LogsPage : ContentPage, IQueryAttributable, IDetailHost, IS
 		{
 			_viewModel.ShowEventType(type as string);
 		}
+
+		// Graph alert-log event link (#770): open directly on the alert log.
+		if (query.TryGetValue(Routes.LogAlertsParameter, out var showAlerts) && showAlerts is true)
+		{
+			_viewModel.ShowingEventLog = false;
+		}
 	}
 
 	/// <summary>An entry tapped with room beside the list (#88) opens there.</summary>

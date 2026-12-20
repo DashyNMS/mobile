@@ -20,7 +20,16 @@ A port's state, speed and traffic come from LibreNMS's last poll. A dash means L
 
 ![Port traffic graph for Te1/0/1 on core-sw-01](../images/port-graph.png)
 
-Graphs request their image at the size of the graph frame so axis labels stay readable across phones, foldables and tablets. On phones, controls sit in a docked inspector below the graph with **Range**, **Series** and **Compare** tabs; drag or tap the handle at the top of the panel to collapse it for a larger graph. On medium widths (such as an unfolded foldable in portrait), Range sits beside Compare and Series without tabs. On tablets and wide screens, all controls sit in a scrolling column beside the graph.
+Graphs request their image at the size of the graph frame so axis labels stay readable across phones, foldables and tablets. On phones, controls sit in a docked inspector below the graph with **Range**, **Events**, **Series** and **Compare** tabs; drag or tap the handle at the top of the panel to collapse it for a larger graph. On medium widths (such as an unfolded foldable in portrait), Range and Events sit beside Compare and Series without tabs. On tablets and wide screens, all controls sit in a scrolling column beside the graph.
+
+## Inspect events beside a graph
+
+1. Open any device or port graph. LibreNMS event log, alert log and outage markers load automatically for the active time window and appear in a marker rail beneath the time axis.
+2. Crowded markers merge into a numbered badge. Tap a marker or badge on the rail to highlight its timestamp on the graph, inspect its details and step through grouped events.
+3. Open **Events** in the inspector to toggle **LibreNMS**, **Graylog** or **Unimus** independently (when configured in Settings) and filter by category (**Alerts**, **Availability**, **Reboots**, **Interfaces**, **Sensors**, **Config** and **Logs**).
+4. Tap **Open in Logs**, **Open in Graylog** or **Open backups** on an event to jump straight to the related log or backup list for that device.
+
+When a graph does not expose a recognisable time axis, DashyNMS hides the rail and shows the same events in a time-ordered list instead. If a source reaches its read limit, is denied permission or fails to respond, DashyNMS labels the partial coverage while keeping events from healthy sources visible. Switching to another device clears all markers.
 
 Graphs with several lines list their series under **Series**. Tap a series to hide or show it, choose **Only** (or press and hold it) to isolate that series, and choose **Show all** to bring the rest back. When viewing a historical window, live current readings are omitted so they are not mistaken for values from the past.
 

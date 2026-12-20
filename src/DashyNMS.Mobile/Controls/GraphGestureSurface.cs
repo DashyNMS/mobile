@@ -94,11 +94,29 @@ public sealed class GraphGestureSurface : Grid
     /// <summary>Binds this gesture surface to its owning view model and graph view.</summary>
     public void Attach(DeviceGraphsViewModel viewModel, View graphHost)
     {
+        if (_viewModel is not null)
+        {
+            _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        }
+
         _viewModel = viewModel;
+        _viewModel.PropertyChanged += OnViewModelPropertyChanged;
         _graphHost = graphHost;
         if (!Children.Contains(_overlay))
         {
             Children.Add(_overlay);
+        }
+
+        _overlay.Invalidate();
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(DeviceGraphsViewModel.SelectedMarkerShare)
+            or nameof(DeviceGraphsViewModel.PlotArea)
+            or nameof(DeviceGraphsViewModel.HasReliablePlotArea))
+        {
+            _overlay.Invalidate();
         }
     }
 
@@ -242,7 +260,25 @@ public sealed class GraphGestureSurface : Grid
     {
         public void Draw(ICanvas canvas, RectF dirtyRect)
         {
-            if (!owner._isDragging || owner._viewModel?.IsSelectionMode != true || dirtyRect.Width <= 0)
+            if (dirtyRect.Width <= 0 || dirtyRect.Height <= 0)
+            {
+                return;
+            }
+
+            var accent = ResolveAccent();
+
+            // Option A: subtle vertical hairline over the plot ONLY when an event marker is selected.
+            if (owner._viewModel?.SelectedMarkerShare is { } markerShare && double.IsFinite(markerShare))
+            {
+                var mx = Math.Clamp((float)(dirtyRect.Width * markerShare), 0, dirtyRect.Width);
+                canvas.StrokeColor = accent.WithAlpha(0.85f);
+                canvas.StrokeSize = 1.5f;
+                canvas.StrokeDashPattern = [4f, 3f];
+                canvas.DrawLine(mx, 0, mx, dirtyRect.Height);
+                canvas.StrokeDashPattern = null;
+            }
+
+            if (!owner._isDragging || owner._viewModel?.IsSelectionMode != true)
             {
                 return;
             }
@@ -256,7 +292,6 @@ public sealed class GraphGestureSurface : Grid
                 return;
             }
 
-            var accent = ResolveAccent();
             canvas.FillColor = accent.WithAlpha(0.18f);
             canvas.FillRectangle(x1, 0, x2 - x1, dirtyRect.Height);
 

@@ -31,8 +31,10 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 		BindingContext = _viewModel = viewModel;
 		_viewModel.DarkTheme = Application.Current?.RequestedTheme == AppTheme.Dark;
 		_viewModel.PropertyChanged += OnViewModelChanged;
+		_viewModel.MarkerActivated += OnMarkerActivated;
 
 		GraphGestures.Attach(_viewModel, GraphView);
+		EventRail.Attach(_viewModel);
 
 		GraphFrame.SizeChanged += (_, _) => OnGraphFrameSizeChanged();
 		WorkspaceGrid.SizeChanged += (_, _) => PlaceControls();
@@ -121,7 +123,8 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 			ApplyDockedHeight(animate: !ReducedMotion.IsOn);
 			ApplySectionVisibility();
 		}
-		else if (e.PropertyName == nameof(DeviceGraphsViewModel.GraphAspect))
+		else if (e.PropertyName is nameof(DeviceGraphsViewModel.GraphAspect)
+			or nameof(DeviceGraphsViewModel.ShowEventRail))
 		{
 			FitGraphToFrame();
 		}
@@ -130,6 +133,27 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 			GraphView.Source = _viewModel.GraphPage is { } html ? new HtmlWebViewSource { Html = html } : null;
 			FitGraphToFrame();
 		}
+	}
+
+	private void OnMarkerActivated(object? sender, EventArgs e)
+	{
+		if (!_active)
+		{
+			return;
+		}
+
+		var animate = !ReducedMotion.IsOn;
+		Dispatcher.Dispatch(() =>
+		{
+			if (_appliedMode == GraphInspectorMode.CompactTabbed)
+			{
+				_ = InspectorScroll.ScrollToAsync(0, 0, animated: animate);
+			}
+			else
+			{
+				_ = InspectorScroll.ScrollToAsync(EventsSection, ScrollToPosition.Start, animated: animate);
+			}
+		});
 	}
 
 	/// <summary>
@@ -156,7 +180,8 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 	private void FitGraphToFrame()
 	{
 		var availableWidth = GraphFrame.Width;
-		var availableHeight = GraphFrame.Height;
+		var railReserve = _viewModel.ShowEventRail ? 48 : 0;
+		var availableHeight = Math.Max(0, GraphFrame.Height - railReserve);
 		if (availableWidth <= 0 || availableHeight <= 0)
 		{
 			return;
@@ -180,6 +205,8 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 		GraphView.HeightRequest = height;
 		GraphGestures.WidthRequest = width;
 		GraphGestures.HeightRequest = height;
+		EventRail.WidthRequest = width;
+		_viewModel.SetEventRailWidth(width);
 	}
 
 	/// <summary>The app's own header, as every page (#142).</summary>
@@ -193,6 +220,7 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 	public void Activate()
 	{
 		_active = true;
+		EventRail.Attach(_viewModel);
 		Header.Apply(this);
 		_edges ??= CoveredEdges.Watch(this, PlaceControls);
 		if (_themeOwner is null && Application.Current is { } app)
@@ -209,6 +237,7 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 		StopInsetAdjustment();
 #endif
 		_viewModel.ClearFailedResize();
+		_viewModel.ResumeEventsIfNeeded();
 		PlaceControls();
 	}
 
@@ -243,7 +272,9 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 	{
 		_active = false;
 		_viewModel.CancelPendingResize();
+		_viewModel.SuspendEvents();
 		_viewModel.Window.CancelPendingGesture();
+		EventRail.Detach();
 		this.AbortAnimation(DetentAnimationName);
 		_edges?.Dispose();
 		_edges = null;
@@ -507,11 +538,13 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 			new RowDefinition(GridLength.Auto),
 			new RowDefinition(GridLength.Auto),
 			new RowDefinition(GridLength.Auto),
+			new RowDefinition(GridLength.Auto),
 		];
 
 		SetGridPosition(SplitShowSection, row: 0, col: 0, rowSpan: 1);
 		SetGridPosition(RangeSection, row: 1, col: 0, rowSpan: 1);
-		SetGridPosition(CompareAndSeriesStack, row: 2, col: 0, rowSpan: 1);
+		SetGridPosition(EventsSection, row: 2, col: 0, rowSpan: 1);
+		SetGridPosition(CompareAndSeriesStack, row: 3, col: 0, rowSpan: 1);
 	}
 
 	private void ConfigureRegularInspectorGrid()
@@ -521,11 +554,16 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 			new ColumnDefinition(GridLength.Star),
 			new ColumnDefinition(GridLength.Star),
 		];
-		InspectorContentGrid.RowDefinitions = [new RowDefinition(GridLength.Auto)];
+		InspectorContentGrid.RowDefinitions =
+		[
+			new RowDefinition(GridLength.Auto),
+			new RowDefinition(GridLength.Auto),
+		];
 
 		SetGridPosition(SplitShowSection, row: 0, col: 0, rowSpan: 1);
 		SetGridPosition(RangeSection, row: 0, col: 0, rowSpan: 1);
-		SetGridPosition(CompareAndSeriesStack, row: 0, col: 1, rowSpan: 1);
+		SetGridPosition(EventsSection, row: 1, col: 0, rowSpan: 1);
+		SetGridPosition(CompareAndSeriesStack, row: 0, col: 1, rowSpan: 2);
 	}
 
 	private void ConfigureCompactInspectorGrid()
@@ -535,6 +573,7 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 
 		SetGridPosition(SplitShowSection, row: 0, col: 0, rowSpan: 1);
 		SetGridPosition(RangeSection, row: 0, col: 0, rowSpan: 1);
+		SetGridPosition(EventsSection, row: 0, col: 0, rowSpan: 1);
 		SetGridPosition(CompareAndSeriesStack, row: 0, col: 0, rowSpan: 1);
 	}
 
@@ -554,6 +593,8 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 			SplitShowSection.IsVisible = true;
 			RangeSectionHeader.IsVisible = true;
 			RangeSection.IsVisible = true;
+			EventsSectionHeader.IsVisible = true;
+			EventsSection.IsVisible = true;
 			CompareAndSeriesStack.IsVisible = true;
 			CompareSection.IsVisible = _viewModel.CanCompare;
 			SeriesSection.IsVisible = true;
@@ -567,15 +608,19 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 		{
 			RangeSectionHeader.IsVisible = true;
 			RangeSection.IsVisible = true;
+			EventsSectionHeader.IsVisible = true;
+			EventsSection.IsVisible = true;
 			CompareAndSeriesStack.IsVisible = true;
 			CompareSection.IsVisible = _viewModel.CanCompare;
 			SeriesSection.IsVisible = true;
 		}
 		else
 		{
-			// CompactTabbed: active segment owns the heading, so hide the duplicate "RANGE" label.
+			// CompactTabbed: active segment owns the heading, so hide the duplicate section labels.
 			RangeSectionHeader.IsVisible = false;
+			EventsSectionHeader.IsVisible = false;
 			RangeSection.IsVisible = _viewModel.IsRangeTab;
+			EventsSection.IsVisible = _viewModel.IsEventsTab;
 			CompareSection.IsVisible = _viewModel.IsCompareTab && _viewModel.CanCompare;
 			SeriesSection.IsVisible = _viewModel.IsSeriesTab;
 			CompareAndSeriesStack.IsVisible = CompareSection.IsVisible || SeriesSection.IsVisible;
