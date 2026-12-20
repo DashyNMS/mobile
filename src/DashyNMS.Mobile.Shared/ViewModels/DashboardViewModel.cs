@@ -677,8 +677,8 @@ public sealed partial class DashboardViewModel : ViewModelBase, IRefreshable
 
         // A slow sensor list never holds up the rest, nor the Checked time
         // (DashyNMS/desktop#364): its cards say "Updating…" until it arrives.
-        // Sensors and At-risk optics cards share the one fleet sensor poll (#772).
-        if (Shows(DashboardLayout.Sensors) || Shows(DashboardLayout.AtRiskOptics))
+        // Sensors, At-risk optics and PoE budgets cards share the one fleet sensor poll (#772, #773).
+        if (Shows(DashboardLayout.Sensors) || Shows(DashboardLayout.AtRiskOptics) || Shows(DashboardLayout.PoeBudgets))
         {
             SensorsLoaded = LoadSensorsAsync(byId, style);
         }
@@ -740,6 +740,16 @@ public sealed partial class DashboardViewModel : ViewModelBase, IRefreshable
     {
         [Routes.HealthCategoryParameter] = "dbm",
     });
+
+    [RelayCommand]
+    private Task OpenPoeSwitchAsync(PoeSwitchRow? row) => row is null
+        ? Task.CompletedTask
+        : _navigation.GoToAsync(Routes.DeviceSection, new Dictionary<string, object>
+        {
+            [Routes.DeviceIdParameter] = row.DeviceId,
+            [Routes.SectionParameter] = DeviceSection.Resources,
+            [Routes.DeviceNameParameter] = row.DeviceName,
+        });
 
     /// <summary>
     /// The alerts that most need looking at, through the Needs attention
@@ -889,20 +899,21 @@ public sealed partial class DashboardViewModel : ViewModelBase, IRefreshable
     }
 
     /// <summary>
-    /// Every Sensors and At-risk optics card's readings, from one list of the
-    /// network's sensors - so several cards cost no more than one (#87, #772).
+    /// Every Sensors, At-risk optics and PoE budgets card's readings, from one list of the
+    /// network's sensors - so several cards cost no more than one (#87, #772, #773).
     /// </summary>
     private async Task LoadSensorsAsync(IReadOnlyDictionary<int, Device> devices, DeviceNameStyle style)
     {
         var cards = CardsOf(DashboardLayout.Sensors);
         var opticsCards = CardsOf(DashboardLayout.AtRiskOptics);
+        var poeCards = CardsOf(DashboardLayout.PoeBudgets);
         foreach (var card in cards.Where(c => c.Widget.Sensors.Count == 0))
         {
             card.ShowSensors([]);
         }
 
         var picked = cards.Where(c => c.Widget.Sensors.Count > 0).ToList();
-        if (picked.Count == 0 && opticsCards.Count == 0)
+        if (picked.Count == 0 && opticsCards.Count == 0 && poeCards.Count == 0)
         {
             return;
         }
@@ -951,7 +962,20 @@ public sealed partial class DashboardViewModel : ViewModelBase, IRefreshable
                     card.SensorStatus = problem;
                 }
 
+                foreach (var card in poeCards)
+                {
+                    card.ShowPoeBudgetsProblem(problem ?? "Could not load sensors.");
+                }
+
                 return;
+            }
+
+            if (poeCards.Count > 0)
+            {
+                foreach (var card in poeCards)
+                {
+                    card.ShowPoeBudgets(result.Sensors, devices, style, problem);
+                }
             }
 
             var all = result.Sensors.ToDictionary(s => s.SensorId);
@@ -997,6 +1021,11 @@ public sealed partial class DashboardViewModel : ViewModelBase, IRefreshable
             {
                 card.SensorStatus = message;
             }
+
+            foreach (var card in poeCards)
+            {
+                card.ShowPoeBudgetsProblem("Your account does not have permission to read sensors.");
+            }
         }
         catch (Exception ex)
         {
@@ -1011,6 +1040,11 @@ public sealed partial class DashboardViewModel : ViewModelBase, IRefreshable
             foreach (var card in opticsCards)
             {
                 card.ShowOpticsError(message);
+            }
+
+            foreach (var card in poeCards)
+            {
+                card.ShowPoeBudgetsProblem(message);
             }
         }
     }

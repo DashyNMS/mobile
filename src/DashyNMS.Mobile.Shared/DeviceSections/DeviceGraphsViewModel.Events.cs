@@ -79,7 +79,7 @@ public sealed partial class DeviceGraphsViewModel
     /// (or loading over a previously aligned plot), keeping the rail height stable across
     /// pan/zoom gestures so the graph does not jump (#770).
     /// </summary>
-    public bool ShowEventRail => _enabledEventSources.Count > 0 && (HasReliablePlotArea || (_raw is null && !HasError));
+    public bool ShowEventRail => _enabledEventSources.Count > 0 && !HasNoDataMessage && (HasReliablePlotArea || (_raw is null && !HasError));
 
     /// <summary>True only once an SVG has loaded without a recognisable rrdtool time axis (#770).</summary>
     public bool IsPlotAlignmentUncertain => HasEvents && _raw is not null && !HasReliablePlotArea;

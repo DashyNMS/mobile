@@ -2,6 +2,7 @@ using System.Globalization;
 using DashyNMS.Mobile.Services;
 using DashyNMS.Mobile.Topology;
 using DesktopNMS.Core;
+using DesktopNMS.Core.Alerting;
 using DesktopNMS.Core.Api;
 using DesktopNMS.Core.Configuration;
 using DesktopNMS.Core.Graphs;
@@ -327,7 +328,8 @@ public sealed class DeviceSectionLoader
         var cpuTask = OptionalSectionSourceAsync(() => _client.Health.ListProcessorsAsync(deviceId, ct));
         var memoryTask = OptionalSectionSourceAsync(() => _client.Health.ListMempoolsAsync(deviceId, ct));
         var storageTask = OptionalSectionSourceAsync(() => _client.Health.ListStorageAsync(deviceId, ct));
-        await Task.WhenAll(cpuTask, memoryTask, storageTask);
+        var poeTask = OptionalPoeBudgetRowsAsync(deviceId, ct);
+        await Task.WhenAll(cpuTask, memoryTask, storageTask, poeTask);
 
         var cpus = cpuTask.Result.Select(p => UsageRow(p.Description ?? "Processor", p.UsagePercent, p.WarningPercent, null, null) with { ResourceKind = "CPU · Processors" });
         var memory = memoryTask.Result.Select(m => UsageRow(m.Description ?? "Memory", m.UsagePercent, m.WarningPercent, m.UsedBytes, m.TotalBytes) with { ResourceKind = "Memory" });
@@ -335,7 +337,108 @@ public sealed class DeviceSectionLoader
             .OrderBy(s => s.Description, StringComparer.OrdinalIgnoreCase)
             .Select(s => UsageRow(s.Description ?? "Storage", s.UsagePercent, s.WarningPercent, s.UsedBytes, s.TotalBytes) with { ResourceKind = "Storage" });
 
-        return Groups(("Processors", cpus), ("Memory", memory), ("Storage", storage));
+        return Groups(("Processors", cpus), ("Memory", memory), ("Storage", storage), ("PoE budget", poeTask.Result));
+    }
+
+    /// <summary>
+    /// Reads the device's switch PoE budget from the shared fleet sensor cache (#773).
+    /// Uses cached sensors immediately when available and bounds any uncached wait so
+    /// CPU, memory and storage are never stalled by a slow fleet sensor poll.
+    /// </summary>
+    private async Task<IReadOnlyList<SectionRow>> OptionalPoeBudgetRowsAsync(int deviceId, CancellationToken ct)
+    {
+        try
+        {
+            if (_polling?.LastSensors is { Sensors.Count: > 0 } cached)
+            {
+                return PoeResourceRows(PoeBudget.FromSensors(cached.Sensors.Where(s => s.DeviceId == deviceId)));
+            }
+
+            using var bounded = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            bounded.CancelAfter(TimeSpan.FromSeconds(5));
+            var sensors = (await FleetSensorsAsync(bounded.Token)).Where(s => s.DeviceId == deviceId);
+            return PoeResourceRows(PoeBudget.FromSensors(sensors));
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
+    /// <summary>Turns Core's <see cref="PoeSummary"/> into Resources section rows (#773).</summary>
+    internal static IReadOnlyList<SectionRow> PoeResourceRows(PoeSummary summary)
+    {
+        if (!summary.HasAny)
+        {
+            return [];
+        }
+
+        var rows = new List<SectionRow>(summary.Budgets.Count + (summary.DevicesConnected is not null ? 1 : 0));
+        foreach (var budget in summary.Budgets)
+        {
+            var title = string.IsNullOrWhiteSpace(budget.Label) ? "PoE budget" : budget.Label;
+            if (budget.Percent is { } pct && double.IsFinite(pct))
+            {
+                var status = ViewModels.DashboardCard.PoeStatusOf(pct);
+                var subtitleParts = new List<string>
+                {
+                    $"{ViewModels.DashboardCard.FormatPoeWatts(budget.UsedWatts)} of {ViewModels.DashboardCard.FormatPoeWatts(budget.TotalWatts)}",
+                };
+                if (budget.RemainingWatts is { } remaining && double.IsFinite(remaining))
+                {
+                    subtitleParts.Add($"{ViewModels.DashboardCard.FormatPoeWatts(remaining)} remaining");
+                }
+
+                rows.Add(new SectionRow(title)
+                {
+                    ResourceLayout = true,
+                    ResourceKind = "PoE budget",
+                    Value = Units.Percent(pct),
+                    Bar = Math.Clamp(pct / 100d, 0d, 1d),
+                    Status = status,
+                    Subtitle = string.Join(" · ", subtitleParts),
+                });
+            }
+            else
+            {
+                var hasUsed = budget.UsedWatts is { } used && double.IsFinite(used) && used >= 0;
+                var hasTotal = budget.TotalWatts is { } total && double.IsFinite(total) && total > 0;
+                rows.Add(new SectionRow(title)
+                {
+                    ResourceLayout = true,
+                    ResourceKind = "PoE budget",
+                    Value = hasUsed ? ViewModels.DashboardCard.FormatPoeWatts(budget.UsedWatts) : "—",
+                    Bar = null,
+                    Status = RowStatus.None,
+                    Subtitle = hasUsed
+                        ? "Total not reported"
+                        : hasTotal
+                            ? $"Usage not reported · {ViewModels.DashboardCard.FormatPoeWatts(budget.TotalWatts)} total"
+                            : "PoE budget unavailable",
+                    ResourceStatusOverride = string.Empty,
+                });
+            }
+        }
+
+        if (summary.DevicesConnected is { } connected)
+        {
+            rows.Add(new SectionRow("Powered devices")
+            {
+                ResourceLayout = true,
+                ResourceKind = "PoE budget",
+                Value = connected.ToString("N0", CultureInfo.CurrentCulture),
+                Bar = null,
+                Status = RowStatus.None,
+                Subtitle = "Reported by switch PoE sensors",
+                ResourceStatusOverride = string.Empty,
+            });
+        }
+
+        return rows;
     }
 
     /// <summary>A missing source must neither discard supported rows nor mask another source's failure.</summary>
