@@ -82,6 +82,27 @@ public sealed record SectionRow(string Title)
     public bool IsUnmonitoredNeighbour => NeighbourLayout && !CanOpenNeighbour;
     /// <summary>Port facts wrap independently of the legacy two-column rows.</summary>
     public bool PortLayout => Port is not null;
+
+    /// <summary>Transceiver module facts for the compact Option B card and detail sheet (#771).</summary>
+    public TransceiverFacts? Transceiver { get; init; }
+    public bool TransceiverLayout => Transceiver is not null;
+
+    /// <summary>An unmatched transceiver reading with a direct graph link (#771).</summary>
+    public TransceiverReadingRow? UnmatchedTransceiverReading { get; init; }
+
+    /// <summary>A device graph name this row opens on <see cref="Services.Routes.DeviceGraphs"/>.</summary>
+    public string? LinkGraphName { get; init; }
+
+    /// <summary>Margin to or past the nearest limit for optical power (dBm) Health rows (#772).</summary>
+    public string? HealthMarginText { get; init; }
+    public bool HasHealthMargin => !string.IsNullOrWhiteSpace(HealthMarginText);
+
+    /// <summary>0-1 headroom indicator fill for Option B Health dBm rows; null when no limit or no reading.</summary>
+    public double? HealthHeadroomProgress { get; init; }
+    public bool HasHealthHeadroom => HealthHeadroomProgress is not null;
+
+    /// <summary>ENTITY-MIB index of a transceiver sensor in Health, so tapping opens Transceivers on that module.</summary>
+    public int? HealthEntityPhysicalIndex { get; init; }
     /// <summary>
     /// The card's colour class from <see cref="PortStatus.Visual"/>: Critical
     /// errored, Warning down, Ok up, Inactive for shut down, not monitored and
@@ -167,7 +188,7 @@ public sealed record SectionRow(string Title)
 
     /// <summary>Announces Health readings without speaking a missing-value placeholder.</summary>
     public string HealthDescription => string.Join(", ",
-        new[] { Title, Subtitle, Status == RowStatus.None && Value == "–" ? null : Value, Detail, HealthStatusText }
+        new[] { Title, Subtitle, Status == RowStatus.None && Value == "–" ? null : Value, HealthMarginText, Detail, HealthStatusText }
             .Where(text => !string.IsNullOrWhiteSpace(text)));
 
     /// <summary>Announces complete row facts without punctuation for absent fields.</summary>
@@ -253,7 +274,7 @@ public sealed record SectionRow(string Title)
 
     public bool HasBar => Bar is not null;
 
-    public bool IsLink => LinkDeviceId is not null || LinkPortIfName is not null;
+    public bool IsLink => LinkDeviceId is not null || LinkPortIfName is not null || LinkGraphName is not null;
 
     /// <summary>Left padding for <see cref="Depth"/>.</summary>
     public double Indent => Depth * 14;
@@ -262,6 +283,7 @@ public sealed record SectionRow(string Title)
     public bool Matches(string term) =>
         Contains(Title, term) || Contains(Subtitle, term) || Contains(Value, term) || Contains(Detail, term)
         || (PortLayout && (Contains(PortStatusText, term) || Contains(LinkPortIfName, term)))
+        || (Transceiver is { } transceiver && transceiver.Matches(term))
         || (ResourceLayout && (Contains(ResourceKind, term) || Contains(ResourceStatusText, term)))
         || (SensorLayout && (Contains(SensorKind, term) || Contains(SensorStatusText, term)))
         || (RoutingLayout && (Contains(RoutingKind, term) || Contains(RoutingTitleText, term) || Contains(RoutingValueText, term) || Contains(RoutingStatusText, term)))

@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DashyNMS.Mobile.DeviceSections;
 using DashyNMS.Mobile.Services;
+using DesktopNMS.Core.Devices;
 using DesktopNMS.Core.Models;
 using DesktopNMS.Core.Api;
 using DesktopNMS.Core.Configuration;
@@ -52,6 +53,8 @@ public sealed partial class HealthViewModel : ViewModelBase, IRefreshable
 
     private IReadOnlyList<HealthSensor> _all = [];
     private IReadOnlyList<DesktopNMS.Core.Models.Sensor> _sensors = [];
+    private SensorPollResult? _lastPoll;
+    private int _opticalWithoutSensorLimits;
     private IReadOnlyDictionary<int, string> _names = new Dictionary<int, string>();
     private bool _loaded;
     private DateTimeOffset _loadedAt;
@@ -152,6 +155,16 @@ public sealed partial class HealthViewModel : ViewModelBase, IRefreshable
     /// <summary>Announces the category count and whether this severity is included.</summary>
     public string OkFilterDescription => HasData ? $"OK {OkCount}, {(ShowOk ? "included" : "excluded")}" : $"OK, {(ShowOk ? "included" : "excluded")}";
 
+    public bool IsDbmCategory => string.Equals(SelectedCategory.SensorClass, "dbm", StringComparison.OrdinalIgnoreCase);
+
+    public string LimitColumnHeading => IsDbmCategory ? "Margin / Limit" : "Limit";
+
+    public string? AppThresholdsNote => IsDbmCategory && HasData
+        ? OpticalFormatting.AppThresholdsNote(_opticalWithoutSensorLimits)
+        : null;
+
+    public bool HasAppThresholdsNote => !string.IsNullOrWhiteSpace(AppThresholdsNote);
+
     public bool HasActiveFilters => !ShowCritical || !ShowWarning || !ShowOk || !string.IsNullOrWhiteSpace(SearchText);
 
     public bool IsEmpty => !HasError && _loaded && Sensors.Count == 0 && !IsBusy;
@@ -218,6 +231,20 @@ public sealed partial class HealthViewModel : ViewModelBase, IRefreshable
         }
     }
 
+    /// <summary>Switches to a category by sensor class (e.g. "dbm" from At-risk optics' See all, #772).</summary>
+    public void SelectCategoryByClass(string? sensorClass)
+    {
+        if (string.IsNullOrWhiteSpace(sensorClass))
+        {
+            return;
+        }
+
+        if (Categories.FirstOrDefault(c => string.Equals(c.SensorClass, sensorClass, StringComparison.OrdinalIgnoreCase)) is { } match)
+        {
+            SelectedCategory = match;
+        }
+    }
+
     [RelayCommand]
     private void ToggleCritical() => ShowCritical = !ShowCritical;
 
@@ -262,6 +289,7 @@ public sealed partial class HealthViewModel : ViewModelBase, IRefreshable
         if (!_loaded && _polling?.LastSensors is { ObservedAt: not null } kept)
         {
             _names = _polling.CachedDeviceNames.ToDictionary(d => d.Key, d => new DeviceItem(d.Value, style).Name);
+            _lastPoll = kept;
             _sensors = kept.Sensors;
             Rebuild();
             OnPropertyChanged(nameof(IsLoadingFirstTime));
@@ -271,9 +299,11 @@ public sealed partial class HealthViewModel : ViewModelBase, IRefreshable
         _definitionsVersion = _polling?.DefinitionsVersion ?? 0;
         // Nothing to show is a failure here, so the saved copy (#130) can stand in for it.
         string? problem = null;
+        SensorPollResult? pollResult = null;
         async Task<IReadOnlyList<Sensor>> FetchSensorsAsync()
         {
             var result = await (_polling?.SensorsAsync() ?? ListSensorsAsync());
+            pollResult = result;
             problem = SensorRefreshStatus.Describe(result);
             if (SensorRefreshStatus.HasNothingToShow(result))
             {
@@ -290,6 +320,13 @@ public sealed partial class HealthViewModel : ViewModelBase, IRefreshable
 
         _names = devicesTask.Result.ToDictionary(d => d.DeviceId, d => new DeviceItem(d, style).Name);
         _sensors = sensorsTask.Result;
+        _lastPoll = pollResult ?? new SensorPollResult
+        {
+            Succeeded = _lastKnown?.IsShowingSaved != true,
+            Sensors = _sensors,
+            CompletedAt = DateTimeOffset.Now,
+            ObservedAt = DateTimeOffset.Now,
+        };
 
         _loaded = true;
         _loadedAt = DateTimeOffset.UtcNow;
@@ -312,8 +349,43 @@ public sealed partial class HealthViewModel : ViewModelBase, IRefreshable
         var settings = _settings.Current;
         var names = _names;
 
-        _all = _sensors
-            .Where(s => SensorCategoryRegistry.Resolve(s.SensorClass) is not null)
+        // Optical power (dBm) uses Core's OpticalFleet so readings are ordered
+        // critical -> warning -> nearest known limit, with margin and partial-coverage tracking (#772).
+        var poll = _lastPoll ?? new SensorPollResult
+        {
+            Succeeded = true,
+            Sensors = _sensors,
+            CompletedAt = DateTimeOffset.Now,
+            ObservedAt = DateTimeOffset.Now,
+        };
+        var opticalSummary = OpticalFleet.Summarise(poll, settings);
+        _opticalWithoutSensorLimits = opticalSummary.WithoutSensorLimits;
+
+        var opticalRows = opticalSummary.Readings.Select(opt =>
+        {
+            var s = opt.Sensor;
+            var reading = DeviceSectionLoader.ReadSensor(s, settings, effectiveLimits: true);
+            var device = names.TryGetValue(s.DeviceId, out var name) ? name : $"Device {s.DeviceId}";
+            var margin = OpticalFormatting.MarginText(opt.Headroom);
+            var detail = !opt.UsesSensorLimits && !string.IsNullOrWhiteSpace(reading.Limits)
+                ? reading.Limits + " (app)"
+                : reading.Limits;
+            return new HealthSensor("dbm", device, new SectionRow(reading.Name)
+            {
+                IntelligenceObject = new("sensor", s.SensorId, s.DeviceId),
+                Value = OpticalFormatting.ValueText(s),
+                Status = OpticalFormatting.ToRowStatus(opt.Severity),
+                Subtitle = device,
+                Detail = detail,
+                HealthMarginText = margin.Length > 0 ? margin : null,
+                HealthHeadroomProgress = OpticalFormatting.HeadroomProgress(opt),
+                HealthEntityPhysicalIndex = s.IsTransceiverReading ? s.EntityPhysicalIndex : null,
+                LinkDeviceId = s.DeviceId,
+            });
+        });
+
+        var otherRows = _sensors
+            .Where(s => !s.IsDbm && SensorCategoryRegistry.Resolve(s.SensorClass) is not null)
             .Select(s =>
             {
                 var reading = DeviceSectionLoader.ReadSensor(s, settings, effectiveLimits: true);
@@ -330,22 +402,43 @@ public sealed partial class HealthViewModel : ViewModelBase, IRefreshable
             })
             .OrderBy(s => Rank(s.Row.Status))
             .ThenBy(s => s.Device, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(s => s.Row.Title, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+            .ThenBy(s => s.Row.Title, StringComparer.OrdinalIgnoreCase);
+
+        _all = opticalRows.Concat(otherRows).ToList();
 
         ApplyFilter();
     }
 
-    /// <summary>A sensor opens its device's Sensors section, where it sits among the device's others.</summary>
+    /// <summary>
+    /// A transceiver optical reading opens its device's Transceivers section on
+    /// that module; other sensors open the device's Sensors section (#772).
+    /// </summary>
     [RelayCommand]
-    private Task OpenSensorAsync(SectionRow? row) => row?.LinkDeviceId is { } deviceId
-        ? _navigation.GoToAsync(Routes.DeviceSection, new Dictionary<string, object>
+    private Task OpenSensorAsync(SectionRow? row)
+    {
+        if (row?.LinkDeviceId is not { } deviceId)
+        {
+            return Task.CompletedTask;
+        }
+
+        if (row.HealthEntityPhysicalIndex is { } entityIndex)
+        {
+            return _navigation.GoToAsync(Routes.DeviceSection, new Dictionary<string, object>
+            {
+                [Routes.DeviceIdParameter] = deviceId,
+                [Routes.SectionParameter] = DeviceSection.Transceivers,
+                [Routes.DeviceNameParameter] = row.Subtitle ?? string.Empty,
+                [Routes.EntityIndexParameter] = entityIndex,
+            });
+        }
+
+        return _navigation.GoToAsync(Routes.DeviceSection, new Dictionary<string, object>
         {
             [Routes.DeviceIdParameter] = deviceId,
             [Routes.SectionParameter] = DeviceSection.Sensors,
             [Routes.DeviceNameParameter] = row.Subtitle ?? string.Empty,
-        })
-        : Task.CompletedTask;
+        });
+    }
 
     private void ApplyFilter()
     {
@@ -373,6 +466,10 @@ public sealed partial class HealthViewModel : ViewModelBase, IRefreshable
         OnPropertyChanged(nameof(OkChipText));
         OnPropertyChanged(nameof(CountText));
         OnPropertyChanged(nameof(HasActiveFilters));
+        OnPropertyChanged(nameof(IsDbmCategory));
+        OnPropertyChanged(nameof(LimitColumnHeading));
+        OnPropertyChanged(nameof(AppThresholdsNote));
+        OnPropertyChanged(nameof(HasAppThresholdsNote));
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(EmptyText));
     }

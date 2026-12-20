@@ -246,6 +246,90 @@
                 </DataTemplate>
             </pages:DashboardCardTemplateSelector.Alerts>
 
+            <!-- Option B: 3-tile summary strip + ranked optical power rows (#772). -->
+            <pages:DashboardCardTemplateSelector.AtRiskOptics>
+                <DataTemplate x:DataType="vm:DashboardCard">
+                    <Border controls:AskIntelligence.Enabled="True" Style="{StaticResource DashCard}">
+                        <VerticalStackLayout Spacing="10">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <Label Style="{StaticResource CardTitle}" Text="{Binding Title}" VerticalOptions="Center" LineBreakMode="WordWrap" />
+                                <Button Grid.Column="1" Style="{StaticResource LinkButton}" Text="See all"
+                                        Command="{Binding Dashboard.ShowHealthCommand}"
+                                        HeightRequest="{OnPlatform iOS=-1, Default=36}" MinimumHeightRequest="{OnPlatform iOS=44, Default=36}"
+                                        SemanticProperties.Description="See all optical readings in Health" />
+                            </Grid>
+
+                            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8" IsVisible="{Binding ShowOpticsTiles}">
+                                <Border Style="{StaticResource Tile}"
+                                        SemanticProperties.Description="{Binding OpticsCriticalCount, StringFormat='{0} critical optical readings'}">
+                                    <VerticalStackLayout Spacing="2" AutomationProperties.ExcludedWithChildren="True">
+                                        <Label Style="{StaticResource TileNumber}" Text="{Binding OpticsCriticalCount}"
+                                               TextColor="{AppThemeBinding Light={StaticResource CriticalTextLight}, Dark={StaticResource CriticalTextDark}}" />
+                                        <Label Style="{StaticResource Caption}" Text="Critical" LineBreakMode="WordWrap" />
+                                    </VerticalStackLayout>
+                                </Border>
+                                <Border Grid.Column="1" Style="{StaticResource Tile}"
+                                        SemanticProperties.Description="{Binding OpticsWarningCount, StringFormat='{0} warning optical readings'}">
+                                    <VerticalStackLayout Spacing="2" AutomationProperties.ExcludedWithChildren="True">
+                                        <Label Style="{StaticResource TileNumber}" Text="{Binding OpticsWarningCount}"
+                                               TextColor="{AppThemeBinding Light={StaticResource WarningTextLight}, Dark={StaticResource WarningTextDark}}" />
+                                        <Label Style="{StaticResource Caption}" Text="Warning" LineBreakMode="WordWrap" />
+                                    </VerticalStackLayout>
+                                </Border>
+                                <Border Grid.Column="2" Style="{StaticResource Tile}"
+                                        SemanticProperties.Description="{Binding OpticsMinHeadroomText, StringFormat='Minimum healthy margin {0}'}">
+                                    <VerticalStackLayout Spacing="2" AutomationProperties.ExcludedWithChildren="True">
+                                        <Label Style="{StaticResource TileNumber}" Text="{Binding OpticsMinHeadroomText}"
+                                               TextColor="{AppThemeBinding Light={StaticResource OkTextLight}, Dark={StaticResource OkTextDark}}" />
+                                        <Label Style="{StaticResource Caption}" Text="Min margin" LineBreakMode="WordWrap" />
+                                    </VerticalStackLayout>
+                                </Border>
+                            </Grid>
+
+                            <Label Style="{StaticResource Caption}" Text="Checking…" IsVisible="{Binding ShowOpticsLoading}" />
+                            <Label Style="{StaticResource Caption}" Text="{Binding OpticsNoticeText}" IsVisible="{Binding HasOpticsNotice}" LineBreakMode="WordWrap" />
+                            <Label Style="{StaticResource Faint}" Text="{Binding OpticsSummaryText}" IsVisible="{Binding HasOpticsSummary}" LineBreakMode="WordWrap" />
+                            <Label Style="{StaticResource Caption}" Text="{Binding OpticsEmptyText}" IsVisible="{Binding ShowOpticsEmpty}" LineBreakMode="WordWrap" />
+
+                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding OpticsRows}" IsVisible="{Binding HasOpticsRows}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:AtRiskOpticRow">
+                                        <Grid ColumnDefinitions="10,*,Auto" ColumnSpacing="10" Padding="0,8" MinimumHeightRequest="44"
+                                              SemanticProperties.Description="{Binding AccessibleDescription}">
+                                            <Grid.GestureRecognizers>
+                                                <TapGestureRecognizer
+                                                    Command="{Binding OpenOpticCommand, Source={RelativeSource AncestorType={x:Type vm:DashboardViewModel}}, x:DataType=vm:DashboardViewModel}"
+                                                    CommandParameter="{Binding .}" />
+                                            </Grid.GestureRecognizers>
+                                            <Ellipse Style="{StaticResource Dot}" Fill="{Binding Status, Converter={StaticResource StatusColor}}" AutomationProperties.IsInAccessibleTree="False" />
+                                            <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center" AutomationProperties.ExcludedWithChildren="True">
+                                                <Label Style="{StaticResource RowTitle}" Text="{Binding TitleLine}" LineBreakMode="WordWrap" />
+                                                <Label Style="{StaticResource Faint}" Text="{Binding MarginText}" IsVisible="{Binding HasMargin}" LineBreakMode="WordWrap" />
+                                            </VerticalStackLayout>
+                                            <Border Grid.Column="2" VerticalOptions="Center"
+                                                    BackgroundColor="{Binding Status, Converter={StaticResource StatusTint}}"
+                                                    Stroke="{Binding Status, Converter={StaticResource StatusColor}}"
+                                                    StrokeThickness="1"
+                                                    StrokeShape="RoundRectangle 12"
+                                                    Padding="8,4"
+                                                    AutomationProperties.ExcludedWithChildren="True">
+                                                <Label Text="{Binding ValueText}" FontFamily="Mono" FontSize="12"
+                                                       TextColor="{Binding Status, Converter={StaticResource StatusText}}" />
+                                            </Border>
+                                        </Grid>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+
+                            <Label Style="{StaticResource Faint}" Text="{Binding OpticsOverflowText}"
+                                   IsVisible="{Binding HasOpticsOverflow}" LineBreakMode="WordWrap" />
+                            <Label Style="{StaticResource Faint}" Text="{Binding OpticsAppThresholdsNote}"
+                                   IsVisible="{Binding HasOpticsAppThresholdsNote}" LineBreakMode="WordWrap" />
+                        </VerticalStackLayout>
+                    </Border>
+                </DataTemplate>
+            </pages:DashboardCardTemplateSelector.AtRiskOptics>
+
             <pages:DashboardCardTemplateSelector.PinnedDevices>
                 <DataTemplate x:DataType="vm:DashboardCard">
                     <Border controls:AskIntelligence.Enabled="True" Style="{StaticResource DashCard}">

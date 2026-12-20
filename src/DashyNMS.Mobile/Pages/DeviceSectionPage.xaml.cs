@@ -35,8 +35,8 @@ public partial class DeviceSectionPage : ContentPage, IQueryAttributable, ISearc
 #if IOS
 	private bool _showing;
 
-	/// <summary>The glass last shown: the search label, and whether Ports' Sort &amp; filter is there and filled.</summary>
-	private (string Search, bool Filter, bool Filtered, bool Tree, bool Busy)? _glass;
+	/// <summary>The glass last shown: the search label, and whether Ports' Sort &amp; filter, Inventory tree options, or Transceivers export is there.</summary>
+	private (string Search, bool Filter, bool Filtered, bool Tree, bool Export, bool Busy)? _glass;
 #endif
 
 	/// <summary>The narrowest a row goes before the list drops a column.</summary>
@@ -73,6 +73,11 @@ public partial class DeviceSectionPage : ContentPage, IQueryAttributable, ISearc
         {
             if (e.PropertyName == nameof(View.IsVisible)) Dispatcher.Dispatch(PlaceControls);
         };
+        TransceiverSheet.SizeChanged += (_, _) => Dispatcher.Dispatch(PlaceControls);
+        TransceiverSheet.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(View.IsVisible)) Dispatcher.Dispatch(PlaceControls);
+        };
 
 		// An inventory's nesting reads down one column, so it never spreads across.
 		_viewModel.Groups.CollectionChanged += (_, _) => Dispatcher.Dispatch(() =>
@@ -105,20 +110,37 @@ public partial class DeviceSectionPage : ContentPage, IQueryAttributable, ISearc
 							_viewModel.DismissSearch();
 						}
 						SlideCard(FilterCard, _viewModel.IsFilterPanelOpen);
-						FadeDim(_viewModel.IsFilterPanelOpen);
+						FadeDim(_viewModel.IsFilterPanelOpen || _viewModel.IsTransceiverSheetOpen);
 					});
 					break;
-				case nameof(DeviceSectionViewModel.HasTreeOptions) or nameof(DeviceSectionViewModel.CanUseTreeOptions) or nameof(DeviceSectionViewModel.IsPorts) or nameof(DeviceSectionViewModel.HasPanelFilters) or nameof(DeviceSectionViewModel.SearchLabel):
+				case nameof(DeviceSectionViewModel.IsTransceiverSheetOpen):
+					Dispatcher.Dispatch(() =>
+					{
+                        if (!_active) return;
+						if (_viewModel.IsTransceiverSheetOpen)
+						{
+							KeyboardDismiss.Close(Search);
+							_viewModel.DismissSearch();
+						}
+						SlideCard(TransceiverSheet, _viewModel.IsTransceiverSheetOpen);
+						FadeDim(_viewModel.IsFilterPanelOpen || _viewModel.IsTransceiverSheetOpen);
+					});
+					break;
+				case nameof(DeviceSectionViewModel.HasTreeOptions) or nameof(DeviceSectionViewModel.CanUseTreeOptions) or nameof(DeviceSectionViewModel.IsPorts) or nameof(DeviceSectionViewModel.HasPanelFilters) or nameof(DeviceSectionViewModel.IsTransceivers) or nameof(DeviceSectionViewModel.CanExportTransceivers) or nameof(DeviceSectionViewModel.SearchLabel):
 					Dispatcher.Dispatch(UpdateGlass);
 					break;
-                case nameof(DeviceSectionViewModel.IsNeighbours):
+                case nameof(DeviceSectionViewModel.IsNeighbours) or nameof(DeviceSectionViewModel.IsTransceivers):
                     Dispatcher.Dispatch(PlaceControls);
                     break;
 			}
 		};
 
 		var tapOff = new TapGestureRecognizer();
-		tapOff.Tapped += (_, _) => _viewModel.IsFilterPanelOpen = false;
+		tapOff.Tapped += (_, _) =>
+        {
+            _viewModel.IsFilterPanelOpen = false;
+            _viewModel.SelectedTransceiver = null;
+        };
 		Dim.GestureRecognizers.Add(tapOff);
 
 		// Filtering also raises Scrolled as rows are replaced. Only explicit
@@ -169,7 +191,13 @@ public partial class DeviceSectionPage : ContentPage, IQueryAttributable, ISearc
 			&& query.TryGetValue(Routes.SectionParameter, out var value) && value is DeviceSection section)
 		{
 			query.TryGetValue(Routes.DeviceNameParameter, out var name);
-			_ = _viewModel.LoadAsync(deviceId, section, name as string);
+			int? entityIndex = query.TryGetValue(Routes.EntityIndexParameter, out var idx) && idx is int entity ? entity : null;
+			if (entityIndex is not null)
+			{
+				// Consume deep-link selection once so back navigation from graphs doesn't reopen it.
+				query.Remove(Routes.EntityIndexParameter);
+			}
+			_ = _viewModel.LoadAsync(deviceId, section, name as string, entityIndex);
 		}
 	}
 
@@ -201,13 +229,18 @@ public partial class DeviceSectionPage : ContentPage, IQueryAttributable, ISearc
 
 		// Stop transitions before restoring their final state on retained activation.
         FilterCard.AbortAnimation("CardSlide");
+        TransceiverSheet.AbortAnimation("CardSlide");
         Dim.AbortAnimation("ListDim");
 		// As it was left, without sliding in again.
 		FilterCard.IsVisible = _viewModel.IsFilterPanelOpen;
         FilterCard.TranslationY = 0;
         FilterCard.Opacity = 1;
-		Dim.IsVisible = _viewModel.IsFilterPanelOpen;
-		Dim.Opacity = _viewModel.IsFilterPanelOpen ? DimmedTo : 0;
+		TransceiverSheet.IsVisible = _viewModel.IsTransceiverSheetOpen;
+        TransceiverSheet.TranslationY = 0;
+        TransceiverSheet.Opacity = 1;
+        var anySheet = _viewModel.IsFilterPanelOpen || _viewModel.IsTransceiverSheetOpen;
+		Dim.IsVisible = anySheet;
+		Dim.Opacity = anySheet ? DimmedTo : 0;
 #if IOS
 		_glass = null;
 		UpdateGlass();
@@ -234,6 +267,7 @@ public partial class DeviceSectionPage : ContentPage, IQueryAttributable, ISearc
         _placementWindow = null;
         _active = false;
         FilterCard.AbortAnimation("CardSlide");
+        TransceiverSheet.AbortAnimation("CardSlide");
         Dim.AbortAnimation("ListDim");
         _search.Close();
         _edges?.Dispose();
@@ -288,8 +322,10 @@ public partial class DeviceSectionPage : ContentPage, IQueryAttributable, ISearc
 #endif
         // Rows are separate cards with no enclosing list card, so the viewport
         // runs to the host's base, beneath the pill, and only the footer clears it.
-        var placement = SectionListPlacement.Resolve(obstruction, keyboardGap,
-            FilterCard.IsVisible && FilterCard.Height > 0 ? FilterCard.Height : null);
+        double? activeSheetHeight = FilterCard.IsVisible && FilterCard.Height > 0 ? FilterCard.Height
+            : TransceiverSheet.IsVisible && TransceiverSheet.Height > 0 ? TransceiverSheet.Height
+            : null;
+        var placement = SectionListPlacement.Resolve(obstruction, keyboardGap, activeSheetHeight);
         var overlayBottom = placement.Overlay;
         var footer = placement.Footer;
 
@@ -322,10 +358,12 @@ public partial class DeviceSectionPage : ContentPage, IQueryAttributable, ISearc
 		FilterLine.Margin = new Thickness(left + 4, 4, right, 0);
 		ErrorLine.Margin = new Thickness(left, 8, right, 0);
 		FilterCard.Margin = new Thickness(left, 6, right, overlayBottom);
+		TransceiverSheet.Margin = new Thickness(left, 6, right, overlayBottom);
         // Root's star row is finite. Its native keyboard/glass clearance is
         // already expressed by overlayBottom; do not add safe area again.
         var panelHeight = Math.Max(0, SectionBody.Height - overlayBottom - 6);
         if (FilterCard.MaximumHeightRequest != panelHeight) FilterCard.MaximumHeightRequest = panelHeight;
+        if (TransceiverSheet.MaximumHeightRequest != panelHeight) TransceiverSheet.MaximumHeightRequest = panelHeight;
 		Busy.Margin = new Thickness(left, 8, right, 0);
 
 		// The viewport reaches the host base (or a docked keyboard); the footer owns final-row clearance.
@@ -338,14 +376,18 @@ public partial class DeviceSectionPage : ContentPage, IQueryAttributable, ISearc
 		}
 
 		var span = 1;
-        var paneWidth = _viewModel.IsPorts && SectionBody.Width > 0 ? SectionBody.Width : Width;
+        var usesTwoColCards = _viewModel.IsPorts || _viewModel.IsTransceivers;
+        var paneWidth = usesTwoColCards && SectionBody.Width > 0 ? SectionBody.Width : Width;
 		var width = paneWidth - left - right;
-        if (_viewModel.IsPorts && width > 0)
+        TransceiverSheet.HorizontalOptions = width > 700 ? LayoutOptions.Center : LayoutOptions.Fill;
+        var sheetWidth = width > 700 ? Math.Min(680, width) : -1;
+        if (TransceiverSheet.WidthRequest != sheetWidth) TransceiverSheet.WidthRequest = sheetWidth;
+        if (usesTwoColCards && width > 0)
         {
-            // One compact card per row; two only when both fit comfortably (#472).
+            // One compact card per row; two only when both fit comfortably (#472, #771).
             span = PortColumns.Count(width, ListLayout.HorizontalItemSpacing);
         }
-		else if (!_viewModel.IsPorts && width > 0 && !_viewModel.IsNeighbours && !_viewModel.IsInventory && !_viewModel.Groups.Any(g => g.Any(row => row.Depth > 0)))
+		else if (!usesTwoColCards && width > 0 && !_viewModel.IsNeighbours && !_viewModel.IsInventory && !_viewModel.Groups.Any(g => g.Any(row => row.Depth > 0)))
 		{
 			span = Math.Clamp((int)((width + ListLayout.HorizontalItemSpacing) / (MinRowWidth + ListLayout.HorizontalItemSpacing)), 1, MaxColumns);
 		}
@@ -368,7 +410,13 @@ public partial class DeviceSectionPage : ContentPage, IQueryAttributable, ISearc
 	private void UpdateGlass()
 	{
 #if IOS
-		var state = (Search: _viewModel.SearchLabel, Filter: _viewModel.IsPorts, Filtered: _viewModel.HasPanelFilters, Tree: _viewModel.HasTreeOptions, Busy: _viewModel.HasTreeOptions && _viewModel.IsBusy);
+		var state = (
+            Search: _viewModel.SearchLabel,
+            Filter: _viewModel.IsPorts,
+            Filtered: _viewModel.HasPanelFilters,
+            Tree: _viewModel.HasTreeOptions,
+            Export: _viewModel.CanExportTransceivers,
+            Busy: _viewModel.HasTreeOptions && _viewModel.IsBusy);
 		if (!_showing || !TabBarButtons.IsAvailable || _glass == state)
 		{
 			return;
@@ -394,6 +442,15 @@ public partial class DeviceSectionPage : ContentPage, IQueryAttributable, ISearc
                 if (_active && _showing && _viewModel.CanUseTreeOptions)
                     _viewModel.OpenTreeOptionsCommand.Execute(null);
             }, IsEnabled: !state.Busy));
+        }
+
+        if (state.Export)
+        {
+            actions.Add(new("square.and.arrow.up", "Export transceivers as CSV", () =>
+            {
+                if (_active && _showing && _viewModel.CanExportTransceivers)
+                    _viewModel.ExportTransceiversCsvCommand.Execute(null);
+            }));
         }
 
 		TabBarButtons.Show(this, OpenSearch, state.Search, actions);
@@ -517,7 +574,7 @@ public partial class DeviceSectionPage : ContentPage, IQueryAttributable, ISearc
     {
         if (sender is not Border border) return;
         border.GestureRecognizers.Clear();
-        if (border.BindingContext is SectionRow { PortLayout: false } row)
+        if (border.BindingContext is SectionRow { PortLayout: false, TransceiverLayout: false } row)
             border.GestureRecognizers.Add(new TapGestureRecognizer
             {
                 Command = _viewModel.OpenLinkCommand,

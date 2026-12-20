@@ -65,6 +65,7 @@ public sealed class DeviceSectionLoader
         DeviceSection.Sensors => SensorsAsync(deviceId, cancellationToken),
         DeviceSection.Resources => ResourcesAsync(deviceId, cancellationToken),
         DeviceSection.Ports => PortsAsync(deviceId, cancellationToken),
+        DeviceSection.Transceivers => TransceiversAsync(deviceId, cancellationToken),
         DeviceSection.Neighbours => NeighboursAsync(deviceId, cancellationToken),
         DeviceSection.Vlans => VlansAsync(deviceId, cancellationToken),
         DeviceSection.Fdb => FdbAsync(deviceId, cancellationToken),
@@ -483,6 +484,303 @@ public sealed class DeviceSectionLoader
 
     private static string PortTraffic(double? rate) => ValidRate(rate) && double.IsFinite(rate!.Value * 8)
         ? Units.Bits(rate * 8) : "Unavailable";
+
+    // ------------------------------------------------------------ transceivers
+
+    internal const string TransceiversGroupName = "Transceivers";
+    internal const string UnmatchedReadingsGroupName = "Readings not matched to a module";
+
+    /// <summary>
+    /// Reads LibreNMS 26.12's <c>GET devices/{id}/transceivers</c> once and joins
+    /// modules with ports and cached fleet sensors via Core's
+    /// <see cref="DesktopNMS.Core.Devices.TransceiverModules.Match"/> (#771).
+    /// On older servers the API returns null (404), which produces an empty list
+    /// so the Transceivers card stays hidden and ordinary Inventory is unchanged.
+    /// A 403 propagates so the caller shows permission denied.
+    /// </summary>
+    private async Task<IReadOnlyList<SectionGroup>> TransceiversAsync(int deviceId, CancellationToken ct)
+    {
+        var transceivers = await _client.Devices.GetTransceiversAsync(deviceId, ct);
+        if (transceivers is null)
+        {
+            return [];
+        }
+
+        // Ports and sensors enrich the modules; if either optional source is
+        // unavailable or denied, keep the modules rather than failing the section.
+        var portsTask = OptionalTransceiverPortsAsync(deviceId, ct);
+        var sensorsTask = OptionalTransceiverSensorsAsync(ct);
+        await Task.WhenAll(portsTask, sensorsTask);
+
+        var settings = _settings.Current;
+        var match = DesktopNMS.Core.Devices.TransceiverModules.Match(
+            deviceId,
+            transceivers,
+            sensorsTask.Result,
+            portsTask.Result);
+
+        var moduleRows = match.Modules
+            .Select(m => TransceiverRow(m, settings, match.AmbiguousIndices))
+            .OrderByDescending(r => SeverityRank(r.Status))
+            .ThenBy(r => r.Title, NaturalOrder.Instance)
+            .ToList();
+
+        var unmatchedRows = match.Unmatched
+            .Select(r => UnmatchedTransceiverRow(r, settings, match.AmbiguousIndices))
+            .OrderByDescending(r => SeverityRank(r.Status))
+            .ThenBy(r => r.Title, NaturalOrder.Instance)
+            .ToList();
+
+        return Groups(
+            (TransceiversGroupName, moduleRows),
+            (UnmatchedReadingsGroupName, unmatchedRows));
+    }
+
+    private async Task<IReadOnlyList<Port>> OptionalTransceiverPortsAsync(int deviceId, CancellationToken ct)
+    {
+        try
+        {
+            return (await _client.Ports.ListForDeviceAsync(deviceId, ct)).Where(p => !p.Deleted).ToList();
+        }
+        catch (LibreNmsApiException ex) when (!ex.IsAuthenticationFailure)
+        {
+            return [];
+        }
+    }
+
+    private async Task<IReadOnlyList<Sensor>> OptionalTransceiverSensorsAsync(CancellationToken ct)
+    {
+        try
+        {
+            return await FleetSensorsAsync(ct);
+        }
+        catch (Exception ex) when (ex is LibreNmsApiException { IsAuthenticationFailure: false } or InvalidOperationException)
+        {
+            return [];
+        }
+    }
+
+    internal static SectionRow TransceiverRow(
+        DesktopNMS.Core.Devices.TransceiverModule module,
+        AppSettings settings,
+        IReadOnlySet<int>? ambiguousIndices = null)
+    {
+        var t = module.Transceiver;
+        var isAmbiguous = t.EntityPhysicalIndex is { } entityIdx && ambiguousIndices?.Contains(entityIdx) == true;
+        var portName = module.Port?.DisplayName
+            ?? (t.PortId is { } pid ? string.Create(CultureInfo.InvariantCulture, $"Port {pid} (unlinked)") : "Unlinked module");
+        var linkState = module.Port is { } port ? PortStatus.Of(port).StateName : "Unlinked";
+        var linkStatus = module.Port is { } linkedPort ? PortStatus.Of(linkedPort).Visual : RowStatus.Inactive;
+
+        var readings = module.Readings
+            .Select(r => BuildTransceiverReadingRow(r, settings))
+            .OrderBy(r => r.Lane ?? int.MaxValue)
+            .ThenBy(r => ReadingClassRank(r.SensorClass))
+            .ThenBy(r => r.Label, NaturalOrder.Instance)
+            .ToList();
+
+        var worstStatus = WorstReadingStatus(readings);
+        var statusLabel = readings.Count == 0
+            ? (isAmbiguous ? "Shared index" : t.Ddm == false ? "No DDM" : "No diagnostics")
+            : worstStatus switch
+            {
+                RowStatus.Critical => "Critical",
+                RowStatus.Warning => "Warning",
+                RowStatus.Ok => "OK",
+                RowStatus.Inactive => "Inactive",
+                _ => "Unassessed",
+            };
+
+        var wavelength = TransceiverFacts.FormatWavelength(t.Wavelength);
+        var reach = TransceiverFacts.FormatReach(t.Distance);
+        var vendorModel = string.Join(" ", new[] { t.Vendor, t.Model }.Where(s => !string.IsNullOrWhiteSpace(s)));
+        var specLine = string.Join(" · ", new[] { t.Type, vendorModel, wavelength, reach }.Where(s => !string.IsNullOrWhiteSpace(s)));
+        if (specLine.Length == 0)
+        {
+            specLine = t.Serial is { Length: > 0 } s ? $"Serial {s}" : "Module details unavailable";
+        }
+
+        var laneCount = Math.Max(module.Lanes.Count, t.Channels ?? 0);
+        var laneBadge = laneCount > 1 ? string.Create(CultureInfo.InvariantCulture, $"{laneCount} lanes") : null;
+
+        var dbmReadings = readings.Where(r => string.Equals(r.SensorClass, "dbm", StringComparison.OrdinalIgnoreCase)).ToList();
+        var rawDbm = module.Readings
+            .Where(r => string.Equals(r.Sensor.SensorClass, "dbm", StringComparison.OrdinalIgnoreCase) && r.Sensor.HasReading)
+            .OrderBy(r => r.Lane ?? int.MaxValue)
+            .ThenBy(r => r.Sensor.SensorId)
+            .ToList();
+        var rxRaw = rawDbm.Where(r => IsRxReading(TransceiverFacts.FormatMetricLabel(r.Sensor))).ToList();
+        var txRaw = rawDbm.Where(r => IsTxReading(TransceiverFacts.FormatMetricLabel(r.Sensor))).ToList();
+
+        var headlineSource = dbmReadings
+            .OrderByDescending(r => SeverityRank(r.Status))
+            .FirstOrDefault()
+            ?? readings.OrderByDescending(r => SeverityRank(r.Status)).FirstOrDefault();
+        var headlinePower = headlineSource?.ValueText ?? string.Empty;
+
+        var rxCsv = SummarizePowerCsv(rxRaw);
+        var txCsv = SummarizePowerCsv(txRaw);
+
+        var footerParts = new[]
+        {
+            linkState,
+            statusLabel,
+            t.Connector,
+            readings.Count > 0 ? "Tap for diagnostics ›" : "Tap for details ›",
+        }.Where(s => !string.IsNullOrWhiteSpace(s));
+        var footerLine = string.Join(" · ", footerParts);
+
+        var facts = new TransceiverFacts(
+            TransceiverId: t.Id,
+            EntityPhysicalIndex: t.EntityPhysicalIndex,
+            PortName: portName,
+            IsLinked: module.IsLinked,
+            PortIfName: string.IsNullOrWhiteSpace(module.Port?.IfName) ? null : module.Port!.IfName,
+            LinkState: linkState,
+            LinkStatus: linkStatus,
+            VisualStatus: worstStatus,
+            StatusLabel: statusLabel,
+            Type: t.Type,
+            Vendor: t.Vendor,
+            Model: t.Model,
+            Serial: t.Serial,
+            Oui: t.Oui,
+            Revision: t.Revision,
+            ManufactureDate: t.ManufactureDate,
+            Encoding: t.Encoding,
+            Cable: t.Cable,
+            Connector: t.Connector,
+            WavelengthText: wavelength,
+            ReachText: reach,
+            Channels: t.Channels,
+            Ddm: t.Ddm,
+            HeadlineReading: headlinePower,
+            RxPowerCsv: rxCsv,
+            TxPowerCsv: txCsv,
+            LaneBadge: laneBadge,
+            SpecLine: specLine,
+            FooterLine: footerLine,
+            Readings: readings,
+            IsAmbiguousIndex: isAmbiguous);
+
+        return new SectionRow(portName)
+        {
+            Transceiver = facts,
+            Status = worstStatus,
+            Value = headlinePower.Length > 0 ? headlinePower : statusLabel,
+            Subtitle = specLine,
+            Detail = string.Join(" · ", new[] { linkState, t.Connector, t.Serial is null ? null : $"S/N {t.Serial}" }.Where(s => !string.IsNullOrWhiteSpace(s))),
+            Serial = t.Serial,
+        };
+    }
+
+    internal static TransceiverReadingRow BuildTransceiverReadingRow(DesktopNMS.Core.Devices.TransceiverReading reading, AppSettings settings)
+    {
+        var sensor = reading.Sensor;
+        var parsed = ReadSensor(sensor, settings, effectiveLimits: true);
+        var statusText = !sensor.HasReading ? "Unavailable"
+            : !parsed.Assessed ? "No limits"
+            : parsed.Status switch
+            {
+                RowStatus.Critical => "Critical",
+                RowStatus.Warning => "Warning",
+                RowStatus.Ok => "OK",
+                RowStatus.Inactive => "Inactive",
+                _ => "Unknown",
+            };
+
+        return new TransceiverReadingRow(
+            SensorId: sensor.SensorId,
+            SensorClass: sensor.SensorClass ?? string.Empty,
+            Label: TransceiverFacts.FormatMetricLabel(sensor),
+            ValueText: parsed.Value,
+            Status: parsed.Status,
+            StatusText: statusText,
+            LimitsText: parsed.Limits,
+            Lane: reading.Lane,
+            GraphName: TransceiverFacts.SensorGraphName(sensor.SensorClass));
+    }
+
+    private static SectionRow UnmatchedTransceiverRow(
+        DesktopNMS.Core.Devices.TransceiverReading reading,
+        AppSettings settings,
+        IReadOnlySet<int> ambiguousIndices)
+    {
+        var row = BuildTransceiverReadingRow(reading, settings);
+        var reason = reading.Sensor.EntityPhysicalIndex is { } idx && ambiguousIndices.Contains(idx)
+            ? $"Shared ENTITY-MIB index {idx}"
+            : reading.Sensor.EntityPhysicalIndex is { } missingIdx
+                ? $"No module at ENTITY-MIB index {missingIdx}"
+                : "No ENTITY-MIB index reported";
+
+        return new SectionRow(row.Label)
+        {
+            UnmatchedTransceiverReading = row,
+            SensorLayout = true,
+            SensorKind = SensorClassName(reading.Sensor.SensorClass),
+            SensorStatusText = row.StatusText,
+            Value = row.ValueText,
+            Status = row.Status,
+            Subtitle = string.Join(" · ", new[] { row.HasLane ? row.LaneText : null, reason, row.LimitsText }.Where(s => !string.IsNullOrWhiteSpace(s))),
+            LinkGraphName = row.GraphName,
+            IntelligenceObject = new("sensor", reading.Sensor.SensorId, reading.Sensor.DeviceId),
+        };
+    }
+
+    private static RowStatus WorstReadingStatus(IReadOnlyList<TransceiverReadingRow> readings)
+    {
+        if (readings.Count == 0) return RowStatus.None;
+        if (readings.Any(r => r.Status == RowStatus.Critical)) return RowStatus.Critical;
+        if (readings.Any(r => r.Status == RowStatus.Warning)) return RowStatus.Warning;
+        if (readings.Any(r => r.Status == RowStatus.Ok)) return RowStatus.Ok;
+        if (readings.Any(r => r.Status == RowStatus.Inactive)) return RowStatus.Inactive;
+        return RowStatus.None;
+    }
+
+    private static int SeverityRank(RowStatus status) => status switch
+    {
+        RowStatus.Critical => 4,
+        RowStatus.Warning => 3,
+        RowStatus.Ok => 2,
+        RowStatus.Inactive => 1,
+        _ => 0,
+    };
+
+    private static int ReadingClassRank(string? sensorClass) => sensorClass?.ToLowerInvariant() switch
+    {
+        "dbm" => 0,
+        "current" => 1,
+        "temperature" => 2,
+        "voltage" => 3,
+        _ => 4,
+    };
+
+    private static bool IsRxReading(string label) =>
+        label.Contains("rx", StringComparison.OrdinalIgnoreCase)
+        || label.Contains("receive", StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsTxReading(string label) =>
+        label.Contains("tx", StringComparison.OrdinalIgnoreCase)
+        || label.Contains("transmit", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Plain signed numbers (unit is in the CSV column header) so single-lane
+    /// negative readings stay numeric in spreadsheets without formula-prefixing (#771).
+    /// </summary>
+    private static string? SummarizePowerCsv(IReadOnlyList<DesktopNMS.Core.Devices.TransceiverReading> readings)
+    {
+        if (readings.Count == 0) return null;
+        if (readings.Count == 1)
+        {
+            return readings[0].Sensor.Current!.Value.ToString("0.0#", CultureInfo.InvariantCulture);
+        }
+
+        return string.Join(" / ", readings.Select((r, i) =>
+        {
+            var val = r.Sensor.Current!.Value.ToString("0.0#", CultureInfo.InvariantCulture);
+            return r.Lane is { } lane ? $"L{lane}: {val}" : $"L{i + 1}: {val}";
+        }));
+    }
 
     // ------------------------------------------------------------ neighbours
 

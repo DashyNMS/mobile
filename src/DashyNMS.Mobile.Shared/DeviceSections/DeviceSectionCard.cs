@@ -112,6 +112,7 @@ public sealed partial class DeviceSectionCard : ObservableObject
             DeviceSection.Resources => Resources(groups),
             DeviceSection.Neighbours => Neighbours(rows),
             DeviceSection.Ports => Ports(groups, rows),
+            DeviceSection.Transceivers => Transceivers(rows),
             DeviceSection.Sensors => (Summary(rows, critical, warning), Worst(rows, SensorCount)),
             _ => (Summary(rows, critical, warning), Worst(rows, HighlightCount)),
         };
@@ -201,6 +202,33 @@ public sealed partial class DeviceSectionCard : ObservableObject
         return (summary, busiest);
     }
 
+    private static (string, IReadOnlyList<SectionRow>) Transceivers(IReadOnlyList<SectionRow> rows)
+    {
+        var modules = rows.Where(r => r.Transceiver is not null).ToList();
+        var unmatched = rows.Count(r => r.UnmatchedTransceiverReading is not null);
+        if (modules.Count == 0 && unmatched == 0)
+        {
+            return ("No transceivers", []);
+        }
+
+        var parts = new List<string>();
+        if (modules.Count > 0)
+        {
+            parts.Add(Counted(modules.Count, "transceiver", "transceivers"));
+            var critical = modules.Count(m => m.Status == RowStatus.Critical);
+            var warning = modules.Count(m => m.Status == RowStatus.Warning);
+            if (critical > 0) parts.Add(Counted(critical, "critical", "critical"));
+            if (warning > 0) parts.Add(Counted(warning, "warning", "warnings"));
+        }
+
+        if (unmatched > 0)
+        {
+            parts.Add(Counted(unmatched, "unmatched reading", "unmatched readings"));
+        }
+
+        return (string.Join(" · ", parts), Worst(modules.Count > 0 ? modules : rows, HighlightCount));
+    }
+
     private string Summary(IReadOnlyList<SectionRow> rows, int critical, int warning)
     {
         if (rows.Count == 0)
@@ -247,6 +275,7 @@ public sealed partial class DeviceSectionCard : ObservableObject
     private static (string Singular, string Plural) Noun(DeviceSection section) => section switch
     {
         DeviceSection.Sensors => ("sensor", "sensors"),
+        DeviceSection.Transceivers => ("transceiver", "transceivers"),
         DeviceSection.Vlans => ("VLAN", "VLANs"),
         DeviceSection.Fdb => ("MAC address", "MAC addresses"),
         DeviceSection.Arp => ("ARP entry", "ARP entries"),

@@ -259,6 +259,12 @@ public static class Routes
 
     /// <summary>Query attribute: the port's display name, for titles.</summary>
     public const string PortNameParameter = "portname";
+
+    /// <summary>Query attribute: a transceiver's ENTITY-MIB index to select on <see cref="DeviceSection"/> (#771, #772).</summary>
+    public const string EntityIndexParameter = "entityindex";
+
+    /// <summary>Query attribute: a sensor class (e.g. "dbm") to select on <see cref="Health"/> (#772).</summary>
+    public const string HealthCategoryParameter = "category";
 }
 
 public static class NavigationServiceExtensions

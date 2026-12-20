@@ -667,7 +667,8 @@ public sealed partial class DashboardViewModel : ViewModelBase, IRefreshable
 
         // A slow sensor list never holds up the rest, nor the Checked time
         // (DashyNMS/desktop#364): its cards say "Updating…" until it arrives.
-        if (Shows(DashboardLayout.Sensors))
+        // Sensors and At-risk optics cards share the one fleet sensor poll (#772).
+        if (Shows(DashboardLayout.Sensors) || Shows(DashboardLayout.AtRiskOptics))
         {
             SensorsLoaded = LoadSensorsAsync(byId, style);
         }
@@ -696,6 +697,39 @@ public sealed partial class DashboardViewModel : ViewModelBase, IRefreshable
 
     [RelayCommand]
     private Task OpenRecentAsync(RecentDeviceRow? recent) => recent is null ? Task.CompletedTask : OpenAsync(recent.DeviceId);
+
+    [RelayCommand]
+    private Task OpenOpticAsync(AtRiskOpticRow? row)
+    {
+        if (row is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        if (row.EntityPhysicalIndex is { } entityIndex)
+        {
+            return _navigation.GoToAsync(Routes.DeviceSection, new Dictionary<string, object>
+            {
+                [Routes.DeviceIdParameter] = row.DeviceId,
+                [Routes.SectionParameter] = DeviceSection.Transceivers,
+                [Routes.DeviceNameParameter] = row.DeviceName,
+                [Routes.EntityIndexParameter] = entityIndex,
+            });
+        }
+
+        return _navigation.GoToAsync(Routes.DeviceSection, new Dictionary<string, object>
+        {
+            [Routes.DeviceIdParameter] = row.DeviceId,
+            [Routes.SectionParameter] = DeviceSection.Sensors,
+            [Routes.DeviceNameParameter] = row.DeviceName,
+        });
+    }
+
+    [RelayCommand]
+    private Task ShowHealthAsync() => _navigation.GoToAsync(Routes.Health, new Dictionary<string, object>
+    {
+        [Routes.HealthCategoryParameter] = "dbm",
+    });
 
     /// <summary>
     /// The alerts that most need looking at, through the Needs attention
@@ -845,23 +879,24 @@ public sealed partial class DashboardViewModel : ViewModelBase, IRefreshable
     }
 
     /// <summary>
-    /// Every Sensors card's sensors, from one list of the network's sensors -
-    /// so several cards cost no more than one (#87).
+    /// Every Sensors and At-risk optics card's readings, from one list of the
+    /// network's sensors - so several cards cost no more than one (#87, #772).
     /// </summary>
     private async Task LoadSensorsAsync(IReadOnlyDictionary<int, Device> devices, DeviceNameStyle style)
     {
         var cards = CardsOf(DashboardLayout.Sensors);
+        var opticsCards = CardsOf(DashboardLayout.AtRiskOptics);
         foreach (var card in cards.Where(c => c.Widget.Sensors.Count == 0))
         {
             card.ShowSensors([]);
         }
 
-        if (cards.All(c => c.Widget.Sensors.Count == 0))
+        var picked = cards.Where(c => c.Widget.Sensors.Count > 0).ToList();
+        if (picked.Count == 0 && opticsCards.Count == 0)
         {
             return;
         }
 
-        var picked = cards.Where(c => c.Widget.Sensors.Count > 0).ToList();
         foreach (var card in picked)
         {
             card.SensorStatus = SensorRefreshStatus.Updating;
@@ -872,15 +907,33 @@ public sealed partial class DashboardViewModel : ViewModelBase, IRefreshable
             SensorPollResult result;
             if (_polling is null)
             {
-                result = new SensorPollResult { Succeeded = true, Sensors = await _client.Sensors.ListAsync(), CompletedAt = DateTimeOffset.Now };
+                result = new SensorPollResult
+                {
+                    Succeeded = true,
+                    Sensors = await _client.Sensors.ListAsync(),
+                    CompletedAt = DateTimeOffset.Now,
+                    ObservedAt = DateTimeOffset.Now,
+                };
             }
             else
             {
                 result = await _polling.SensorsAsync();
             }
 
-            // Nothing kept to show: the cards keep what they had, saying why.
             var problem = SensorRefreshStatus.Describe(result);
+            var settings = _settings.Current;
+
+            if (opticsCards.Count > 0)
+            {
+                var summary = OpticalFleet.Summarise(result, settings);
+                string DeviceNameFor(int id) => devices.TryGetValue(id, out var d) ? new DeviceItem(d, style).Name : $"Device {id}";
+                foreach (var card in opticsCards)
+                {
+                    card.ShowOptics(summary, DeviceNameFor, summary.IsPermissionDenied ? null : problem);
+                }
+            }
+
+            // Nothing kept to show: the sensor cards keep what they had, saying why.
             if (SensorRefreshStatus.HasNothingToShow(result))
             {
                 foreach (var card in picked)
@@ -892,10 +945,9 @@ public sealed partial class DashboardViewModel : ViewModelBase, IRefreshable
             }
 
             var all = result.Sensors.ToDictionary(s => s.SensorId);
-            var settings = _settings.Current;
 
             // In the order they were added; one LibreNMS has since dropped just doesn't show.
-            foreach (var card in cards.Where(c => c.Widget.Sensors.Count > 0))
+            foreach (var card in picked)
             {
                 card.ShowSensors(card.Widget.Sensors
                     .Where(p => all.ContainsKey(p.SensorId))
@@ -922,13 +974,33 @@ public sealed partial class DashboardViewModel : ViewModelBase, IRefreshable
                 card.SensorStatus = null;
             }
         }
+        catch (LibreNmsApiException ex) when (ex.IsPermissionDenied)
+        {
+            var denied = OpticalFleetSummary.None with { IsPermissionDenied = true };
+            foreach (var card in opticsCards)
+            {
+                card.ShowOptics(denied, id => $"Device {id}");
+            }
+
+            var message = Describe(ex);
+            foreach (var card in picked)
+            {
+                card.SensorStatus = message;
+            }
+        }
         catch (Exception ex)
         {
             // Nothing awaits this load, so every failure ends on the cards. Kept
             // as they were; the rest of the dashboard has already refreshed.
+            var message = Describe(ex);
             foreach (var card in picked)
             {
-                card.SensorStatus = Describe(ex);
+                card.SensorStatus = message;
+            }
+
+            foreach (var card in opticsCards)
+            {
+                card.ShowOpticsError(message);
             }
         }
     }
