@@ -227,7 +227,10 @@ public sealed record SectionRow(string Title)
     /// <summary>Only resource readings use the wrapping usage presentation.</summary>
     public bool ResourceLayout { get; init; }
     public string? ResourceKind { get; init; }
-    public string ResourceStatusText => Status == RowStatus.None ? "Reading unavailable" : HealthStatusText;
+    /// <summary>Optional status text override for non-percentage resource rows (such as PoE rows with unknown totals or powered-device counts).</summary>
+    public string? ResourceStatusOverride { get; init; }
+    public string ResourceStatusText => ResourceStatusOverride ?? (Status == RowStatus.None ? "Reading unavailable" : HealthStatusText);
+    public bool HasResourceStatusText => !string.IsNullOrWhiteSpace(ResourceStatusText);
     /// <summary>Compact secondary caption combining usage capacity and explicit status text (#791).</summary>
     public string ResourceCompactDetail => string.Join(" · ", new[] { Subtitle, ResourceStatusText }.Where(text => !string.IsNullOrWhiteSpace(text)));
     public string ResourceDescription => string.Join(", ", new[] { Title, ResourceKind, Status == RowStatus.None && Value is "—" or "–" ? null : Value, Subtitle, ResourceStatusText }

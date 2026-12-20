@@ -67,6 +67,7 @@ public static class DashboardLayout
     public const string AtRiskOptics = "AtRiskOptics";
     public const string Graph = DashboardWidgetTypes.Graph;
     public const string Wireless = DashboardWidgetTypes.Wireless;
+    public const string PoeBudgets = "PoeBudgets";
     public const string TopInterfaces = DashboardWidgetTypes.TopInterfaces;
     public const string TopErrors = DashboardWidgetTypes.TopErrors;
     public const string TopDevices = DashboardWidgetTypes.TopDevices;
@@ -89,6 +90,7 @@ public static class DashboardLayout
         new(PinnedDevices, "Pinned devices", "Devices you've pinned on the Devices tab", "Devices", CardPreview.List),
         new(RecentlyViewed, "Recently viewed", "A quick way back into devices you just looked at", "Devices", CardPreview.List),
         new(Wireless, "Wireless", "APs and clients on each wireless controller", "Devices", CardPreview.Total),
+        new(PoeBudgets, "PoE budgets", "Switch Power over Ethernet budget use from sensors", "Devices", CardPreview.Ranked),
         new(TopInterfaces, "Top interfaces", "The busiest ports in the fleet, in and out", "Traffic", CardPreview.Ranked, AllowsSeveral: true),
         new(TopErrors, "Top errors", "The ports with the most errors per second", "Traffic", CardPreview.RankedWarning, AllowsSeveral: true),
         new(TopDevices, "Top devices", "The devices moving the most traffic", "Traffic", CardPreview.Ranked, AllowsSeveral: true),

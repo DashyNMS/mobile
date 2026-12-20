@@ -24,6 +24,7 @@ Some cards need setting up. Choose **Set up** on a card to pick its sensors, its
 | **Graph** | One graph for a device or port |
 | **Top interfaces**, **Top errors** and **Top devices** | The busiest or most troubled items |
 | **Wireless** | Access points and clients on each controller |
+| **PoE budgets** | Switch Power over Ethernet budget use (fullest first, including multi-supply switches and unknown totals), reusing the shared sensor poll |
 | **Event log** and **Graylog** | The newest entries; tap one to open it |
 
 You can add several **Sensors**, **At-risk optics**, **Graph**, **Top interfaces**, **Top errors**, **Top devices**, **Event log** and **Graylog** cards. Open **More** (⋯) on a card and choose **Duplicate** to copy it with its set-up.

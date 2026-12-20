@@ -1813,7 +1813,7 @@ public sealed class GraphTests
         await vm.LoadPortAsync(7, "Gi0/5", "GigabitEthernet0/5", "edge-rtr");
 
         Assert.Equal("GigabitEthernet0/5 · edge-rtr", vm.Title);
-        Assert.Equal(["port_nupkts", "port_errors", "port_bits", "port_upkts"], vm.Graphs.Select(g => g.Name));
+        Assert.Equal(["port_nupkts", "port_errors", "port_poe", "port_bits", "port_upkts"], vm.Graphs.Select(g => g.Name));
         Assert.Equal("port_bits", vm.SelectedGraph!.Name);
         Assert.NotNull(vm.GraphPage);
         await client.Graphs.Received(1).GetPortSvgAsync(7, "Gi0/5", "port_bits", Arg.Is<GraphTimeRange>(r => r.IsFixed && r.Duration == TimeSpan.FromDays(1)), Arg.Any<int>(), Arg.Any<int>(), Arg.Any<CancellationToken>());

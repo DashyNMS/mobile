@@ -4,9 +4,9 @@
 
 1. Open a device and tap **Ports**.
 2. Search for the port by name or description, or open **Sort & filter** to sort or group the list.
-3. Tap a port for its traffic, packet and error graphs.
+3. Tap a port for its traffic, packet, error and PoE draw graphs.
 
-A port's state, speed and traffic come from LibreNMS's last poll. A dash means LibreNMS had no reading, which is different from zero.
+A port's state, speed and traffic come from LibreNMS's last poll. A dash means LibreNMS had no reading, which is different from zero. Opening a port fetches its last-poll discard statistics on demand so the port list stays fast. On the **Errors** graph, inbound and outbound discard totals, changes since the previous poll and rates sit inside **Series** (with a quiet cue under the time window when discards rose, and **Reset** when a counter went backwards). **PoE draw** plots per-port wattage history (**Consumption**, **Peak**, **Allocated** and **Available**) when LibreNMS collects it; ports without per-port PoE history show a calm empty state with a link to the switch's PoE budget under **Resources**, leaving the **Errors** graph unaffected.
 
 ![Ports list for core-sw-01 showing speed, traffic and error rates](../images/device-ports.png)
 

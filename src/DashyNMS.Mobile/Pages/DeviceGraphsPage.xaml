@@ -59,16 +59,23 @@
                     <Label Style="{StaticResource Caption}" Text="{Binding TargetsError}" IsVisible="{Binding HasTargetsError}" LineBreakMode="WordWrap" />
                 </VerticalStackLayout>
 
-                <!-- Active window readout and comparison caption. -->
+                <!-- Active window readout, comparison caption and quiet rising-discards cue (#773). -->
                 <VerticalStackLayout x:Name="WindowReadout" Grid.Row="1" Spacing="2" SafeAreaEdges="None">
                     <Label Style="{StaticResource CardTitle}" Text="{Binding WindowText}" LineBreakMode="WordWrap" />
                     <Label Style="{StaticResource Caption}" Text="{Binding ComparedText}" IsVisible="{Binding IsCompared}" LineBreakMode="WordWrap" />
+                    <Label Text="{Binding RisingDiscardsText}"
+                           IsVisible="{Binding HasRisingDiscards}"
+                           FontSize="12"
+                           FontFamily="BodySemibold"
+                           TextColor="{AppThemeBinding Light={StaticResource WarningTextLight}, Dark={StaticResource WarningTextDark}}"
+                           LineBreakMode="WordWrap" />
                 </VerticalStackLayout>
 
                 <!-- Graph canvas + plot-aligned event rail: grouped together so the rail always hugs the time axis. -->
                 <Grid x:Name="GraphFrame" Grid.Row="2" SafeAreaEdges="None">
                     <VerticalStackLayout HorizontalOptions="Center" VerticalOptions="Center" Spacing="4" SafeAreaEdges="None">
-                        <controls:GraphGestureSurface x:Name="GraphGestures" HorizontalOptions="Center" VerticalOptions="Center">
+                        <controls:GraphGestureSurface x:Name="GraphGestures" HorizontalOptions="Center" VerticalOptions="Center"
+                                                      IsVisible="{Binding GraphPage, Converter={StaticResource IsNotNull}}">
                             <WebView x:Name="GraphView" HorizontalOptions="Center" VerticalOptions="Center"
                                      BackgroundColor="Transparent" InputTransparent="True" />
                         </controls:GraphGestureSurface>
@@ -87,6 +94,26 @@
                     <Label Style="{StaticResource Caption}" Text="LibreNMS has no graphs for this device."
                            IsVisible="{Binding HasNoGraphs}" HorizontalOptions="Center" VerticalOptions="Center"
                            HorizontalTextAlignment="Center" Margin="16,0" LineBreakMode="WordWrap" />
+
+                    <!-- Calm empty state when LibreNMS keeps no RRD history for a graph such as port_poe (#773). -->
+                    <VerticalStackLayout IsVisible="{Binding HasNoDataMessage}"
+                                         HorizontalOptions="Center" VerticalOptions="Center"
+                                         Spacing="6" Margin="20,0" SafeAreaEdges="None">
+                        <Label Text="{Binding NoDataMessage}"
+                               FontFamily="BodySemibold" FontSize="15"
+                               HorizontalTextAlignment="Center" LineBreakMode="WordWrap" />
+                        <Label Style="{StaticResource Caption}"
+                               Text="Switch PoE budgets are shown under Resources."
+                               IsVisible="{Binding IsPoeGraph}"
+                               HorizontalTextAlignment="Center" LineBreakMode="WordWrap" />
+                        <Button Text="Open Resources"
+                                Style="{StaticResource LinkButton}"
+                                IsVisible="{Binding ShowPoeResourcesAction}"
+                                HorizontalOptions="Center"
+                                MinimumHeightRequest="44"
+                                Command="{Binding OpenResourcesCommand}"
+                                SemanticProperties.Description="Open switch Resources to view PoE budgets" />
+                    </VerticalStackLayout>
 
                     <!-- Overlaid error banner so showing or clearing an error never resizes GraphFrame. -->
                     <Border x:Name="ErrorOverlay"
@@ -553,6 +580,106 @@
 
                                     <!-- Native series legend with toggle, Only isolation and Show all. -->
                                     <VerticalStackLayout x:Name="SeriesSection" Spacing="6" SafeAreaEdges="None">
+                                        <!-- On-demand port discards readout beside errors (#773, Option C). -->
+                                        <Border IsVisible="{Binding ShowPortDiscards}"
+                                                BackgroundColor="{AppThemeBinding Light={StaticResource BackgroundLight}, Dark={StaticResource BackgroundDark}}"
+                                                Stroke="{AppThemeBinding Light={StaticResource StrokeLight}, Dark={StaticResource StrokeDark}}"
+                                                StrokeThickness="1"
+                                                StrokeShape="RoundRectangle 12"
+                                                Padding="12,10"
+                                                Margin="0,0,0,4"
+                                                SafeAreaEdges="None">
+                                            <VerticalStackLayout Spacing="6" SafeAreaEdges="None">
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                    <Label Style="{StaticResource CardTitle}" Text="Last poll discards" LineBreakMode="WordWrap" />
+                                                    <Label Grid.Column="1" Style="{StaticResource Faint}" Text="{Binding PortDiscards.ErrorsSummary}"
+                                                           IsVisible="{Binding PortDiscards.HasErrorsSummary}" HorizontalTextAlignment="End" VerticalOptions="Center" LineBreakMode="WordWrap" />
+                                                </Grid>
+
+                                                <VerticalStackLayout IsVisible="{Binding PortDiscards.ShowTable}" Spacing="4" SafeAreaEdges="None">
+                                                    <Grid ColumnDefinitions="Auto,*,*,*" ColumnSpacing="10">
+                                                        <Label Style="{StaticResource SectionHeader}" Text="Dir" MinimumWidthRequest="32" />
+                                                        <Label Grid.Column="1" Style="{StaticResource SectionHeader}" Text="Total" />
+                                                        <Label Grid.Column="2" Style="{StaticResource SectionHeader}" Text="Change" />
+                                                        <Label Grid.Column="3" Style="{StaticResource SectionHeader}" Text="Rate" />
+                                                    </Grid>
+                                                    <BoxView Style="{StaticResource Divider}" />
+
+                                                    <!-- Inbound discards -->
+                                                    <Grid ColumnDefinitions="Auto,*,*,*" ColumnSpacing="10" Padding="0,3"
+                                                          SemanticProperties.Description="{Binding PortDiscards.In.AccessibleDescription}"
+                                                          AutomationProperties.IsInAccessibleTree="True">
+                                                        <Label Text="{Binding PortDiscards.In.Direction}" FontFamily="BodySemibold" FontSize="13" MinimumWidthRequest="32" VerticalOptions="Center" AutomationProperties.IsInAccessibleTree="False" />
+                                                        <Label Grid.Column="1" Text="{Binding PortDiscards.In.TotalText}" FontFamily="Mono" FontSize="12" VerticalOptions="Center" LineBreakMode="CharacterWrap" AutomationProperties.IsInAccessibleTree="False" />
+                                                        <Border Grid.Column="2" StrokeThickness="0" StrokeShape="RoundRectangle 6" Padding="0" Margin="0" HorizontalOptions="Start" VerticalOptions="Center"
+                                                                BackgroundColor="Transparent" AutomationProperties.ExcludedWithChildren="True">
+                                                            <Border.Triggers>
+                                                                <DataTrigger TargetType="Border" Binding="{Binding PortDiscards.In.IsRising}" Value="True">
+                                                                    <Setter Property="BackgroundColor" Value="{StaticResource WarningTint}" />
+                                                                    <Setter Property="Padding" Value="6,2" />
+                                                                    <Setter Property="Margin" Value="-6,0,0,0" />
+                                                                </DataTrigger>
+                                                            </Border.Triggers>
+                                                            <Label Text="{Binding PortDiscards.In.ChangeText}" FontFamily="Mono" FontSize="12" LineBreakMode="CharacterWrap">
+                                                                <Label.Triggers>
+                                                                    <DataTrigger TargetType="Label" Binding="{Binding PortDiscards.In.IsRising}" Value="True">
+                                                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource WarningTextLight}, Dark={StaticResource WarningTextDark}}" />
+                                                                    </DataTrigger>
+                                                                </Label.Triggers>
+                                                            </Label>
+                                                        </Border>
+                                                        <Label Grid.Column="3" Text="{Binding PortDiscards.In.RateText}" FontFamily="Mono" FontSize="12" VerticalOptions="Center" LineBreakMode="CharacterWrap" AutomationProperties.IsInAccessibleTree="False" />
+                                                    </Grid>
+                                                    <BoxView Style="{StaticResource Divider}" />
+
+                                                    <!-- Outbound discards -->
+                                                    <Grid ColumnDefinitions="Auto,*,*,*" ColumnSpacing="10" Padding="0,3"
+                                                          SemanticProperties.Description="{Binding PortDiscards.Out.AccessibleDescription}"
+                                                          AutomationProperties.IsInAccessibleTree="True">
+                                                        <Label Text="{Binding PortDiscards.Out.Direction}" FontFamily="BodySemibold" FontSize="13" MinimumWidthRequest="32" VerticalOptions="Center" AutomationProperties.IsInAccessibleTree="False" />
+                                                        <Label Grid.Column="1" Text="{Binding PortDiscards.Out.TotalText}" FontFamily="Mono" FontSize="12" VerticalOptions="Center" LineBreakMode="CharacterWrap" AutomationProperties.IsInAccessibleTree="False" />
+                                                        <Border Grid.Column="2" StrokeThickness="0" StrokeShape="RoundRectangle 6" Padding="0" Margin="0" HorizontalOptions="Start" VerticalOptions="Center"
+                                                                BackgroundColor="Transparent" AutomationProperties.ExcludedWithChildren="True">
+                                                            <Border.Triggers>
+                                                                <DataTrigger TargetType="Border" Binding="{Binding PortDiscards.Out.IsRising}" Value="True">
+                                                                    <Setter Property="BackgroundColor" Value="{StaticResource WarningTint}" />
+                                                                    <Setter Property="Padding" Value="6,2" />
+                                                                    <Setter Property="Margin" Value="-6,0,0,0" />
+                                                                </DataTrigger>
+                                                            </Border.Triggers>
+                                                            <Label Text="{Binding PortDiscards.Out.ChangeText}" FontFamily="Mono" FontSize="12" LineBreakMode="CharacterWrap">
+                                                                <Label.Triggers>
+                                                                    <DataTrigger TargetType="Label" Binding="{Binding PortDiscards.Out.IsRising}" Value="True">
+                                                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource WarningTextLight}, Dark={StaticResource WarningTextDark}}" />
+                                                                    </DataTrigger>
+                                                                </Label.Triggers>
+                                                            </Label>
+                                                        </Border>
+                                                        <Label Grid.Column="3" Text="{Binding PortDiscards.Out.RateText}" FontFamily="Mono" FontSize="12" VerticalOptions="Center" LineBreakMode="CharacterWrap" AutomationProperties.IsInAccessibleTree="False" />
+                                                    </Grid>
+                                                </VerticalStackLayout>
+
+                                                <Label Style="{StaticResource Caption}"
+                                                       Text="{Binding PortDiscards.StatusNote}"
+                                                       IsVisible="{Binding PortDiscards.HasStatusNote}"
+                                                       LineBreakMode="WordWrap" />
+                                            </VerticalStackLayout>
+                                        </Border>
+
+                                        <!-- Clarifies that per-port PoE watts are history only, separate from switch budgets (#773). -->
+                                        <VerticalStackLayout IsVisible="{Binding ShowPoeInspectorNote}" Spacing="4" Margin="0,0,0,4" SafeAreaEdges="None">
+                                            <Label Style="{StaticResource Caption}"
+                                                   Text="Per-port PoE watts are graph history only. Switch PoE budgets are shown under Resources."
+                                                   LineBreakMode="WordWrap" />
+                                            <Button Text="Open Resources"
+                                                    Style="{StaticResource LinkButton}"
+                                                    IsVisible="{Binding ShowPoeResourcesAction}"
+                                                    HorizontalOptions="Start"
+                                                    MinimumHeightRequest="44"
+                                                    Command="{Binding OpenResourcesCommand}"
+                                                    SemanticProperties.Description="Open switch Resources to view PoE budgets" />
+                                        </VerticalStackLayout>
+
                                         <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasSeries}">
                                             <Label Style="{StaticResource InspectorSectionTitle}"
                                                    Text="{Binding ShownCount, StringFormat='Series · {0}'}"
@@ -626,6 +753,12 @@
                                         <Label Style="{StaticResource Caption}"
                                                Text="This graph uses LibreNMS's built-in legend."
                                                IsVisible="{Binding HasBuiltInLegendNote}"
+                                               LineBreakMode="WordWrap"
+                                               Margin="0,4,0,0" />
+
+                                        <Label Style="{StaticResource Caption}"
+                                               Text="No series to show."
+                                               IsVisible="{Binding ShowEmptySeriesNote}"
                                                LineBreakMode="WordWrap"
                                                Margin="0,4,0,0" />
                                     </VerticalStackLayout>

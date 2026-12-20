@@ -171,7 +171,7 @@
                                 <Label Text="{Binding ResourceKind}" Style="{StaticResource Caption}" AutomationProperties.IsInAccessibleTree="False" />
                                 <Label Text="{Binding Value}" LineBreakMode="WordWrap" TextColor="{Binding Status, Converter={StaticResource StatusText}}" AutomationProperties.IsInAccessibleTree="False" />
                                 <Label Text="{Binding Subtitle}" IsVisible="{Binding HasSubtitle}" Style="{StaticResource Caption}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
-                                <Label Text="{Binding ResourceStatusText}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
+                                <Label Text="{Binding ResourceStatusText}" IsVisible="{Binding HasResourceStatusText}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
                                 <ProgressBar Progress="{Binding Bar}" IsVisible="{Binding HasBar}" ProgressColor="{Binding Status, Converter={StaticResource StatusColor}}" AutomationProperties.IsInAccessibleTree="False" />
                             </VerticalStackLayout>
                             <VerticalStackLayout IsVisible="{Binding SensorLayout}" Spacing="4"

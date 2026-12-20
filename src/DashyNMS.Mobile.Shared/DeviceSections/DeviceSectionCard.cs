@@ -161,8 +161,8 @@ public sealed partial class DeviceSectionCard : ObservableObject
         var picked = new List<SectionRow>();
         foreach (var group in groups)
         {
-            var row = group.Name == "Storage"
-                ? group.OrderByDescending(r => r.Bar ?? 0).FirstOrDefault()
+            var row = group.Name is "Storage" or "PoE budget"
+                ? group.OrderByDescending(r => r.Bar ?? -1).FirstOrDefault()
                 : group.FirstOrDefault();
             if (row is not null)
             {

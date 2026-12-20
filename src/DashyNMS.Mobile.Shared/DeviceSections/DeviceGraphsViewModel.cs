@@ -135,13 +135,18 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
     private readonly INavigationService? _navigation;
     private readonly GraphImageCache _cache = new();
     private readonly Dictionary<(CoreGraphTarget Target, GraphTimeRange Range, GraphRequestSize Size), Task<GraphImage>> _sensorRequests = new();
+    private readonly Dictionary<int, PortStatisticsOutcome> _portStatistics = new();
+
+    private sealed record PortStatisticsOutcome(PortStatistics? Statistics, PortDiscardsSummary Summary);
 
     private IReadOnlyList<Sensor>? _sensors;
+    private IReadOnlyList<Port>? _ports;
     private bool _loadingList;
     private int? _targetsDeviceId;
     private string? _deviceName;
     private IReadOnlyList<GraphType>? _deviceGraphs;
     private int _loadVersion;
+    private int _targetVersion;
     private int _selectionVersion;
     private int _loadedSelectionVersion = -1;
     private int _renderVersion;
@@ -296,7 +301,8 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
 
     /// <summary>
     /// The port graphs LibreNMS draws for any port - desktop's list (the rest,
-    /// like PAgP or FDB count, only exist on some ports).
+    /// like PAgP or FDB count, only exist on some ports), plus per-port PoE
+    /// history when the switch records it (#773).
     /// </summary>
     internal static IReadOnlyList<GraphType> PortGraphs { get; } =
     [
@@ -304,6 +310,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
         new() { Name = "port_upkts", Description = "Unicast packets" },
         new() { Name = "port_nupkts", Description = "Broadcast and multicast packets" },
         new() { Name = "port_errors", Description = "Errors" },
+        new() { Name = GraphSeriesNames.PortPoeGraph, Description = "PoE draw" },
     ];
 
     /// <summary>Set by the page from the phone's theme.</summary>
@@ -372,10 +379,47 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
         ? "Selecting zoom range. Drag across the graph to zoom into a range"
         : "Select to zoom. Drag across the graph to pan";
 
+    /// <summary>Last-poll discard counters for the open port, fetched once on demand (#773).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPortDiscards), nameof(ShowPortDiscards), nameof(HasRisingDiscards), nameof(RisingDiscardsText))]
+    private PortDiscardsSummary? _portDiscards;
+
+    /// <summary>Shown in place of an error banner when LibreNMS has no RRD history for the chosen graph (such as port_poe).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNoDataMessage), nameof(HasBuiltInLegendNote), nameof(ShowPoeResourcesAction), nameof(ShowPoeInspectorNote), nameof(ShowEmptySeriesNote), nameof(ShowEventRail))]
+    private string? _noDataMessage;
+
+    /// <summary>True when on-demand port discard details have been populated for the open port.</summary>
+    public bool HasPortDiscards => PortDiscards is not null;
+
+    /// <summary>True when the Errors port graph is active and discard counters should appear beside it.</summary>
+    public bool ShowPortDiscards => PortIfName is not null && SelectedGraph?.Name == "port_errors" && PortDiscards is not null;
+
+    /// <summary>True when either inbound or outbound discards increased in the last poll.</summary>
+    public bool HasRisingDiscards => ShowPortDiscards && PortDiscards?.HasRisingDiscards == true;
+
+    /// <summary>Quiet inline cue shown under the time window when discards rose in the last poll.</summary>
+    public string RisingDiscardsText => ShowPortDiscards ? PortDiscards?.RisingBannerText ?? string.Empty : string.Empty;
+
+    /// <summary>True when the per-port PoE history graph (<c>port_poe</c>) is selected.</summary>
+    public bool IsPoeGraph => PortIfName is not null && SelectedGraph?.Name == GraphSeriesNames.PortPoeGraph;
+
+    /// <summary>True when LibreNMS reports no RRD history for the selected graph.</summary>
+    public bool HasNoDataMessage => !string.IsNullOrEmpty(NoDataMessage);
+
+    /// <summary>True when the PoE graph can navigate directly to the switch's Resources section.</summary>
+    public bool ShowPoeResourcesAction => IsPoeGraph && _navigation is not null;
+
+    /// <summary>Shown in the inspector only when a PoE graph is actually drawn, avoiding duplication with the empty state.</summary>
+    public bool ShowPoeInspectorNote => IsPoeGraph && !HasNoDataMessage;
+
+    /// <summary>Shown in the Series tab when a graph has no history so the tab is never a blank surface.</summary>
+    public bool ShowEmptySeriesNote => HasNoDataMessage && !HasSeries && !ShowPortDiscards;
+
     public bool HasNoGraphs => !IsBusy && !_loadingList && Graphs.Count == 0 && !HasError;
 
     /// <summary>True when a graph is shown using LibreNMS's own legend rather than named mobile series.</summary>
-    public bool HasBuiltInLegendNote => !_loadingList && !HasError && !HasNoGraphs && !HasSeries && GraphPage is not null;
+    public bool HasBuiltInLegendNote => !_loadingList && !HasError && !HasNoDataMessage && !HasNoGraphs && !HasSeries && GraphPage is not null;
 
     /// <summary>Our own legend - empty when the graph keeps LibreNMS's.</summary>
     public BulkObservableCollection<GraphSeriesItem> Series { get; } = new();
@@ -390,6 +434,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
     partial void OnSelectedGraphChanged(GraphType? value)
     {
         OnPropertyChanged(nameof(CanCompare));
+        RaisePortReadoutChanged();
         ToggleCompareCommand.NotifyCanExecuteChanged();
         EnsureActiveTabAvailable();
         if (!_loadingList)
@@ -443,6 +488,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
 
     private async Task LoadContextAsync(int deviceId, string? ifName, string? portName, string? deviceName, string? graph, GraphTimeRangePreset? range)
     {
+        var contextVersion = ++_targetVersion;
         ++_loadVersion;
         ++_selectionVersion;
         _inFlightSize = null;
@@ -458,9 +504,16 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
             {
                 _cache.Clear();
                 _sensors = null;
+                _ports = null;
+                _portStatistics.Clear();
                 _deviceGraphs = null;
                 _targetsDeviceId = null;
                 ResetEventsForDeviceSwitch();
+            }
+            else
+            {
+                // Re-opening the same device refreshes port statistics rather than holding stale values forever.
+                _portStatistics.Clear();
             }
             DeviceId = deviceId;
             _deviceName = deviceName;
@@ -483,6 +536,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
                     try
                     {
                         var ports = await _client.Ports.ListForDeviceAsync(deviceId);
+                        _ports = ports;
                         targets.AddRange(ports.Where(p => !p.Deleted && !string.IsNullOrWhiteSpace(p.IfName))
                             .GroupBy(p => p.IfName, StringComparer.Ordinal).Select(g => g.First())
                             .OrderBy(p => p.DisplayName, NaturalOrder.Instance)
@@ -502,9 +556,18 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
                 SelectedTarget = Targets.First(t => t.IfName == ifName);
             });
         }
-        finally { _loadingList = false; }
+        finally
+        {
+            if (contextVersion == _targetVersion)
+            {
+                _loadingList = false;
+            }
+        }
 
-        if (SelectedTarget is { } target) await DisplayTargetAsync(target, graph);
+        if (contextVersion == _targetVersion && SelectedTarget is { } target)
+        {
+            await DisplayTargetAsync(target, graph);
+        }
         _ = LoadEnabledEventsAsync();
     }
 
@@ -514,6 +577,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
 
     private async Task DisplayTargetAsync(GraphTarget target, string? graph)
     {
+        var targetVersion = ++_targetVersion;
         ++_loadVersion;
         ++_selectionVersion;
         _inFlightSize = null;
@@ -523,6 +587,8 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
         CancelPendingResize();
         _loadingList = true;
         GraphPage = null;
+        NoDataMessage = null;
+        PortDiscards = null;
         SelectedGraph = null;
         Graphs.ReplaceAll([]);
         _raw = null;
@@ -533,6 +599,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
         Series.ReplaceAll([]);
         RaiseComparisonChanged();
         RaiseSeriesChanged();
+        RaisePortReadoutChanged();
         try
         {
             SelectedTarget = target;
@@ -547,9 +614,31 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
                     var health = _client.Graphs.ListHealthAsync(DeviceId);
                     var wireless = WirelessGraphsAsync(DeviceId);
                     await Task.WhenAll(deviceWide, health, wireless);
+                    if (targetVersion != _targetVersion)
+                    {
+                        return;
+                    }
+
                     _deviceGraphs = deviceWide.Result.Concat(health.Result).Concat(wireless.Result)
                         .OrderBy(g => g.Description, NaturalOrder.Instance).ToList();
                 }
+
+                if (target.IfName is { } ifName)
+                {
+                    var outcome = await LoadPortStatisticsAsync(ifName);
+                    if (targetVersion != _targetVersion)
+                    {
+                        return;
+                    }
+
+                    PortDiscards = outcome.Summary;
+                }
+
+                if (targetVersion != _targetVersion)
+                {
+                    return;
+                }
+
                 Graphs.ReplaceAll((target.IfName is null ? _deviceGraphs! : PortGraphs)
                     .OrderBy(g => g.Description, NaturalOrder.Instance));
                 SelectedGraph = Graphs.FirstOrDefault(g => g.Name == graph)
@@ -557,11 +646,23 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
                     ?? Graphs.FirstOrDefault();
             });
         }
-        finally { _loadingList = false; }
+        finally
+        {
+            if (targetVersion == _targetVersion)
+            {
+                _loadingList = false;
+            }
+        }
+
+        if (targetVersion != _targetVersion)
+        {
+            return;
+        }
 
         OnPropertyChanged(nameof(HasNoGraphs));
         OnPropertyChanged(nameof(CanCompare));
         OnPropertyChanged(nameof(HasBuiltInLegendNote));
+        RaisePortReadoutChanged();
         ToggleCompareCommand.NotifyCanExecuteChanged();
         EnsureActiveTabAvailable();
         await LoadGraphAsync(clearCurrent: true);
@@ -769,6 +870,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
         var selectionVersion = _selectionVersion;
         _redrawFailure = null;
         _failedSize = null;
+        NoDataMessage = null;
         ++_renderVersion;
 
         if (!isResizeReload)
@@ -873,6 +975,27 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
             catch (Exception ex)
             {
                 _failedSize = size;
+                if (ex is LibreNmsApiException apiEx && GraphImages.IsMissingData(apiEx))
+                {
+                    // LibreNMS returns 500 "No Data files" when a port keeps no per-port PoE RRD.
+                    // Show a calm empty state rather than a red error overlay, keeping other graphs usable.
+                    _raw = null;
+                    _comparedWith = null;
+                    _entries = null;
+                    _loadedSize = null;
+                    _loadedSelectionVersion = -1;
+                    _preservePresentValues = false;
+                    _hidden.Clear();
+                    GraphPage = null;
+                    Series.ReplaceAll([]);
+                    NoDataMessage = graph.Name == GraphSeriesNames.PortPoeGraph
+                        ? "LibreNMS has no PoE history for this port."
+                        : "LibreNMS has no history for this graph.";
+                    RaiseComparisonChanged();
+                    RaiseSeriesChanged();
+                    return;
+                }
+
                 var denied = ex is LibreNmsApiException { StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden };
                 if (preserveOnFailure && !denied)
                 {
@@ -1162,6 +1285,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(HasSeries));
         OnPropertyChanged(nameof(HasBuiltInLegendNote));
+        OnPropertyChanged(nameof(ShowEmptySeriesNote));
         OnPropertyChanged(nameof(ShownCount));
         OnPropertyChanged(nameof(SomeHidden));
         ShowAllCommand.NotifyCanExecuteChanged();
@@ -1255,6 +1379,11 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
         {
             if (GraphSeriesNames.Resolve(graph.Name, legendColours) is { } portNames)
             {
+                if (CachedPortStatistics(ifName) is { } statistics)
+                {
+                    return GraphLegend.ForPort(graph.Name, portNames, statistics.Port, statistics);
+                }
+
                 return await PortAsync(ifName) is { } port
                     ? GraphLegend.ForPort(graph.Name, portNames, port)
                     : portNames.Select(n => new GraphLegendEntry(n, null, null)).ToList();
@@ -1307,12 +1436,87 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
         return null;
     }
 
+    /// <summary>Opens the switch's Resources section where PoE budgets are shown (#773).</summary>
+    [RelayCommand]
+    private Task OpenResourcesAsync() => _navigation is null || DeviceId <= 0
+        ? Task.CompletedTask
+        : _navigation.GoToAsync(Routes.DeviceSection, new Dictionary<string, object>
+        {
+            [Routes.DeviceIdParameter] = DeviceId,
+            [Routes.SectionParameter] = DeviceSection.Resources,
+            [Routes.DeviceNameParameter] = _deviceName ?? string.Empty,
+        });
+
+    private void RaisePortReadoutChanged()
+    {
+        OnPropertyChanged(nameof(ShowPortDiscards));
+        OnPropertyChanged(nameof(HasRisingDiscards));
+        OnPropertyChanged(nameof(RisingDiscardsText));
+        OnPropertyChanged(nameof(IsPoeGraph));
+        OnPropertyChanged(nameof(ShowPoeResourcesAction));
+        OnPropertyChanged(nameof(ShowPoeInspectorNote));
+        OnPropertyChanged(nameof(ShowEmptySeriesNote));
+    }
+
+    private PortStatistics? CachedPortStatistics(string ifName) =>
+        _ports?.FirstOrDefault(p => !p.Deleted && p.IfName == ifName) is { } port
+        && _portStatistics.TryGetValue(port.PortId, out var outcome)
+            ? outcome.Statistics
+            : null;
+
+    /// <summary>
+    /// Reads <c>ports/{id}?with=statistics</c> once per opened port (#773),
+    /// never during port listing and never repeated on time-window moves.
+    /// </summary>
+    private async Task<PortStatisticsOutcome> LoadPortStatisticsAsync(string ifName)
+    {
+        var port = await PortAsync(ifName);
+        if (port is null)
+        {
+            return new PortStatisticsOutcome(null, PortDiscardsSummary.Unavailable("Port statistics could not be loaded."));
+        }
+
+        if (_portStatistics.TryGetValue(port.PortId, out var cached))
+        {
+            return cached;
+        }
+
+        PortStatisticsOutcome outcome;
+        try
+        {
+            var stats = await _client.Ports.GetStatisticsAsync(port.PortId);
+            outcome = stats is not null
+                ? new PortStatisticsOutcome(stats, PortDiscardsSummary.From(stats))
+                : new PortStatisticsOutcome(null, PortDiscardsSummary.Unavailable("This port is no longer reported by LibreNMS.", port));
+            if (stats is not null)
+            {
+                _portStatistics[port.PortId] = outcome;
+            }
+        }
+        catch (LibreNmsApiException ex) when (ex.IsPermissionDenied)
+        {
+            outcome = new PortStatisticsOutcome(null, PortDiscardsSummary.Unavailable("Your account does not have permission to read port statistics.", port));
+        }
+        catch (LibreNmsApiException)
+        {
+            outcome = new PortStatisticsOutcome(null, PortDiscardsSummary.Unavailable("Port statistics could not be loaded.", port));
+        }
+
+        return outcome;
+    }
+
     /// <summary>The port as of now, for its rates - none when it can't be read.</summary>
     private async Task<Port?> PortAsync(string ifName)
     {
+        if (_ports is { } cached)
+        {
+            return cached.FirstOrDefault(p => !p.Deleted && p.IfName == ifName);
+        }
+
         try
         {
-            return (await _client.Ports.ListForDeviceAsync(DeviceId)).FirstOrDefault(p => !p.Deleted && p.IfName == ifName);
+            _ports = await _client.Ports.ListForDeviceAsync(DeviceId);
+            return _ports.FirstOrDefault(p => !p.Deleted && p.IfName == ifName);
         }
         catch (LibreNmsApiException)
         {
