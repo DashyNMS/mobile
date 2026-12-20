@@ -81,7 +81,7 @@ public sealed partial class LogsViewModel : ViewModelBase, IRefreshable, IDevice
     private bool _suppressLoad;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowingAlertLog), nameof(HasActiveFilters), nameof(ShowSummaryClearFilters), nameof(FilterSummaryText), nameof(FilterButtonText), nameof(FilterButtonDescription))]
+    [NotifyPropertyChangedFor(nameof(ShowingAlertLog), nameof(Title), nameof(HasActiveFilters), nameof(ShowSummaryClearFilters), nameof(FilterSummaryText), nameof(FilterButtonText), nameof(FilterButtonDescription))]
     private bool _showingEventLog = true;
 
     [ObservableProperty]
@@ -157,7 +157,7 @@ public sealed partial class LogsViewModel : ViewModelBase, IRefreshable, IDevice
     /// <summary>A device's Event log: its Device chip can't be changed or cleared.</summary>
     public bool IsDeviceFixed => DeviceId is not null;
 
-    public string Title => IsDeviceFixed ? "Event log" : "Logs";
+    public string Title => IsDeviceFixed ? (ShowingAlertLog ? "Alert log" : "Event log") : "Logs";
 
     /// <summary>Event log or Alert log: a device's section is its event log only.</summary>
     public bool ShowsLogSwitch => !IsDeviceFixed;

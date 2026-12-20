@@ -381,6 +381,11 @@ public sealed partial class GraphEventItem : ObservableObject
 
     public string SeverityLabel { get; }
 
+    /// <summary>Visible header line for the selected-event detail card combining severity and full timestamp.</summary>
+    public string DetailHeaderText => Severity != GraphEventSeverity.Unknown
+        ? $"{SeverityLabel} · {FullTimeText}"
+        : FullTimeText;
+
     public string MetaText { get; }
 
     public bool HasMeta => !string.IsNullOrEmpty(MetaText);

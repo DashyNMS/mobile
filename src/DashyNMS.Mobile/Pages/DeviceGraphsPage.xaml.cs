@@ -272,7 +272,7 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 	{
 		_active = false;
 		_viewModel.CancelPendingResize();
-		_viewModel.CancelPendingEvents();
+		_viewModel.SuspendEvents();
 		_viewModel.Window.CancelPendingGesture();
 		EventRail.Detach();
 		this.AbortAnimation(DetentAnimationName);

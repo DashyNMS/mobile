@@ -28,6 +28,8 @@ public sealed partial class DeviceGraphsViewModel
     private Device? _eventDevice;
     private int _eventDeviceId;
     private int _eventScopeVersion;
+    private bool _eventsSuspended;
+    private bool _graphMatchesEventWindow = true;
     private DateTime _eventsWindowStartUtc;
     private DateTime _eventsWindowEndUtc;
     private double _eventClusterSeparationShare = GraphEventOverlay.DefaultClusterSeparationShare;
@@ -230,7 +232,9 @@ public sealed partial class DeviceGraphsViewModel
         // Keep at least 44pt between neighbouring touch target centres so buttons never overlap.
         var nextSeparation = Math.Clamp(44.0 / width, 0.04, 0.25);
         var nextEdgePad = Math.Clamp(22.0 / width, 0.02, 0.15);
-        if (Math.Abs(nextSeparation - _eventClusterSeparationShare) < 0.004
+        var spacingStillValid = (_eventClusterSeparationShare * width) >= 44.0 - 1e-6;
+        if (spacingStillValid
+            && Math.Abs(nextSeparation - _eventClusterSeparationShare) < 0.004
             && Math.Abs(nextEdgePad - _eventEdgePaddingShare) < 0.004)
         {
             return;
@@ -241,9 +245,17 @@ public sealed partial class DeviceGraphsViewModel
         RebuildEventMarkers();
     }
 
-    /// <summary>Reloads any enabled event source whose read was cancelled before finishing (e.g. after returning to the page).</summary>
+    /// <summary>Suspends event reads when the page disappears so in-flight continuations do not start new work.</summary>
+    public void SuspendEvents()
+    {
+        _eventsSuspended = true;
+        CancelPendingEvents();
+    }
+
+    /// <summary>Resumes event reads on appearing and reloads any enabled source that was cancelled before finishing.</summary>
     public void ResumeEventsIfNeeded()
     {
+        _eventsSuspended = false;
         if (DeviceId <= 0 || _loadingList)
         {
             return;
@@ -310,6 +322,7 @@ public sealed partial class DeviceGraphsViewModel
     private void InvalidateEventsForWindowMove()
     {
         ++_eventScopeVersion;
+        _graphMatchesEventWindow = false;
         CancelPendingEvents();
         _eventBatches.Clear();
         SelectedEvent = null;
@@ -317,6 +330,21 @@ public sealed partial class DeviceGraphsViewModel
         CoverageNotice = null;
         VisibleEvents.ReplaceAll([]);
         MarkerClusters.ReplaceAll([]);
+
+        foreach (var chip in EventSourceChips)
+        {
+            chip.Count = 0;
+            chip.StatusBadge = null;
+            chip.IsErrorState = false;
+            chip.IsWarningState = false;
+            chip.IsLoading = false;
+        }
+
+        foreach (var chip in EventCategoryChips)
+        {
+            chip.Count = 0;
+        }
+
         RaiseEventSummariesChanged();
     }
 
@@ -329,12 +357,16 @@ public sealed partial class DeviceGraphsViewModel
     /// <summary>Refreshes integration availability and loads all currently enabled event sources for the active window.</summary>
     public async Task LoadEnabledEventsAsync()
     {
-        if (DeviceId <= 0)
+        if (DeviceId <= 0 || _eventsSuspended)
         {
             return;
         }
 
         await RefreshIntegrationAvailabilityAsync();
+        if (_eventsSuspended)
+        {
+            return;
+        }
 
         var scopeVersion = _eventScopeVersion;
         var tasks = new List<Task>();
@@ -361,12 +393,18 @@ public sealed partial class DeviceGraphsViewModel
             try { await _unimusSetup.EnsureConfiguredAsync(); } catch { /* Checked by IsConfigured below. */ }
         }
 
+        var removedAny = false;
         var graylogChip = SourceChip(GraphEventSourceGroup.Graylog);
         graylogChip.IsAvailable = _graylog is not null && _graylog.IsConfigured;
         if (!graylogChip.IsAvailable && _enabledEventSources.Remove(GraphEventSourceGroup.Graylog))
         {
             graylogChip.IsEnabled = false;
+            graylogChip.Count = 0;
+            graylogChip.StatusBadge = null;
+            graylogChip.IsErrorState = false;
+            graylogChip.IsWarningState = false;
             _eventBatches.Remove(GraphEventSourceGroup.Graylog);
+            removedAny = true;
         }
 
         var unimusChip = SourceChip(GraphEventSourceGroup.Unimus);
@@ -374,7 +412,17 @@ public sealed partial class DeviceGraphsViewModel
         if (!unimusChip.IsAvailable && _enabledEventSources.Remove(GraphEventSourceGroup.Unimus))
         {
             unimusChip.IsEnabled = false;
+            unimusChip.Count = 0;
+            unimusChip.StatusBadge = null;
+            unimusChip.IsErrorState = false;
+            unimusChip.IsWarningState = false;
             _eventBatches.Remove(GraphEventSourceGroup.Unimus);
+            removedAny = true;
+        }
+
+        if (removedAny)
+        {
+            RebuildEventsView();
         }
     }
 
@@ -553,7 +601,7 @@ public sealed partial class DeviceGraphsViewModel
     {
         var chip = SourceChip(group);
         var deviceId = DeviceId;
-        if (deviceId <= 0 || !_enabledEventSources.Contains(group))
+        if (deviceId <= 0 || _eventsSuspended || !_enabledEventSources.Contains(group))
         {
             return;
         }
@@ -794,7 +842,7 @@ public sealed partial class DeviceGraphsViewModel
     {
         var targetEventId = preserveSelectedEventId ?? SelectedEvent?.Event.Id;
 
-        if (!HasReliablePlotArea || VisibleEvents.Count == 0 || _eventsWindowEndUtc <= _eventsWindowStartUtc)
+        if (!HasReliablePlotArea || !_graphMatchesEventWindow || VisibleEvents.Count == 0 || _eventsWindowEndUtc <= _eventsWindowStartUtc)
         {
             MarkerClusters.ReplaceAll([]);
             if (targetEventId is not null && VisibleEvents.FirstOrDefault(e => e.Event.Id == targetEventId) is { } kept)

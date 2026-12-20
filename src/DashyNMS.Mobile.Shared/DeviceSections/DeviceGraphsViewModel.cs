@@ -466,6 +466,11 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
             _deviceName = deviceName;
             if (range is { } preset && Ranges.FirstOrDefault(r => r.Range.Preset == preset) is { } shown)
             {
+                if (SelectedRange != shown || Window.IsCustom || Window.IsExplored)
+                {
+                    InvalidateEventsForWindowMove();
+                }
+
                 SelectedRange = shown;
             }
 
@@ -834,6 +839,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
                 _raw = raw;
                 _comparedWith = comparedWith;
                 _aggregateAxis = GraphPlotArea.Find(raw);
+                _graphMatchesEventWindow = true;
                 SetPlotArea(_aggregateAxis);
                 _entries = entries;
                 _loadedSize = size;
