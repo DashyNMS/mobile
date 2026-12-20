@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DashyNMS.Mobile.ViewModels;
@@ -134,10 +135,13 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
     private string? _deviceName;
     private IReadOnlyList<GraphType>? _deviceGraphs;
     private int _loadVersion;
+    private int _selectionVersion;
+    private int _loadedSelectionVersion = -1;
     private int _renderVersion;
     private GraphRequestSize _requestedSize = new(GraphWidth, GraphHeight);
     private GraphRequestSize? _loadedSize;
     private GraphRequestSize? _inFlightSize;
+    private bool _inFlightIsResize;
     private GraphRequestSize? _failedSize;
     private IDisposable? _pendingResize;
     private bool _preservePresentValues;
@@ -364,6 +368,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
         EnsureActiveTabAvailable();
         if (!_loadingList)
         {
+            ++_selectionVersion;
             _ = LoadGraphAsync(clearCurrent: true);
         }
     }
@@ -393,6 +398,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
     {
         if (!_loadingList && SelectedGraph is not null && CanCompare)
         {
+            ++_selectionVersion;
             _ = LoadGraphAsync(clearCurrent: false);
         }
     }
@@ -412,7 +418,9 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
     private async Task LoadContextAsync(int deviceId, string? ifName, string? portName, string? deviceName, string? graph, GraphTimeRangePreset? range)
     {
         ++_loadVersion;
+        ++_selectionVersion;
         _inFlightSize = null;
+        _inFlightIsResize = false;
         _failedSize = null;
         Window.CancelPendingGesture();
         CancelPendingResize();
@@ -474,7 +482,9 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
     private async Task DisplayTargetAsync(GraphTarget target, string? graph)
     {
         ++_loadVersion;
+        ++_selectionVersion;
         _inFlightSize = null;
+        _inFlightIsResize = false;
         _failedSize = null;
         Window.CancelPendingGesture();
         CancelPendingResize();
@@ -588,6 +598,9 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
     [RelayCommand]
     private void ToggleSelectionMode() => IsSelectionMode = !IsSelectionMode;
 
+    private bool HasLoadedCurrentSelection =>
+        _raw is not null && GraphPage is not null && _loadedSize is not null && _loadedSelectionVersion == _selectionVersion;
+
     /// <summary>
     /// Updates the measured graph frame dimensions and schedules a coalesced reload
     /// when the quantised request size changes or an earlier resize was cancelled (#782).
@@ -595,35 +608,42 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
     public void SetViewportSize(double frameWidth, double frameHeight, bool settle = true)
     {
         var next = GraphInspectorLayout.ResolveRequestSize(frameWidth, frameHeight);
-        if (_loadedSize == next || _inFlightSize == next || _failedSize == next)
-        {
-            if (next != _requestedSize)
-            {
-                _requestedSize = next;
-                OnPropertyChanged(nameof(RequestedWidth));
-                OnPropertyChanged(nameof(RequestedHeight));
-            }
-
-            if (_loadedSize == next || _inFlightSize == next)
-            {
-                Interlocked.Exchange(ref _pendingResize, null)?.Dispose();
-            }
-
-            return;
-        }
-
         var unchanged = next == _requestedSize;
-        if (unchanged && (_pendingResize is not null || _loadingList || SelectedGraph is null))
-        {
-            return;
-        }
-
         if (!unchanged)
         {
             _failedSize = null;
             _requestedSize = next;
             OnPropertyChanged(nameof(RequestedWidth));
             OnPropertyChanged(nameof(RequestedHeight));
+        }
+
+        if (_inFlightSize == next)
+        {
+            Interlocked.Exchange(ref _pendingResize, null)?.Dispose();
+            return;
+        }
+
+        if (HasLoadedCurrentSelection && _loadedSize == next)
+        {
+            if (_inFlightIsResize && _inFlightSize is { } inFlight && inFlight != next)
+            {
+                ++_loadVersion;
+                _inFlightSize = null;
+                _inFlightIsResize = false;
+            }
+
+            Interlocked.Exchange(ref _pendingResize, null)?.Dispose();
+            return;
+        }
+
+        if (_failedSize == next)
+        {
+            return;
+        }
+
+        if (unchanged && (_pendingResize is not null || _loadingList || SelectedGraph is null))
+        {
+            return;
         }
 
         if (_loadingList || SelectedGraph is null)
@@ -634,7 +654,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
         if (!settle)
         {
             CancelPendingResize();
-            _ = LoadGraphAsync(clearCurrent: false, isResizeReload: _raw is not null);
+            _ = LoadGraphAsync(clearCurrent: false, isResizeReload: HasLoadedCurrentSelection);
             return;
         }
 
@@ -642,14 +662,25 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// Cancels any pending resize reload timer (e.g. when leaving the page) and
-    /// clears failed-size suppression so returning to the page can retry once.
+    /// Cancels any pending resize reload timer (e.g. when leaving the page), invalidates
+    /// any in-flight resize so a late failure cannot suppress the next visit, and clears
+    /// failed-size suppression.
     /// </summary>
     public void CancelPendingResize()
     {
         Interlocked.Exchange(ref _pendingResize, null)?.Dispose();
+        if (_inFlightIsResize)
+        {
+            ++_loadVersion;
+            _inFlightSize = null;
+            _inFlightIsResize = false;
+        }
+
         _failedSize = null;
     }
+
+    /// <summary>Clears failed-size suppression when the page returns to the foreground.</summary>
+    public void ClearFailedResize() => _failedSize = null;
 
     private void ScheduleResizeReload()
     {
@@ -658,11 +689,11 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
             Interlocked.Exchange(ref _pendingResize, null)?.Dispose();
             if (!_loadingList
                 && SelectedGraph is not null
-                && _loadedSize != _requestedSize
+                && (!HasLoadedCurrentSelection || _loadedSize != _requestedSize)
                 && _inFlightSize != _requestedSize
                 && _failedSize != _requestedSize)
             {
-                _ = LoadGraphAsync(clearCurrent: false, isResizeReload: _raw is not null);
+                _ = LoadGraphAsync(clearCurrent: false, isResizeReload: HasLoadedCurrentSelection);
             }
         });
         Interlocked.Exchange(ref _pendingResize, handle)?.Dispose();
@@ -702,6 +733,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
     private Task LoadGraphAsync(bool clearCurrent, bool isResizeReload = false)
     {
         var version = ++_loadVersion;
+        var selectionVersion = _selectionVersion;
         _redrawFailure = null;
         _failedSize = null;
         ++_renderVersion;
@@ -719,7 +751,9 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
             PlotArea = GraphPlotArea.Whole;
             _entries = null;
             _loadedSize = null;
+            _loadedSelectionVersion = -1;
             _inFlightSize = null;
+            _inFlightIsResize = false;
             _hidden.Clear();
             Series.ReplaceAll([]);
             GraphPage = null;
@@ -730,6 +764,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
         if (SelectedGraph is not { } graph)
         {
             _inFlightSize = null;
+            _inFlightIsResize = false;
             GraphPage = null;
             return Task.CompletedTask;
         }
@@ -740,9 +775,10 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
             : GraphComparison.None;
         var range = Window.ToFixedRange();
         var size = _requestedSize;
-        _inFlightSize = size;
         var previousLoadedSize = _loadedSize;
-        var preserveOnFailure = isResizeReload && _raw is not null && GraphPage is not null;
+        var preserveOnFailure = isResizeReload && HasLoadedCurrentSelection;
+        _inFlightSize = size;
+        _inFlightIsResize = preserveOnFailure;
         var request = new GraphImageRequest(target, range, size.Width, size.Height, Legend: true, Comparison: comparison);
 
         return RunAsync(async () =>
@@ -773,6 +809,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
                 PlotArea = _aggregateAxis ?? GraphPlotArea.Whole;
                 _entries = entries;
                 _loadedSize = size;
+                _loadedSelectionVersion = selectionVersion;
                 _failedSize = null;
                 if (!isResizeReload)
                 {
@@ -799,22 +836,24 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
             {
                 // An older request cannot publish an error over the new selection.
             }
-            catch (Exception)
+            catch (Exception ex)
             {
                 _failedSize = size;
-                if (preserveOnFailure)
+                var denied = ex is LibreNmsApiException { StatusCode: HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden };
+                if (preserveOnFailure && !denied)
                 {
-                    // Keep the already-loaded graph and series on screen when a resize reload fails,
+                    // Keep the already-loaded graph and series on screen when a transient resize reload fails,
                     // and restore the previously loaded size so a real resize or page return retries.
                     _loadedSize = previousLoadedSize;
                     throw;
                 }
 
-                // A failed load clears stale series/graph so the error is never shown beside the wrong plot.
+                // A failed load (or access denial) clears stale series/graph so the error is never shown beside the wrong plot.
                 _raw = null;
                 _comparedWith = null;
                 _entries = null;
                 _loadedSize = null;
+                _loadedSelectionVersion = -1;
                 _preservePresentValues = false;
                 _hidden.Clear();
                 GraphPage = null;
@@ -828,6 +867,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
                 if (version == _loadVersion)
                 {
                     _inFlightSize = null;
+                    _inFlightIsResize = false;
                 }
             }
         });
@@ -857,7 +897,9 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
         {
             // Immediately invalidate in-flight replies for the previous window.
             ++_loadVersion;
+            ++_selectionVersion;
             _inFlightSize = null;
+            _inFlightIsResize = false;
             _failedSize = null;
             _preservePresentValues = false;
         }
@@ -867,6 +909,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
     {
         if (!_loadingList)
         {
+            ++_selectionVersion;
             _ = LoadGraphAsync(clearCurrent: false);
         }
     }

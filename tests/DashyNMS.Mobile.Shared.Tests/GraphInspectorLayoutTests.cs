@@ -258,6 +258,7 @@ public sealed class GraphInspectorLayoutTests
 
         var vm = new DeviceGraphsViewModel(client, time: time, zone: TimeZoneInfo.Utc, schedule: scheduler.Schedule);
         await vm.LoadAsync(7, "core-sw-01", "device_bits");
+        Assert.Equal(2, vm.Series.Count);
         Assert.All(vm.Series, s => Assert.True(s.HasValue));
 
         // 10 minutes pass and the user rotates/folds -> live series values stay visible on the unexplored preset.
@@ -265,11 +266,13 @@ public sealed class GraphInspectorLayoutTests
         vm.SetViewportSize(768, 544);
         scheduler.Fire();
         await Task.Yield();
+        Assert.Equal(2, vm.Series.Count);
         Assert.All(vm.Series, s => Assert.True(s.HasValue));
 
         // Stepping to a historical window omits live values.
         vm.Window.PreviousCommand.Execute(null);
         await Task.Yield();
+        Assert.Equal(2, vm.Series.Count);
         Assert.All(vm.Series, s => Assert.False(s.HasValue));
     }
 
@@ -451,6 +454,7 @@ public sealed class GraphInspectorLayoutTests
         await loadTask;
 
         Assert.Single(requests);
+        Assert.Equal(2, vm.Series.Count);
         Assert.All(vm.Series, s => Assert.True(s.HasValue));
 
         // 10 minutes later, a real resize reload must still keep the live series values.
@@ -460,7 +464,162 @@ public sealed class GraphInspectorLayoutTests
         scheduler.Fire();
         await Task.Yield();
         Assert.Equal(2, requests.Count);
+        Assert.Equal(2, vm.Series.Count);
         Assert.All(vm.Series, s => Assert.True(s.HasValue));
+    }
+
+    [Fact]
+    public async Task Returning_to_loaded_size_invalidates_in_flight_resize_and_clears_failed_size_suppression()
+    {
+        var time = new FakeTimeProvider(FixedNow);
+        var scheduler = new ManualScheduler();
+        var client = Fakes.Client();
+        var inFlightB = new TaskCompletionSource<GraphImage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var requests = new List<GraphImageRequest>();
+        client.Graphs.ListAsync(7, Arg.Any<CancellationToken>()).Returns([new GraphType { Name = "device_bits", Description = "Traffic" }]);
+        client.Graphs.ListHealthAsync(7, Arg.Any<CancellationToken>()).Returns([]);
+        client.Graphs.ListWirelessAsync(7, Arg.Any<CancellationToken>()).Returns([]);
+        client.Graphs.GetImageAsync(Arg.Any<GraphImageRequest>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var req = call.Arg<GraphImageRequest>();
+                requests.Add(req);
+                if (requests.Count == 2)
+                {
+                    return inFlightB.Task;
+                }
+
+                if (requests.Count == 3)
+                {
+                    return Task.FromException<GraphImage>(new HttpRequestException("Offline"));
+                }
+
+                return Task.FromResult(new GraphImage(req, PlainTrafficSvg, req.Range, null));
+            });
+
+        var vm = new DeviceGraphsViewModel(client, time: time, zone: TimeZoneInfo.Utc, schedule: scheduler.Schedule);
+        vm.SetViewportSize(370, 290); // size A (368x288)
+        await vm.LoadAsync(7, "core-sw-01", "device_bits");
+        var pageA = vm.GraphPage;
+        Assert.Single(requests);
+
+        // Resize to B (768x544) starts, then viewport returns to A before B finishes.
+        vm.SetViewportSize(768, 544);
+        scheduler.Fire();
+        Assert.Equal(2, requests.Count);
+        vm.SetViewportSize(370, 290);
+
+        // Late reply for B must be discarded and must not overwrite A.
+        inFlightB.SetResult(new GraphImage(requests[1], PlainTrafficSvg.Replace("06:00", "99:99", StringComparison.Ordinal), requests[1].Range, null));
+        await Task.Yield();
+        Assert.Equal(pageA, vm.GraphPage);
+
+        // Next resize to an uncached size C (800x560) fails; rotating back to A clears failed-size suppression so returning to C retries.
+        vm.SetViewportSize(800, 560);
+        scheduler.Fire();
+        await Task.Yield();
+        Assert.True(vm.HasError);
+        Assert.Equal(3, requests.Count);
+
+        vm.SetViewportSize(370, 290);
+        vm.SetViewportSize(800, 560);
+        Assert.True(scheduler.HasPending);
+        scheduler.Fire();
+        await Task.Yield();
+        Assert.Equal(4, requests.Count);
+        Assert.False(vm.HasError);
+    }
+
+    [Fact]
+    public async Task Resize_during_in_flight_range_change_clears_stale_plot_on_failure_and_denial_clears_graph()
+    {
+        var time = new FakeTimeProvider(FixedNow);
+        var scheduler = new ManualScheduler();
+        var client = Fakes.Client();
+        var rangeChangeReply = new TaskCompletionSource<GraphImage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        client.Graphs.ListAsync(7, Arg.Any<CancellationToken>()).Returns([new GraphType { Name = "device_bits", Description = "Traffic" }]);
+        client.Graphs.ListHealthAsync(7, Arg.Any<CancellationToken>()).Returns([]);
+        client.Graphs.ListWirelessAsync(7, Arg.Any<CancellationToken>()).Returns([]);
+        client.Graphs.GetImageAsync(Arg.Any<GraphImageRequest>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var req = call.Arg<GraphImageRequest>();
+                return ++calls switch
+                {
+                    1 => Task.FromResult(new GraphImage(req, PlainTrafficSvg, req.Range, null)),
+                    2 => rangeChangeReply.Task,
+                    3 => Task.FromException<GraphImage>(new HttpRequestException("Range resize failed")),
+                    4 => Task.FromResult(new GraphImage(req, PlainTrafficSvg, req.Range, null)),
+                    _ => Task.FromException<GraphImage>(new LibreNmsApiException("Forbidden", System.Net.HttpStatusCode.Forbidden)),
+                };
+            });
+
+        var vm = new DeviceGraphsViewModel(client, time: time, zone: TimeZoneInfo.Utc, schedule: scheduler.Schedule);
+        vm.SetViewportSize(370, 290);
+        await vm.LoadAsync(7, "core-sw-01", "device_bits");
+        Assert.NotNull(vm.GraphPage);
+
+        // User picks Week (call 2 in flight), then resizes before Week finishes -> resize fails (call 3) -> stale Day plot is cleared.
+        vm.SelectedRange = vm.Ranges[2];
+        Assert.Equal(2, calls);
+        vm.SetViewportSize(768, 544);
+        scheduler.Fire();
+        await Task.Yield();
+        Assert.Equal(3, calls);
+        Assert.True(vm.HasError);
+        Assert.Null(vm.GraphPage);
+
+        // Recover with a clean load (call 4), then get 403 Forbidden on resize (call 5) -> access denial clears graph.
+        await vm.LoadGraphAsync();
+        Assert.Equal(4, calls);
+        Assert.NotNull(vm.GraphPage);
+
+        vm.SetViewportSize(370, 290);
+        scheduler.Fire();
+        await Task.Yield();
+        Assert.Equal(5, calls);
+        Assert.True(vm.HasError);
+        Assert.Null(vm.GraphPage);
+    }
+
+    [Fact]
+    public async Task Cancelled_gesture_settle_reloads_moved_window_when_page_returns()
+    {
+        var time = new FakeTimeProvider(FixedNow);
+        var scheduler = new ManualScheduler();
+        var client = Fakes.Client();
+        var requests = new List<GraphImageRequest>();
+        client.Graphs.ListAsync(7, Arg.Any<CancellationToken>()).Returns([new GraphType { Name = "device_bits", Description = "Traffic" }]);
+        client.Graphs.ListHealthAsync(7, Arg.Any<CancellationToken>()).Returns([]);
+        client.Graphs.ListWirelessAsync(7, Arg.Any<CancellationToken>()).Returns([]);
+        client.Graphs.GetImageAsync(Arg.Any<GraphImageRequest>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var req = call.Arg<GraphImageRequest>();
+                requests.Add(req);
+                return Task.FromResult(new GraphImage(req, PlainTrafficSvg, req.Range, null));
+            });
+
+        var vm = new DeviceGraphsViewModel(client, time: time, zone: TimeZoneInfo.Utc, schedule: scheduler.Schedule);
+        vm.SetViewportSize(370, 290);
+        await vm.LoadAsync(7, "core-sw-01", "device_bits");
+        Assert.Single(requests);
+
+        // User pans backward with settle, then leaves before the settle timer fires.
+        vm.ApplyGesturePan(-0.25, settle: true);
+        vm.CancelPendingResize();
+        vm.Window.CancelPendingGesture();
+        Assert.Single(requests);
+
+        // Returning to the page reports the same frame size -> must reload the moved window.
+        vm.ClearFailedResize();
+        vm.SetViewportSize(370, 290);
+        Assert.True(scheduler.HasPending);
+        scheduler.Fire();
+        await Task.Yield();
+        Assert.Equal(2, requests.Count);
+        Assert.NotEqual(requests[0].Range, requests[1].Range);
     }
 
     [Fact]

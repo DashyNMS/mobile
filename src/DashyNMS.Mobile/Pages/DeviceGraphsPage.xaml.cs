@@ -208,6 +208,7 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 		ShowGlass(force: true);
 		StopInsetAdjustment();
 #endif
+		_viewModel.ClearFailedResize();
 		PlaceControls();
 	}
 
@@ -605,8 +606,13 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 		}
 
 		var animation = new Animation(v => InspectorBorder.HeightRequest = v, current, target, Easing.CubicOut);
-		animation.Commit(this, DetentAnimationName, rate: 16, length: 220, finished: (_, _) =>
+		animation.Commit(this, DetentAnimationName, rate: 16, length: 220, finished: (_, cancelled) =>
 		{
+			if (cancelled)
+			{
+				return;
+			}
+
 			InspectorBorder.HeightRequest = target;
 			OnGraphFrameSizeChanged();
 		});
@@ -617,6 +623,11 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 		var mode = _appliedMode ?? GraphInspectorMode.CompactTabbed;
 		if (mode == GraphInspectorMode.SplitColumn || _lastBodyHeight <= 0)
 		{
+			if (e.StatusType is GestureStatus.Completed or GestureStatus.Canceled)
+			{
+				_isDraggingHandle = false;
+			}
+
 			return;
 		}
 
