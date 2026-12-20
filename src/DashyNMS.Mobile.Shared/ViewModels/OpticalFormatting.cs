@@ -75,12 +75,12 @@ public static class OpticalFormatting
         return min >= 0 ? min.ToString("0.0", CultureInfo.CurrentCulture) + " dB" : "—";
     }
 
-    /// <summary>Explains when readings have no LibreNMS limits of their own and use app thresholds.</summary>
+    /// <summary>Explains when readings are judged by app thresholds (missing or overridden sensor limits).</summary>
     public static string? AppThresholdsNote(int withoutSensorLimits) => withoutSensorLimits switch
     {
         <= 0 => null,
-        1 => "1 reading has no sensor limits and uses app thresholds.",
-        var n => string.Create(CultureInfo.CurrentCulture, $"{n:N0} readings have no sensor limits and use app thresholds."),
+        1 => "1 reading uses app thresholds.",
+        var n => string.Create(CultureInfo.CurrentCulture, $"{n:N0} readings use app thresholds."),
     };
 
     public static RowStatus ToRowStatus(AlertSeverity severity) => severity switch

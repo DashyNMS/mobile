@@ -755,13 +755,24 @@ public sealed class DeviceSectionLoader
         _ => 4,
     };
 
-    private static bool IsRxReading(string label) =>
-        label.Contains("rx", StringComparison.OrdinalIgnoreCase)
-        || label.Contains("receive", StringComparison.OrdinalIgnoreCase);
+    private static readonly System.Text.RegularExpressions.Regex DirectionTokenPattern =
+        new(@"\b(?<dir>rx|receive|tx|transmit)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
-    private static bool IsTxReading(string label) =>
-        label.Contains("tx", StringComparison.OrdinalIgnoreCase)
-        || label.Contains("transmit", StringComparison.OrdinalIgnoreCase);
+    /// <summary>
+    /// Identifies the diagnostic metric direction from the final direction token in
+    /// the description (e.g. "rx-uplink Tx Power" -> TX, "tx-uplink Rx Power" -> RX).
+    /// </summary>
+    private static string? DiagnosticDirection(string label)
+    {
+        var matches = DirectionTokenPattern.Matches(label);
+        if (matches.Count == 0) return null;
+        var last = matches[^1].Groups["dir"].Value;
+        return last.StartsWith('r') || last.StartsWith('R') ? "rx" : "tx";
+    }
+
+    private static bool IsRxReading(string label) => DiagnosticDirection(label) == "rx";
+
+    private static bool IsTxReading(string label) => DiagnosticDirection(label) == "tx";
 
     /// <summary>
     /// Plain signed numbers (unit is in the CSV column header) so single-lane

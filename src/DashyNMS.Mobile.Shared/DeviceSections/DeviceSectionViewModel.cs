@@ -401,12 +401,18 @@ public sealed partial class DeviceSectionViewModel : ViewModelBase, IRefreshable
         try
         {
             result = await _loader.LoadAsync(section, deviceId);
-            // Opened from Health / At-risk optics on a server without 26.12 transceivers (404 -> empty):
-            // fall back seamlessly to the device's Sensors section rather than an empty page (#772).
-            if (section == DeviceSection.Transceivers && _fallbackToSensorsIfUnavailable && result.Count == 0)
+            // Opened from Health / At-risk optics: require a single unambiguous module match
+            // for the deep-linked ENTITY-MIB index, otherwise fall back to Sensors (#772).
+            if (section == DeviceSection.Transceivers && _fallbackToSensorsIfUnavailable)
             {
-                result = await FallbackToSensorsAsync(deviceId, generation);
-                section = DeviceSection.Sensors;
+                var matches = _pendingEntityIndex is { } targetIndex
+                    ? result.SelectMany(g => g).Where(r => r.Transceiver?.EntityPhysicalIndex == targetIndex).ToList()
+                    : [];
+                if (result.Count == 0 || matches.Count != 1)
+                {
+                    result = await FallbackToSensorsAsync(deviceId, generation);
+                    section = DeviceSection.Sensors;
+                }
             }
         }
         catch (LibreNmsApiException ex) when (section == DeviceSection.Transceivers && _fallbackToSensorsIfUnavailable && ex.IsPermissionDenied)
@@ -432,8 +438,8 @@ public sealed partial class DeviceSectionViewModel : ViewModelBase, IRefreshable
             ApplyPendingTransceiverSelection();
         }
 
-        // Kept readings after a slow sensor list say how old they are.
-        if (Section == DeviceSection.Sensors)
+        // Kept readings after a slow or failed sensor list say how old they are.
+        if (Section is DeviceSection.Sensors or DeviceSection.Transceivers)
         {
             ErrorMessage = _loader.SensorStatus;
         }

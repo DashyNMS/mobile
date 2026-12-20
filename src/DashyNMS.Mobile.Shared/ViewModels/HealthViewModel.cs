@@ -303,13 +303,13 @@ public sealed partial class HealthViewModel : ViewModelBase, IRefreshable
         async Task<IReadOnlyList<Sensor>> FetchSensorsAsync()
         {
             var result = await (_polling?.SensorsAsync() ?? ListSensorsAsync());
-            pollResult = result;
             problem = SensorRefreshStatus.Describe(result);
             if (SensorRefreshStatus.HasNothingToShow(result))
             {
                 throw new InvalidOperationException(problem);
             }
 
+            pollResult = result;
             return result.Sensors;
         }
 

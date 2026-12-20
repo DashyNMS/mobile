@@ -316,6 +316,40 @@ public sealed class TransceiverAndOpticsTests
         await vm403.LoadAsync(DeviceId, DeviceSection.Transceivers, "restricted-sw.example.net", selectEntityIndex: 501);
         Assert.Equal(DeviceSection.Sensors, vm403.Section);
         Assert.Single(Assert.Single(vm403.Groups));
+
+        // Unmatched or ambiguous entity index also falls back to Sensors.
+        client.Devices.GetTransceiversAsync(DeviceId, Arg.Any<CancellationToken>()).Returns(
+        [
+            new Transceiver { Id = 1, DeviceId = DeviceId, PortId = 101, EntityPhysicalIndex = 900, Type = "SFP+" },
+        ]);
+        var vmUnmatched = new DeviceSectionViewModel(new DeviceSectionLoader(client, store), nav);
+        await vmUnmatched.LoadAsync(DeviceId, DeviceSection.Transceivers, "mixed-sw.example.net", selectEntityIndex: 501);
+        Assert.Equal(DeviceSection.Sensors, vmUnmatched.Section);
+        Assert.Single(Assert.Single(vmUnmatched.Groups));
+    }
+
+    [Fact]
+    public async Task Transceivers_csv_direction_matches_metric_not_interface_prefix()
+    {
+        var (client, store) = NewClient();
+        client.Devices.GetTransceiversAsync(DeviceId, Arg.Any<CancellationToken>()).Returns(
+        [
+            new Transceiver { Id = 1, DeviceId = DeviceId, PortId = 101, EntityPhysicalIndex = 501, Type = "SFP+" },
+        ]);
+        client.Ports.ListForDeviceAsync(DeviceId, Arg.Any<CancellationToken>()).Returns(
+        [
+            new Port { PortId = 101, DeviceId = DeviceId, IfName = "rx-uplink", IfOperStatus = "up" },
+        ]);
+        client.Sensors.ListAsync(Arg.Any<CancellationToken>()).Returns(
+        [
+            TransceiverSensor(1, DeviceId, "dbm", "rx-uplink Tx Power", -2.5, 501, low: -18, lowWarn: -12),
+        ]);
+
+        var loader = new DeviceSectionLoader(client, store);
+        var groups = await loader.LoadAsync(DeviceSection.Transceivers, DeviceId);
+        var facts = Assert.Single(Assert.Single(groups)).Transceiver!;
+        Assert.Null(facts.RxPowerCsv);
+        Assert.Equal("-2.5", facts.TxPowerCsv);
     }
 
     [Fact]
