@@ -5,7 +5,7 @@ using DashyNMS.Mobile.Services;
 
 namespace DashyNMS.Mobile.Pages;
 
-public partial class HealthPage : ContentPage, ISearchHost, IActivePage
+public partial class HealthPage : ContentPage, IQueryAttributable, ISearchHost, IActivePage
 {
     public static readonly BindableProperty ShowsHealthColumnsProperty = BindableProperty.Create(
         nameof(ShowsHealthColumns), typeof(bool), typeof(HealthPage), false);
@@ -28,6 +28,15 @@ public partial class HealthPage : ContentPage, ISearchHost, IActivePage
     private Foundation.NSObject? _textSizeObserver;
     private int _firstVisibleSensor;
 #endif
+
+    public void ApplyQueryAttributes(IDictionary<string, object> query)
+    {
+        if (query.TryGetValue(Routes.HealthCategoryParameter, out var category) && category is string sensorClass)
+        {
+            query.Clear();
+            _viewModel.SelectCategoryByClass(sensorClass);
+        }
+    }
 
     public HealthPage(HealthViewModel viewModel)
     {

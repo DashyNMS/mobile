@@ -84,7 +84,10 @@
 
         <!-- Its height kept while the count is still blank, so the chips never touch the list (#143). -->
         <Grid SafeAreaEdges="None" Grid.Row="4" ColumnDefinitions="*,Auto" Margin="4,6,0,4" MinimumHeightRequest="30">
-            <Label Style="{StaticResource Faint}" Text="{Binding CountText}" VerticalOptions="Center" />
+            <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                <Label Style="{StaticResource Faint}" Text="{Binding CountText}" LineBreakMode="WordWrap" />
+                <Label Style="{StaticResource Faint}" Text="{Binding AppThresholdsNote}" IsVisible="{Binding HasAppThresholdsNote}" LineBreakMode="WordWrap" />
+            </VerticalStackLayout>
             <Button Grid.Column="1" Style="{StaticResource LinkButton}" Text="Clear" Command="{Binding ClearFiltersCommand}" IsVisible="{Binding HasActiveFilters}"
                     MinimumHeightRequest="44" />
         </Grid>
@@ -105,7 +108,7 @@
                                     <Label Style="{StaticResource Caption}" FontFamily="BodySemibold" Text="Sensor / device" />
                                     <Label Style="{StaticResource Caption}" FontFamily="BodySemibold" Text="Reading" />
                                     <Label Style="{StaticResource Caption}" FontFamily="BodySemibold" Text="Status" />
-                                    <Label Style="{StaticResource Caption}" FontFamily="BodySemibold" Text="Limit" />
+                                    <Label Style="{StaticResource Caption}" FontFamily="BodySemibold" Text="{Binding LimitColumnHeading}" />
                                 </controls:HealthReadingGrid>
                             </Grid>
                         </CollectionView.Header>
@@ -128,7 +131,16 @@
                                         <Label Text="{Binding HealthReadingText}" FontFamily="BodySemibold" LineBreakMode="WordWrap" VerticalOptions="Center"
                                                TextColor="{Binding Status, Converter={StaticResource StatusText}}" />
                                         <Label Style="{StaticResource Caption}" Text="{Binding HealthStatusText}" VerticalOptions="Center" />
-                                        <Label Style="{StaticResource Caption}" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" LineBreakMode="WordWrap" VerticalOptions="Center" />
+                                        <VerticalStackLayout Spacing="3" VerticalOptions="Center">
+                                            <Label Style="{StaticResource Caption}" FontFamily="BodySemibold"
+                                                   Text="{Binding HealthMarginText}" IsVisible="{Binding HasHealthMargin}"
+                                                   TextColor="{Binding Status, Converter={StaticResource StatusText}}" LineBreakMode="WordWrap" />
+                                            <ProgressBar Progress="{Binding HealthHeadroomProgress}" IsVisible="{Binding HasHealthHeadroom}"
+                                                         ProgressColor="{Binding Status, Converter={StaticResource StatusColor}}"
+                                                         HeightRequest="4" MaximumWidthRequest="120" HorizontalOptions="Start"
+                                                         AutomationProperties.IsInAccessibleTree="False" />
+                                            <Label Style="{StaticResource Caption}" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" LineBreakMode="WordWrap" />
+                                        </VerticalStackLayout>
                                     </controls:HealthReadingGrid>
                                     <BoxView Grid.ColumnSpan="2" Style="{StaticResource RowLine}" InputTransparent="True" />
                                     <Button Grid.ColumnSpan="2" Margin="-14,-11" Padding="0" Text="" BackgroundColor="Transparent" BorderWidth="0"

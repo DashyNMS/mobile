@@ -147,6 +147,7 @@ public sealed partial class DeviceDetailViewModel : ViewModelBase, IRefreshable
         DeviceSection.Sensors,
         DeviceSection.Neighbours,
         DeviceSection.Ports,
+        DeviceSection.Transceivers,
         DeviceSection.Graphs,
         DeviceSection.Vlans,
         DeviceSection.Fdb,

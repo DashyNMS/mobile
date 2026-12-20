@@ -18,12 +18,11 @@
          build of it. Edge and nightly builds are 2.1.0-edge.N and 2.1.0-nightly.N. -->
     <Version>2.1.0</Version>
     <NeutralLanguage>en-GB</NeutralLanguage>
-    <!-- Both from GitHub Packages (see nuget.config), moved together as
-         docs/DEVELOPMENT.md, "Moving the Core and Shared pins", says.
-         Shared is DashyNMS/mcp's 2.0.0 release (commit 7bbe066),
-         compatibility-tested against Core 2.1.0-edge.24 in DashyNMS/mcp's
-         shared-checks.yml. -->
-    <DashyNMSCoreVersion>2.1.0-edge.24</DashyNMSCoreVersion>
+    <!-- Both from GitHub Packages (see nuget.config).
+         Shared stays on DashyNMS/mcp's 2.0.0 release (commit 7bbe066);
+         Core is bumped to 2.1.0-edge.31 for additive transceiver and optical
+         fleet APIs (DashyNMS/core#181, #771, #772). -->
+    <DashyNMSCoreVersion>2.1.0-edge.31</DashyNMSCoreVersion>
     <DashyNMSSharedVersion>2.0.0</DashyNMSSharedVersion>
   </PropertyGroup>
 

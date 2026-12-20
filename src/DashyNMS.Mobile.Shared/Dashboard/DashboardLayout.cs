@@ -64,6 +64,7 @@ public static class DashboardLayout
     public const string PinnedDevices = DashboardWidgetTypes.PinnedDevices;
     public const string RecentlyViewed = DashboardWidgetTypes.RecentlyViewed;
     public const string Sensors = DashboardWidgetTypes.Sensors;
+    public const string AtRiskOptics = "AtRiskOptics";
     public const string Graph = DashboardWidgetTypes.Graph;
     public const string Wireless = DashboardWidgetTypes.Wireless;
     public const string TopInterfaces = DashboardWidgetTypes.TopInterfaces;
@@ -94,6 +95,7 @@ public static class DashboardLayout
         new(EventLog, "Event log", "The newest LibreNMS events across every device", "Logs", CardPreview.List, AllowsSeveral: true),
         new(Graylog, "Graylog", "The newest Graylog messages, by stream or search", "Logs", CardPreview.List, AllowsSeveral: true),
         new(Sensors, "Sensors", "Track temperature, signal, fan speed and more", "Sensors and graphs", CardPreview.Ranked, AllowsSeveral: true),
+        new(AtRiskOptics, "At-risk optics", "Optical power readings closest to their limits", "Sensors and graphs", CardPreview.RankedWarning, AllowsSeveral: true),
         new(Graph, "Graph", "Any device graph, over a time range you pick", "Sensors and graphs", CardPreview.Graph, AllowsSeveral: true),
     ];
 

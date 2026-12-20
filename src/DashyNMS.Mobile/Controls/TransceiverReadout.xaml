@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+    Compact transceiver card (Option B, #771), aligned with PortReadout (#472):
+    4pt status accent edge, port title with optional lane pill, headline optical
+    reading, concise spec line and link/status footer. Tapping opens the
+    module's lane and diagnostics sheet.
+-->
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:sections="clr-namespace:DashyNMS.Mobile.DeviceSections;assembly=DashyNMS.Mobile.Shared"
+             x:Class="DashyNMS.Mobile.Controls.TransceiverReadout"
+             x:DataType="sections:SectionRow">
+    <Grid MinimumHeightRequest="44" ColumnDefinitions="4,*">
+        <BoxView Color="{AppThemeBinding Light={StaticResource StrokeLight}, Dark={StaticResource StrokeDark}}"
+                 AutomationProperties.ExcludedWithChildren="True">
+            <BoxView.Triggers>
+                <DataTrigger TargetType="BoxView" Binding="{Binding Status}" Value="{x:Static sections:RowStatus.Ok}">
+                    <Setter Property="Color" Value="{StaticResource OkColor}" />
+                </DataTrigger>
+                <DataTrigger TargetType="BoxView" Binding="{Binding Status}" Value="{x:Static sections:RowStatus.Warning}">
+                    <Setter Property="Color" Value="{StaticResource WarningColor}" />
+                </DataTrigger>
+                <DataTrigger TargetType="BoxView" Binding="{Binding Status}" Value="{x:Static sections:RowStatus.Critical}">
+                    <Setter Property="Color" Value="{StaticResource CriticalColor}" />
+                </DataTrigger>
+                <DataTrigger TargetType="BoxView" Binding="{Binding Status}" Value="{x:Static sections:RowStatus.Inactive}">
+                    <Setter Property="Color" Value="{StaticResource InactiveColor}" />
+                </DataTrigger>
+            </BoxView.Triggers>
+        </BoxView>
+
+        <VerticalStackLayout Grid.Column="1" Spacing="5" Padding="14,12" AutomationProperties.ExcludedWithChildren="True">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
+                    <Label Text="{Binding Transceiver.PortName}" FontFamily="BodySemibold" FontSize="16"
+                           LineBreakMode="WordWrap" VerticalOptions="Center" />
+                    <Border IsVisible="{Binding Transceiver.HasLaneBadge}"
+                            BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceAltLight}, Dark={StaticResource SurfaceAltDark}}"
+                            Stroke="{AppThemeBinding Light={StaticResource Gray200}, Dark={StaticResource ChipStrokeDark}}"
+                            StrokeThickness="1"
+                            StrokeShape="RoundRectangle 10"
+                            Padding="7,2"
+                            VerticalOptions="Center">
+                        <Label Text="{Binding Transceiver.LaneBadge}" Style="{StaticResource PillText}"
+                               TextColor="{AppThemeBinding Light={StaticResource TextSecondaryLight}, Dark={StaticResource TextSecondaryDark}}" />
+                    </Border>
+                </HorizontalStackLayout>
+
+                <Label Grid.Column="1"
+                       Text="{Binding Transceiver.HeadlineReading}"
+                       IsVisible="{Binding Transceiver.HasHeadlineReading}"
+                       FontFamily="Mono" FontSize="13"
+                       HorizontalTextAlignment="End" VerticalOptions="Center"
+                       TextColor="{AppThemeBinding Light={StaticResource TextLight}, Dark={StaticResource TextDark}}">
+                    <Label.Triggers>
+                        <DataTrigger TargetType="Label" Binding="{Binding Status}" Value="{x:Static sections:RowStatus.Ok}">
+                            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource OkTextLight}, Dark={StaticResource OkTextDark}}" />
+                        </DataTrigger>
+                        <DataTrigger TargetType="Label" Binding="{Binding Status}" Value="{x:Static sections:RowStatus.Warning}">
+                            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource WarningTextLight}, Dark={StaticResource WarningTextDark}}" />
+                        </DataTrigger>
+                        <DataTrigger TargetType="Label" Binding="{Binding Status}" Value="{x:Static sections:RowStatus.Critical}">
+                            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource CriticalTextLight}, Dark={StaticResource CriticalTextDark}}" />
+                        </DataTrigger>
+                        <DataTrigger TargetType="Label" Binding="{Binding Status}" Value="{x:Static sections:RowStatus.Inactive}">
+                            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource InactiveTextLight}, Dark={StaticResource InactiveTextDark}}" />
+                        </DataTrigger>
+                    </Label.Triggers>
+                </Label>
+            </Grid>
+
+            <Label Text="{Binding Transceiver.SpecLine}" Style="{StaticResource Caption}" LineBreakMode="WordWrap" />
+            <Label Text="{Binding Transceiver.FooterLine}" Style="{StaticResource Faint}" LineBreakMode="WordWrap" />
+        </VerticalStackLayout>
+
+        <Button Grid.ColumnSpan="2" Text="" BackgroundColor="Transparent" BorderWidth="0"
+                MinimumHeightRequest="44" HorizontalOptions="Fill" VerticalOptions="Fill"
+                SemanticProperties.Description="{Binding Transceiver.CardDescription}"
+                Command="{Binding OpenTransceiverCommand, Source={RelativeSource AncestorType={x:Type sections:DeviceSectionViewModel}}, x:DataType=sections:DeviceSectionViewModel}"
+                CommandParameter="{Binding .}">
+            <Button.Style><Style TargetType="Button" /></Button.Style>
+            <VisualStateManager.VisualStateGroups>
+                <VisualStateGroup x:Name="CommonStates">
+                    <VisualState x:Name="Normal" />
+                    <VisualState x:Name="Disabled" />
+                    <VisualState x:Name="Pressed">
+                        <VisualState.Setters>
+                            <Setter Property="BackgroundColor" Value="{StaticResource PrimaryTint}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="Focused">
+                        <VisualState.Setters>
+                            <Setter Property="BackgroundColor" Value="{StaticResource PrimaryTint}" />
+                        </VisualState.Setters>
+                    </VisualState>
+                    <VisualState x:Name="PointerOver" />
+                </VisualStateGroup>
+            </VisualStateManager.VisualStateGroups>
+        </Button>
+    </Grid>
+</ContentView>

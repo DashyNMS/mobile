@@ -23,7 +23,7 @@ Open **More → Neighbours** for every link LibreNMS discovered with CDP or LLDP
 
 ## Check sensor readings
 
-Open **Health** and choose **dBm**, **Signal**, **Temperature** or **Fan speed**. Readings from across the network appear problems first. Filter by **Critical**, **Warning** and **OK**, or search. Tap a sensor to open its device's sensors.
+Open **Health** and choose **dBm**, **Signal**, **Temperature** or **Fan speed**. Readings from across the network appear problems first. Under **dBm**, optical power readings are ordered by severity and then by proximity to their nearest limit, showing the margin to or past the limit alongside a headroom bar; a note explains when readings have no LibreNMS limits of their own and use your app thresholds. Filter by **Critical**, **Warning** and **OK**, or search. Tap a transceiver optical reading to open its device's **Transceivers** page on that module (falling back to **Sensors** on older servers or restricted accounts), or tap any other sensor to open its device's **Sensors** page.
 
 ![Health screen showing temperature readings with warning and critical limits](../images/health.png)
 

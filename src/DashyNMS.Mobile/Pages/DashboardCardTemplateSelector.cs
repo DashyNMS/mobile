@@ -18,6 +18,8 @@ public sealed class DashboardCardTemplateSelector : DataTemplateSelector
 
     public DataTemplate? Sensors { get; set; }
 
+    public DataTemplate? AtRiskOptics { get; set; }
+
     public DataTemplate? Graph { get; set; }
 
     public DataTemplate? Wireless { get; set; }
@@ -40,6 +42,7 @@ public sealed class DashboardCardTemplateSelector : DataTemplateSelector
             DashboardLayout.PinnedDevices => PinnedDevices,
             DashboardLayout.RecentlyViewed => RecentlyViewed,
             DashboardLayout.Sensors => Sensors,
+            DashboardLayout.AtRiskOptics => AtRiskOptics,
             DashboardLayout.Graph => Graph,
             DashboardLayout.Wireless => Wireless,
             DashboardLayout.TopInterfaces or DashboardLayout.TopErrors or DashboardLayout.TopDevices => Top,

@@ -12,8 +12,12 @@ public sealed partial class DeviceSectionViewModel : ViewModelBase, IRefreshable
 {
     private readonly DeviceSectionLoader _loader;
     private readonly INavigationService _navigation;
+    private readonly IShareService? _share;
     private IReadOnlyList<SectionGroup> _all = [];
     private bool _loaded;
+    private int? _pendingEntityIndex;
+    private bool _fallbackToSensorsIfUnavailable;
+    private int? _transceiversFallbackDeviceId;
 
     /// <summary>Kept sensor readings remain visible while the fleet request completes.</summary>
     [ObservableProperty]
@@ -26,6 +30,62 @@ public sealed partial class DeviceSectionViewModel : ViewModelBase, IRefreshable
     public string GraphDeviceName => _deviceName ?? $"Device {DeviceId}";
 
     public bool IsInventory => Section == DeviceSection.Inventory;
+
+    public bool IsTransceivers => Section == DeviceSection.Transceivers;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsTransceiverSheetOpen))]
+    private TransceiverFacts? _selectedTransceiver;
+
+    /// <summary>Retained while the sheet slides closed so bindings never empty mid-animation (#771).</summary>
+    [ObservableProperty]
+    private TransceiverFacts? _displayedTransceiver;
+
+    public bool IsTransceiverSheetOpen => IsTransceivers && SelectedTransceiver is not null;
+
+    public bool CanExportTransceivers => IsTransceivers && !IsBusy && Groups.SelectMany(g => g).Any(r => r.Transceiver is not null);
+
+    /// <summary>"4 transceivers · 1 warning · 1 not linked to a port · 1 unmatched reading".</summary>
+    public string TransceiverSummary
+    {
+        get
+        {
+            if (!IsTransceivers || !_loaded)
+            {
+                return string.Empty;
+            }
+
+            var modules = _all.SelectMany(g => g).Where(r => r.Transceiver is not null).ToList();
+            var unmatched = _all.SelectMany(g => g).Count(r => r.UnmatchedTransceiverReading is not null);
+            if (modules.Count == 0 && unmatched == 0)
+            {
+                return string.Empty;
+            }
+
+            var parts = new List<string>();
+            if (modules.Count > 0)
+            {
+                parts.Add($"{modules.Count} {(modules.Count == 1 ? "transceiver" : "transceivers")}");
+                var critical = modules.Count(m => m.Status == RowStatus.Critical);
+                var warning = modules.Count(m => m.Status == RowStatus.Warning);
+                var unlinked = modules.Count(m => !m.Transceiver!.IsLinked);
+                var noDdm = modules.Count(m => !m.Transceiver!.HasReadings);
+                if (critical > 0) parts.Add($"{critical} critical");
+                if (warning > 0) parts.Add($"{warning} {(warning == 1 ? "warning" : "warnings")}");
+                if (unlinked > 0) parts.Add($"{unlinked} not linked to a port");
+                if (noDdm > 0) parts.Add($"{noDdm} without diagnostics");
+            }
+
+            if (unmatched > 0)
+            {
+                parts.Add($"{unmatched} unmatched {(unmatched == 1 ? "reading" : "readings")}");
+            }
+
+            return string.Join(" · ", parts);
+        }
+    }
+
+    public bool HasTransceiverSummary => TransceiverSummary.Length > 0;
 
     public bool HasTreeOptions => IsInventory && _loaded && _all.Any(g => g.Count > 0);
     public bool CanUseTreeOptions => HasTreeOptions && !IsBusy;
@@ -113,6 +173,7 @@ public sealed partial class DeviceSectionViewModel : ViewModelBase, IRefreshable
         if (value)
         {
             IsFilterPanelOpen = false;
+            SelectedTransceiver = null;
         }
     }
 
@@ -121,7 +182,19 @@ public sealed partial class DeviceSectionViewModel : ViewModelBase, IRefreshable
         if (value)
         {
             IsSearchOpen = false;
+            SelectedTransceiver = null;
         }
+    }
+
+    partial void OnSelectedTransceiverChanged(TransceiverFacts? value)
+    {
+        if (value is not null)
+        {
+            DisplayedTransceiver = value;
+            IsSearchOpen = false;
+            IsFilterPanelOpen = false;
+        }
+        OnPropertyChanged(nameof(HasFiltersText));
     }
 
     /// <summary>Ports sorted or grouped other than by port ID: the glass Sort &amp; filter icon shows it filled.</summary>
@@ -157,7 +230,7 @@ public sealed partial class DeviceSectionViewModel : ViewModelBase, IRefreshable
         }
     }
 
-    public bool HasFiltersText => !IsSearchOpen && !IsFilterPanelOpen && FiltersText.Length > 0;
+    public bool HasFiltersText => !IsSearchOpen && !IsFilterPanelOpen && !IsTransceiverSheetOpen && FiltersText.Length > 0;
 
     [ObservableProperty]
     private string _title = string.Empty;
@@ -171,14 +244,19 @@ public sealed partial class DeviceSectionViewModel : ViewModelBase, IRefreshable
 
     private readonly IAppPreferences _preferences;
 
-    public DeviceSectionViewModel(DeviceSectionLoader loader, INavigationService navigation, IAppPreferences? preferences = null)
+    public DeviceSectionViewModel(DeviceSectionLoader loader, INavigationService navigation, IAppPreferences? preferences = null, IShareService? share = null)
     {
         PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(IsBusy)) UpdateTreeOptions();
+            if (e.PropertyName == nameof(IsBusy))
+            {
+                UpdateTreeOptions();
+                UpdateTransceiverCommands();
+            }
         };
         _loader = loader;
         _navigation = navigation;
+        _share = share;
         _preferences = preferences ?? new InMemoryPreferences();
         _selectedPortSort = PortArrangement.SortOptions.FirstOrDefault(o => o.Sort.ToString() == _preferences.Get(PortSortKey))
             ?? PortArrangement.SortOptions[0];
@@ -258,22 +336,39 @@ public sealed partial class DeviceSectionViewModel : ViewModelBase, IRefreshable
         OnPropertyChanged(nameof(HasFiltersText));
     }
 
-    public async Task LoadAsync(int deviceId, DeviceSection section, string? deviceName = null)
+    public async Task LoadAsync(int deviceId, DeviceSection section, string? deviceName = null, int? selectEntityIndex = null)
     {
         var generation = ++_generation;
+        // If Shell re-applies retained section=Transceivers after we already fell back to
+        // Sensors for this device on an older/restricted server, stay on Sensors (#772).
+        if (section == DeviceSection.Transceivers && selectEntityIndex is null && _transceiversFallbackDeviceId == deviceId)
+        {
+            section = DeviceSection.Sensors;
+        }
+        else if (DeviceId != deviceId || section != DeviceSection.Transceivers)
+        {
+            _transceiversFallbackDeviceId = null;
+        }
+
         if (DeviceId != deviceId || Section != section)
         {
             _collapsedInventory.Clear();
             ShowInventoryPorts = false;
+            SelectedTransceiver = null;
             _all = [];
             Groups.ReplaceAll([]);
             _loaded = false;
         }
+        _pendingEntityIndex = selectEntityIndex;
+        _fallbackToSensorsIfUnavailable = section == DeviceSection.Transceivers && selectEntityIndex is not null;
         DeviceId = deviceId;
         Section = section;
         OnPropertyChanged(nameof(IsPorts));
         OnPropertyChanged(nameof(IsInventory));
+        OnPropertyChanged(nameof(IsTransceivers));
+        OnPropertyChanged(nameof(IsTransceiverSheetOpen));
         UpdateTreeOptions();
+        UpdateTransceiverCommands();
         OnPropertyChanged(nameof(IsNeighbours));
         OnPropertyChanged(nameof(SearchLabel));
         OnFiltersChanged();
@@ -303,22 +398,157 @@ public sealed partial class DeviceSectionViewModel : ViewModelBase, IRefreshable
         {
         IReadOnlyList<SectionGroup> result;
         IsUpdatingSensors = section == DeviceSection.Sensors && _all.Count > 0;
-        try { result = await _loader.LoadAsync(section, deviceId); }
+        try
+        {
+            result = await _loader.LoadAsync(section, deviceId);
+            // Opened from Health / At-risk optics: require a single unambiguous module match
+            // for the deep-linked ENTITY-MIB index, otherwise fall back to Sensors (#772).
+            if (section == DeviceSection.Transceivers && _fallbackToSensorsIfUnavailable)
+            {
+                var matches = _pendingEntityIndex is { } targetIndex
+                    ? result.SelectMany(g => g).Where(r => r.Transceiver?.EntityPhysicalIndex == targetIndex).ToList()
+                    : [];
+                if (result.Count == 0 || matches.Count != 1)
+                {
+                    result = await FallbackToSensorsAsync(deviceId, generation);
+                    section = DeviceSection.Sensors;
+                }
+            }
+        }
+        catch (LibreNmsApiException ex) when (section == DeviceSection.Transceivers && _fallbackToSensorsIfUnavailable && ex.IsPermissionDenied)
+        {
+            // Account can read sensors but not transceivers: fall back to Sensors (#772).
+            result = await FallbackToSensorsAsync(deviceId, generation);
+            section = DeviceSection.Sensors;
+        }
         catch when (generation != _generation) { return; }
         finally { IsUpdatingSensors = false; }
         if (generation != _generation) return;
+        _fallbackToSensorsIfUnavailable = false;
         _all = result;
         _loaded = true;
         OnPropertyChanged(nameof(InventorySummary));
         OnPropertyChanged(nameof(ShowInventoryPortsText));
+        OnPropertyChanged(nameof(TransceiverSummary));
+        OnPropertyChanged(nameof(HasTransceiverSummary));
         ApplyFilter();
 
-        // Kept readings after a slow sensor list say how old they are.
-        if (Section == DeviceSection.Sensors)
+        if (Section == DeviceSection.Transceivers)
+        {
+            ApplyPendingTransceiverSelection();
+        }
+
+        // Kept readings after a slow or failed sensor list say how old they are.
+        if (Section is DeviceSection.Sensors or DeviceSection.Transceivers)
         {
             ErrorMessage = _loader.SensorStatus;
         }
         });
+    }
+
+    private async Task<IReadOnlyList<SectionGroup>> FallbackToSensorsAsync(int deviceId, int generation)
+    {
+        _fallbackToSensorsIfUnavailable = false;
+        _pendingEntityIndex = null;
+        _transceiversFallbackDeviceId = deviceId;
+        SelectedTransceiver = null;
+        if (generation != _generation) return [];
+        Section = DeviceSection.Sensors;
+        OnPropertyChanged(nameof(IsTransceivers));
+        OnPropertyChanged(nameof(IsTransceiverSheetOpen));
+        OnPropertyChanged(nameof(SearchLabel));
+        UpdateTransceiverCommands();
+        var info = DeviceSectionInfo.For(DeviceSection.Sensors);
+        Title = _deviceName is null ? info.Title : $"{info.Title} · {_deviceName}";
+        return await _loader.LoadAsync(DeviceSection.Sensors, deviceId);
+    }
+
+    private void ApplyPendingTransceiverSelection()
+    {
+        if (_pendingEntityIndex is { } targetIndex)
+        {
+            _pendingEntityIndex = null;
+            var match = _all.SelectMany(g => g)
+                .FirstOrDefault(r => r.Transceiver?.EntityPhysicalIndex == targetIndex);
+            if (match?.Transceiver is { } facts)
+            {
+                SelectedTransceiver = facts;
+                return;
+            }
+        }
+
+        if (SelectedTransceiver is { } current)
+        {
+            SelectedTransceiver = _all.SelectMany(g => g)
+                .FirstOrDefault(r => r.Transceiver?.TransceiverId == current.TransceiverId)?.Transceiver;
+        }
+    }
+
+    private void UpdateTransceiverCommands()
+    {
+        OnPropertyChanged(nameof(CanExportTransceivers));
+        ExportTransceiversCsvCommand.NotifyCanExecuteChanged();
+    }
+
+    [RelayCommand]
+    private void OpenTransceiver(SectionRow? row)
+    {
+        if (row?.Transceiver is { } facts)
+        {
+            SelectedTransceiver = facts;
+        }
+    }
+
+    [RelayCommand]
+    private void CloseTransceiverSheet() => SelectedTransceiver = null;
+
+    [RelayCommand]
+    private Task OpenTransceiverPortAsync()
+    {
+        if (SelectedTransceiver is not { CanOpenPortGraphs: true, PortIfName: { } ifName } facts)
+        {
+            return Task.CompletedTask;
+        }
+
+        return _navigation.GoToAsync(Routes.DeviceGraphs, new Dictionary<string, object>
+        {
+            [Routes.DeviceIdParameter] = DeviceId,
+            [Routes.PortParameter] = ifName,
+            [Routes.PortNameParameter] = facts.PortName,
+            [Routes.DeviceNameParameter] = _deviceName ?? string.Empty,
+        });
+    }
+
+    [RelayCommand]
+    private Task OpenTransceiverGraphAsync(TransceiverReadingRow? reading)
+    {
+        if (reading is null || string.IsNullOrWhiteSpace(reading.GraphName))
+        {
+            return Task.CompletedTask;
+        }
+
+        return _navigation.GoToAsync(Routes.DeviceGraphs, new Dictionary<string, object>
+        {
+            [Routes.DeviceIdParameter] = DeviceId,
+            [Routes.DeviceNameParameter] = _deviceName ?? string.Empty,
+            [Routes.GraphParameter] = reading.GraphName,
+        });
+    }
+
+    internal string BuildTransceiversCsv() =>
+        TransceiverFacts.BuildCsv(Groups.SelectMany(g => g));
+
+    [RelayCommand(CanExecute = nameof(CanExportTransceivers))]
+    private async Task ExportTransceiversCsvAsync()
+    {
+        if (_share is null || !CanExportTransceivers)
+        {
+            return;
+        }
+
+        Diagnostics.FeatureUse.Count(Diagnostics.MetricArea.CsvExport);
+        var fileName = $"transceivers-{DeviceId}-{DateTime.Now:yyyyMMdd-HHmm}.csv";
+        await RunAsync(() => _share.ShareTextFileAsync(fileName, BuildTransceiversCsv(), "text/csv", "Export transceivers"), isRead: false);
     }
 
     /// <summary>The header's search icon, where there's no glass: opens search, or closes it and clears it.</summary>
@@ -379,6 +609,16 @@ public sealed partial class DeviceSectionViewModel : ViewModelBase, IRefreshable
             });
         }
 
+        if (row?.LinkGraphName is { } graphName)
+        {
+            return _navigation.GoToAsync(Routes.DeviceGraphs, new Dictionary<string, object>
+            {
+                [Routes.DeviceIdParameter] = DeviceId,
+                [Routes.DeviceNameParameter] = _deviceName ?? string.Empty,
+                [Routes.GraphParameter] = graphName,
+            });
+        }
+
         return Task.CompletedTask;
     }
 
@@ -411,5 +651,6 @@ public sealed partial class DeviceSectionViewModel : ViewModelBase, IRefreshable
 
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(EmptyText));
+        UpdateTransceiverCommands();
     }
 }

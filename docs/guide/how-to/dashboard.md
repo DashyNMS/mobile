@@ -20,12 +20,13 @@ Some cards need setting up. Choose **Set up** on a card to pick its sensors, its
 | **Devices** | How many devices are up, down, in maintenance and disabled |
 | **Pinned devices** and **Recently viewed** | Quick links back to devices |
 | **Sensors** | Readings you pick, coloured by their limits |
+| **At-risk optics** | Critical and warning optical power readings plus the healthy readings closest to their limits, reusing the shared sensor poll |
 | **Graph** | One graph for a device or port |
 | **Top interfaces**, **Top errors** and **Top devices** | The busiest or most troubled items |
 | **Wireless** | Access points and clients on each controller |
 | **Event log** and **Graylog** | The newest entries; tap one to open it |
 
-You can add several **Sensors**, **Graph**, **Top interfaces**, **Top errors**, **Top devices**, **Event log** and **Graylog** cards. Open **More** (⋯) on a card and choose **Duplicate** to copy it with its set-up.
+You can add several **Sensors**, **At-risk optics**, **Graph**, **Top interfaces**, **Top errors**, **Top devices**, **Event log** and **Graylog** cards. Open **More** (⋯) on a card and choose **Duplicate** to copy it with its set-up.
 
 ## Change the order
 
