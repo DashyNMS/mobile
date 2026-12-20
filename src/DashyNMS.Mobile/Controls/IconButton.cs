@@ -234,6 +234,11 @@ public sealed class IconButton : Border
         {
             SemanticProperties.SetDescription(this, text);
         }
+
+        if (Content is Grid grid)
+        {
+            grid.ColumnSpacing = _text.IsVisible ? 4 : 0;
+        }
     }
 
     private void ApplyLayout()
@@ -265,13 +270,16 @@ public sealed class IconButton : Border
             _icon.Scale = 0.8;
             _text.HorizontalTextAlignment = TextAlignment.Start;
             _text.LineBreakMode = LineBreakMode.WordWrap;
-            Content = new HorizontalStackLayout
+            var grid = new Grid
             {
-                Spacing = 4,
+                ColumnDefinitions = [new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star)],
+                ColumnSpacing = _text.IsVisible ? 4 : 0,
                 HorizontalOptions = LayoutOptions.Center,
                 VerticalOptions = LayoutOptions.Center,
-                Children = { _icon, _text },
             };
+            grid.Add(_icon, 0, 0);
+            grid.Add(_text, 1, 0);
+            Content = grid;
         }
 
         ApplyKind();

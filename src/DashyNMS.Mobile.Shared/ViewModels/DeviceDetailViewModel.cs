@@ -541,10 +541,20 @@ public sealed partial class DeviceDetailViewModel : ViewModelBase, IRefreshable
         try
         {
             var groups = await _client.DeviceGroups.ListForDeviceAsync(deviceId);
+            if (DeviceId != deviceId)
+            {
+                return;
+            }
+
             _groups = groups.Select(g => g.Name).Where(n => !string.IsNullOrWhiteSpace(n)).OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase).ToList();
         }
         catch (Exception)
         {
+            if (DeviceId != deviceId)
+            {
+                return;
+            }
+
             _groups = [];
         }
 
