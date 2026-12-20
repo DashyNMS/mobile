@@ -343,6 +343,11 @@ public sealed partial class DashboardViewModel : ViewModelBase, IRefreshable
     [ObservableProperty]
     private int _devicesInactive;
 
+    /// <summary>Total fetched devices, avoiding double-counting when a down device is also in maintenance.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DevicesTotalText))]
+    private int _devicesTotal;
+
     [ObservableProperty]
     private int _criticalAlerts;
 
@@ -355,10 +360,14 @@ public sealed partial class DashboardViewModel : ViewModelBase, IRefreshable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasLastUpdated))]
     [NotifyPropertyChangedFor(nameof(CheckedText))]
+    [NotifyPropertyChangedFor(nameof(DevicesTotalText))]
     [NotifyPropertyChangedFor(nameof(UpdatedText))]
     private DateTime? _lastUpdated;
 
     public bool HasLastUpdated => LastUpdated is not null;
+
+    public string DevicesTotalText =>
+        HasLastUpdated ? $"{DevicesTotal} total" : string.Empty;
 
     public string CheckedText =>
         LastUpdated is { } updated ? $"Checked {updated:HH:mm}"
@@ -624,6 +633,7 @@ public sealed partial class DashboardViewModel : ViewModelBase, IRefreshable
         await Task.WhenAll(devicesTask, alertsTask);
 
         var devices = devicesTask.Result;
+        DevicesTotal = devices.Count;
         DevicesDown = devices.Count(d => d.ReportedState == DeviceState.Down);
         DevicesInactive = devices.Count(d => d.ReportedState is DeviceState.Disabled or DeviceState.Ignored);
         CountUp(devices, _maintenanceIds);

@@ -39,7 +39,7 @@ public static class DashboardGridLayout
     public static (int Columns, double ColumnWidth) ResolveColumns(
         double width,
         int cards,
-        double minColumnWidth = 340,
+        double minColumnWidth = 300,
         double gap = 12,
         int maxColumns = 3,
         bool evenRows = false)
@@ -99,25 +99,31 @@ public static class DashboardGridLayout
     }
 
     /// <summary>
-    /// Computes card frames from measured natural heights. When Needs attention
-    /// spans two rows, Row 0 stays at the taller summary height and Row 1 absorbs
-    /// any extra height needed by Needs attention so nothing clips or overlaps.
+    /// Computes card frames from measured natural heights. When <paramref name="packColumns"/>
+    /// is true on multi-column layouts, a leading Alerts/Devices summary pair stays aligned at
+    /// row 0 and remaining cards pack into the shortest column without stretched voids (#786).
     /// </summary>
     public static DashboardGridArrangement Arrange(
         double availableWidth,
         IReadOnlyList<string> cardTypes,
         IReadOnlyList<double> naturalHeights,
-        double minColumnWidth = 340,
+        double minColumnWidth = 300,
         double gap = 12,
         int maxColumns = 3,
         bool evenRows = false,
-        bool allowLeadingTriageSpan = false)
+        bool allowLeadingTriageSpan = false,
+        bool packColumns = false)
     {
         var count = naturalHeights.Count;
         var (columns, columnWidth) = ResolveColumns(availableWidth, count, minColumnWidth, gap, maxColumns, evenRows);
         if (count == 0)
         {
             return new DashboardGridArrangement(columns, columnWidth, 0, false, []);
+        }
+
+        if (packColumns && columns > 1)
+        {
+            return ArrangePacked(columns, columnWidth, gap, cardTypes, naturalHeights);
         }
 
         var spansLeadingTriage = allowLeadingTriageSpan && CanSpanLeadingTriage(columns, cardTypes);
@@ -168,6 +174,54 @@ public static class DashboardGridLayout
 
         var totalHeight = rowTops[^1] + rowHeights[^1];
         return new DashboardGridArrangement(columns, columnWidth, totalHeight, spansLeadingTriage, frames);
+    }
+
+    private static bool IsLeadingSummaryPair(IReadOnlyList<string> cardTypes) =>
+        cardTypes.Count >= 2
+        && ((cardTypes[0] == DashboardLayout.AlertsGauge && cardTypes[1] == DashboardLayout.DeviceStatus)
+            || (cardTypes[0] == DashboardLayout.DeviceStatus && cardTypes[1] == DashboardLayout.AlertsGauge));
+
+    private static DashboardGridArrangement ArrangePacked(
+        int columns,
+        double columnWidth,
+        double gap,
+        IReadOnlyList<string> cardTypes,
+        IReadOnlyList<double> naturalHeights)
+    {
+        var count = naturalHeights.Count;
+        var frames = new DashboardCardFrame[count];
+        var columnBottoms = new double[columns];
+        var start = 0;
+
+        if (IsLeadingSummaryPair(cardTypes))
+        {
+            var summaryHeight = Math.Max(Math.Max(0, naturalHeights[0]), Math.Max(0, naturalHeights[1]));
+            frames[0] = new DashboardCardFrame(0, 0, 0, columnWidth, summaryHeight);
+            frames[1] = new DashboardCardFrame(1, columnWidth + gap, 0, columnWidth, summaryHeight);
+            columnBottoms[0] = summaryHeight;
+            columnBottoms[1] = summaryHeight;
+            start = 2;
+        }
+
+        for (var i = start; i < count; i++)
+        {
+            var col = 0;
+            for (var c = 1; c < columns; c++)
+            {
+                if (columnBottoms[c] < columnBottoms[col])
+                {
+                    col = c;
+                }
+            }
+
+            var x = col * (columnWidth + gap);
+            var y = columnBottoms[col] > 0 ? columnBottoms[col] + gap : 0;
+            var height = Math.Max(0, naturalHeights[i]);
+            frames[i] = new DashboardCardFrame(i, x, y, columnWidth, height);
+            columnBottoms[col] = y + height;
+        }
+
+        return new DashboardGridArrangement(columns, columnWidth, columnBottoms.Max(), false, frames);
     }
 
     private static double SumRows(double[] rowHeights, int startRow, int rowSpan, double gap)

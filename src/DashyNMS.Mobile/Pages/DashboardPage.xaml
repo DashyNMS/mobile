@@ -38,58 +38,59 @@
                 <DataTemplate x:DataType="vm:DashboardCard">
                     <Border controls:AskIntelligence.Enabled="True" Style="{StaticResource DashCard}">
                         <VerticalStackLayout Spacing="10">
-                            <Grid ColumnDefinitions="*,Auto">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                 <Label Style="{StaticResource CardTitle}" Text="Alerts" />
                                 <Label Grid.Column="1" Style="{StaticResource CardNote}"
-                                       Text="{Binding Dashboard.CheckedText}" />
+                                       Text="{Binding Dashboard.CheckedText}" VerticalOptions="Center" />
                             </Grid>
-                            <Label Style="{StaticResource CardNote}" Text="{Binding Dashboard.AlertTotalsText}" LineBreakMode="WordWrap" />
-                            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="8">
+                            <controls:KpiTileGrid>
                                 <Border Style="{StaticResource Tile}"
                                         SemanticProperties.Description="{Binding Dashboard.CriticalAlerts, StringFormat='{0} critical alerts'}">
                                     <Border.GestureRecognizers>
                                         <TapGestureRecognizer Command="{Binding Dashboard.ShowAlertsCommand}" CommandParameter="critical" />
                                     </Border.GestureRecognizers>
-                                    <FlexLayout Wrap="Wrap" AlignItems="Center" AutomationProperties.ExcludedWithChildren="True">
-                                        <Label Style="{StaticResource TileNumber}" Margin="0,0,10,0" Text="{Binding Dashboard.CriticalAlerts}"
+                                    <StackLayout Orientation="Horizontal" Spacing="10" AutomationProperties.ExcludedWithChildren="True">
+                                        <Label Style="{StaticResource TileNumber}" Text="{Binding Dashboard.CriticalAlerts}"
                                                TextColor="{AppThemeBinding Light={StaticResource CriticalTextLight}, Dark={StaticResource CriticalTextDark}}" />
-                                        <Label Style="{StaticResource Caption}" FontSize="14" Text="Critical" VerticalOptions="Center" />
-                                    </FlexLayout>
+                                        <Label Style="{StaticResource Caption}" FontSize="13.5" Text="Critical" VerticalOptions="Center" LineBreakMode="WordWrap" />
+                                    </StackLayout>
                                 </Border>
-                                <Border Grid.Column="1" Style="{StaticResource Tile}"
+                                <Border Style="{StaticResource Tile}"
                                         SemanticProperties.Description="{Binding Dashboard.WarningAlerts, StringFormat='{0} warning alerts'}">
                                     <Border.GestureRecognizers>
                                         <TapGestureRecognizer Command="{Binding Dashboard.ShowAlertsCommand}" CommandParameter="warning" />
                                     </Border.GestureRecognizers>
-                                    <FlexLayout Wrap="Wrap" AlignItems="Center" AutomationProperties.ExcludedWithChildren="True">
-                                        <Label Style="{StaticResource TileNumber}" Margin="0,0,10,0" Text="{Binding Dashboard.WarningAlerts}"
+                                    <StackLayout Orientation="Horizontal" Spacing="10" AutomationProperties.ExcludedWithChildren="True">
+                                        <Label Style="{StaticResource TileNumber}" Text="{Binding Dashboard.WarningAlerts}"
                                                TextColor="{AppThemeBinding Light={StaticResource WarningTextLight}, Dark={StaticResource WarningTextDark}}" />
-                                        <Label Style="{StaticResource Caption}" FontSize="14" Text="Warning" VerticalOptions="Center" />
-                                    </FlexLayout>
+                                        <Label Style="{StaticResource Caption}" FontSize="13.5" Text="Warning" VerticalOptions="Center" LineBreakMode="WordWrap" />
+                                    </StackLayout>
                                 </Border>
-                                <Border Grid.Row="1" Style="{StaticResource Tile}"
+                                <Border Style="{StaticResource Tile}"
                                         SemanticProperties.Description="{Binding Dashboard.OkAlerts, StringFormat='{0} OK alerts'}">
                                     <Border.GestureRecognizers>
                                         <TapGestureRecognizer Command="{Binding Dashboard.ShowAlertsCommand}" CommandParameter="ok" />
                                     </Border.GestureRecognizers>
-                                    <FlexLayout Wrap="Wrap" AlignItems="Center" AutomationProperties.ExcludedWithChildren="True">
-                                        <Label Style="{StaticResource TileNumber}" Margin="0,0,10,0" Text="{Binding Dashboard.OkAlerts}"
+                                    <StackLayout Orientation="Horizontal" Spacing="10" AutomationProperties.ExcludedWithChildren="True">
+                                        <Label Style="{StaticResource TileNumber}" Text="{Binding Dashboard.OkAlerts}"
                                                TextColor="{AppThemeBinding Light={StaticResource OkTextLight}, Dark={StaticResource OkTextDark}}" />
-                                        <Label Style="{StaticResource Caption}" FontSize="14" Text="OK" VerticalOptions="Center" />
-                                    </FlexLayout>
+                                        <Label Style="{StaticResource Caption}" FontSize="13.5" Text="OK" VerticalOptions="Center" LineBreakMode="WordWrap" />
+                                    </StackLayout>
                                 </Border>
-                                <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource Tile}"
+                                <Border Style="{StaticResource Tile}"
                                         SemanticProperties.Description="{Binding Dashboard.AcknowledgedAlerts, StringFormat='{0} acknowledged alerts'}">
                                     <Border.GestureRecognizers>
                                         <TapGestureRecognizer Command="{Binding Dashboard.ShowAlertsCommand}" CommandParameter="acknowledged" />
                                     </Border.GestureRecognizers>
-                                    <FlexLayout Wrap="Wrap" AlignItems="Center" AutomationProperties.ExcludedWithChildren="True">
-                                        <Label Style="{StaticResource TileNumber}" Margin="0,0,10,0" Text="{Binding Dashboard.AcknowledgedAlerts}"
+                                    <StackLayout Orientation="Horizontal" Spacing="10" AutomationProperties.ExcludedWithChildren="True">
+                                        <Label Style="{StaticResource TileNumber}" Text="{Binding Dashboard.AcknowledgedAlerts}"
                                                TextColor="{AppThemeBinding Light={StaticResource InactiveTextLight}, Dark={StaticResource InactiveTextDark}}" />
-                                        <Label Style="{StaticResource Caption}" FontSize="14" Text="Acknowledged" VerticalOptions="Center" />
-                                    </FlexLayout>
+                                        <Label Style="{StaticResource Caption}" FontSize="13.5" Text="Acknowledged" VerticalOptions="Center" LineBreakMode="WordWrap" />
+                                    </StackLayout>
                                 </Border>
-                            </Grid>
+                            </controls:KpiTileGrid>
+                            <Label Style="{StaticResource CardNote}" Text="{Binding Dashboard.AlertTotalsText}"
+                                   IsVisible="{Binding Dashboard.HasLastUpdated}" LineBreakMode="WordWrap" />
                         </VerticalStackLayout>
                     </Border>
                 </DataTemplate>
@@ -99,53 +100,57 @@
                 <DataTemplate x:DataType="vm:DashboardCard">
                     <Border controls:AskIntelligence.Enabled="True" Style="{StaticResource DashCard}">
                         <VerticalStackLayout Spacing="10">
-                            <Label Style="{StaticResource CardTitle}" Text="Devices" />
-                            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="8">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <Label Style="{StaticResource CardTitle}" Text="Devices" />
+                                <Label Grid.Column="1" Style="{StaticResource CardNote}"
+                                       Text="{Binding Dashboard.DevicesTotalText}" VerticalOptions="Center" />
+                            </Grid>
+                            <controls:KpiTileGrid>
                                 <Border Style="{StaticResource Tile}"
                                         SemanticProperties.Description="{Binding Dashboard.DevicesUp, StringFormat='{0} devices up'}">
                                     <Border.GestureRecognizers>
                                         <TapGestureRecognizer Command="{Binding Dashboard.ShowDevicesCommand}" CommandParameter="up" />
                                     </Border.GestureRecognizers>
-                                    <FlexLayout Wrap="Wrap" AlignItems="Center" AutomationProperties.ExcludedWithChildren="True">
-                                        <Label Style="{StaticResource TileNumber}" Margin="0,0,10,0" Text="{Binding Dashboard.DevicesUp}"
+                                    <StackLayout Orientation="Horizontal" Spacing="10" AutomationProperties.ExcludedWithChildren="True">
+                                        <Label Style="{StaticResource TileNumber}" Text="{Binding Dashboard.DevicesUp}"
                                                TextColor="{AppThemeBinding Light={StaticResource OkTextLight}, Dark={StaticResource OkTextDark}}" />
-                                        <Label Style="{StaticResource Caption}" FontSize="14" Text="Up" VerticalOptions="Center" />
-                                    </FlexLayout>
+                                        <Label Style="{StaticResource Caption}" FontSize="13.5" Text="Up" VerticalOptions="Center" LineBreakMode="WordWrap" />
+                                    </StackLayout>
                                 </Border>
-                                <Border Grid.Column="1" Style="{StaticResource Tile}"
+                                <Border Style="{StaticResource Tile}"
                                         SemanticProperties.Description="{Binding Dashboard.DevicesDown, StringFormat='{0} devices down'}">
                                     <Border.GestureRecognizers>
                                         <TapGestureRecognizer Command="{Binding Dashboard.ShowDevicesCommand}" CommandParameter="down" />
                                     </Border.GestureRecognizers>
-                                    <FlexLayout Wrap="Wrap" AlignItems="Center" AutomationProperties.ExcludedWithChildren="True">
-                                        <Label Style="{StaticResource TileNumber}" Margin="0,0,10,0" Text="{Binding Dashboard.DevicesDown}"
+                                    <StackLayout Orientation="Horizontal" Spacing="10" AutomationProperties.ExcludedWithChildren="True">
+                                        <Label Style="{StaticResource TileNumber}" Text="{Binding Dashboard.DevicesDown}"
                                                TextColor="{AppThemeBinding Light={StaticResource CriticalTextLight}, Dark={StaticResource CriticalTextDark}}" />
-                                        <Label Style="{StaticResource Caption}" FontSize="14" Text="Down" VerticalOptions="Center" />
-                                    </FlexLayout>
+                                        <Label Style="{StaticResource Caption}" FontSize="13.5" Text="Down" VerticalOptions="Center" LineBreakMode="WordWrap" />
+                                    </StackLayout>
                                 </Border>
-                                <Border Grid.Row="1" Style="{StaticResource Tile}"
+                                <Border Style="{StaticResource Tile}"
                                         SemanticProperties.Description="{Binding Dashboard.DevicesMaintenance, StringFormat='{0} devices in maintenance'}">
                                     <Border.GestureRecognizers>
                                         <TapGestureRecognizer Command="{Binding Dashboard.ShowDevicesCommand}" CommandParameter="maintenance" />
                                     </Border.GestureRecognizers>
-                                    <FlexLayout Wrap="Wrap" AlignItems="Center" AutomationProperties.ExcludedWithChildren="True">
-                                        <Label Style="{StaticResource TileNumber}" Margin="0,0,10,0" Text="{Binding Dashboard.DevicesMaintenance}"
+                                    <StackLayout Orientation="Horizontal" Spacing="10" AutomationProperties.ExcludedWithChildren="True">
+                                        <Label Style="{StaticResource TileNumber}" Text="{Binding Dashboard.DevicesMaintenance}"
                                                TextColor="{AppThemeBinding Light={StaticResource MaintenanceTextLight}, Dark={StaticResource MaintenanceTextDark}}" />
-                                        <Label Style="{StaticResource Caption}" FontSize="14" Text="Maintenance" VerticalOptions="Center" />
-                                    </FlexLayout>
+                                        <Label Style="{StaticResource Caption}" FontSize="13.5" Text="Maintenance" VerticalOptions="Center" LineBreakMode="WordWrap" />
+                                    </StackLayout>
                                 </Border>
-                                <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource Tile}"
+                                <Border Style="{StaticResource Tile}"
                                         SemanticProperties.Description="{Binding Dashboard.DevicesInactive, StringFormat='{0} disabled devices'}">
                                     <Border.GestureRecognizers>
                                         <TapGestureRecognizer Command="{Binding Dashboard.ShowDevicesCommand}" CommandParameter="disabled" />
                                     </Border.GestureRecognizers>
-                                    <FlexLayout Wrap="Wrap" AlignItems="Center" AutomationProperties.ExcludedWithChildren="True">
-                                        <Label Style="{StaticResource TileNumber}" Margin="0,0,10,0" Text="{Binding Dashboard.DevicesInactive}"
+                                    <StackLayout Orientation="Horizontal" Spacing="10" AutomationProperties.ExcludedWithChildren="True">
+                                        <Label Style="{StaticResource TileNumber}" Text="{Binding Dashboard.DevicesInactive}"
                                                TextColor="{AppThemeBinding Light={StaticResource InactiveTextLight}, Dark={StaticResource InactiveTextDark}}" />
-                                        <Label Style="{StaticResource Caption}" FontSize="14" Text="Disabled" VerticalOptions="Center" />
-                                    </FlexLayout>
+                                        <Label Style="{StaticResource Caption}" FontSize="13.5" Text="Disabled" VerticalOptions="Center" LineBreakMode="WordWrap" />
+                                    </StackLayout>
                                 </Border>
-                            </Grid>
+                            </controls:KpiTileGrid>
                         </VerticalStackLayout>
                     </Border>
                 </DataTemplate>
@@ -798,7 +803,8 @@
 
                         <!-- An empty dashboard (#140): desktop's welcome card - the starter
                              dashboard or the card picker, and a checklist that ticks itself off. -->
-                        <Border Style="{StaticResource Card}" Padding="18,20" Margin="0,4,0,0" IsVisible="{Binding ShowWelcome}">
+                        <controls:ReadableColumn IsVisible="{Binding ShowWelcome}">
+                        <Border Style="{StaticResource Card}" Padding="18,20" Margin="0,4,0,0">
                             <VerticalStackLayout Spacing="14">
                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
                                     <controls:HeartbeatLogo WidthRequest="52" HeightRequest="52" VerticalOptions="Center" IsBeating="{Binding IsBusy}" />
@@ -855,9 +861,11 @@
                                         HorizontalOptions="Center" />
                             </VerticalStackLayout>
                         </Border>
+                        </controls:ReadableColumn>
 
                         <!-- Empty, with the welcome card turned off: just how to start. -->
-                        <Border Style="{StaticResource Card}" Padding="20,28" Margin="0,4,0,0" IsVisible="{Binding ShowEmpty}">
+                        <controls:ReadableColumn IsVisible="{Binding ShowEmpty}">
+                        <Border Style="{StaticResource Card}" Padding="20,28" Margin="0,4,0,0">
                             <VerticalStackLayout Spacing="8">
                                 <Label Text="No cards" FontFamily="BodySemibold" FontSize="16" HorizontalTextAlignment="Center" />
                                 <Label Style="{StaticResource Caption}" HorizontalTextAlignment="Center"
@@ -868,16 +876,15 @@
                                 </HorizontalStackLayout>
                             </VerticalStackLayout>
                         </Border>
+                        </controls:ReadableColumn>
 
-                        <!-- One column on a phone; on an iPad or a Mac, as many as fit
-                             side by side (#88), in the order they're customised. On wide
-                             three-column iOS layouts with leading Alerts, Devices and Needs
-                             attention, Needs attention spans two rows so telemetry sits
-                             directly under the compact summaries (#709). -->
+                        <!-- One column on a phone; two on Duo inner portrait/landscape and iPad
+                             portrait; three on iPad landscape (#88, #786). Column-balanced packing
+                             keeps leading Alerts and Devices aligned while eliminating voids. -->
                         <controls:CardGrid x:Name="CardList" BindableLayout.ItemsSource="{Binding Cards}"
                                            BindableLayout.ItemTemplateSelector="{StaticResource CardTemplates}"
-                                           MinColumnWidth="340" MaxColumns="3" Gap="12"
-                                           SpanLeadingTriage="{OnPlatform iOS=True, Default=False}" />
+                                           MinColumnWidth="300" MaxColumns="3" Gap="12"
+                                           PackColumns="True" />
 
                         <Label Style="{StaticResource Faint}"
                                Text="{Binding UpdatedText}"

@@ -1320,10 +1320,13 @@ public sealed class DashboardColumnsTests
 {
     [Theory]
     [InlineData(320, 1)]
-    [InlineData(691, 1)]
-    [InlineData(692, 2)]
+    [InlineData(570, 1)]
+    [InlineData(611, 1)]
+    [InlineData(612, 2)]
+    [InlineData(637, 2)]
     [InlineData(900, 2)]
-    [InlineData(1044, 3)]
+    [InlineData(924, 3)]
+    [InlineData(1148, 3)]
     [InlineData(1600, 3)]
     public void Editor_and_dashboard_share_column_breakpoints(double width, int expected) =>
         Assert.Equal(expected, DashboardColumns.Count(width));
@@ -1444,7 +1447,8 @@ public sealed class DashboardGridLayoutTests
     [Theory]
     [InlineData(788, 2)]  // iPad portrait
     [InlineData(850, 2)]  // Duo inner landscape
-    [InlineData(637, 1)]  // Duo inner portrait
+    [InlineData(637, 2)]  // Duo inner portrait
+    [InlineData(570, 1)]  // Duo outer landscape
     [InlineData(370, 1)]  // Standard iPhone portrait
     public void Two_column_and_compact_widths_keep_standard_card_order(double width, int expectedColumns)
     {
@@ -1461,6 +1465,71 @@ public sealed class DashboardGridLayoutTests
         var slots = DashboardGridLayout.PlanSlots(expectedColumns, DemoCards[..5], allowLeadingTriageSpan: true);
         Assert.All(slots, s => Assert.Equal(1, s.RowSpan));
         Assert.Equal(Enumerable.Range(0, 5), slots.Select(s => s.Index));
+    }
+
+    [Fact]
+    public void Packed_two_column_layout_aligns_leading_summaries_and_eliminates_voids()
+    {
+        double[] heights = [180, 160, 440, 240, 220];
+
+        var layout = DashboardGridLayout.Arrange(
+            availableWidth: 637,
+            cardTypes: DemoCards[..5],
+            naturalHeights: heights,
+            packColumns: true);
+
+        Assert.Equal(2, layout.Columns);
+        // Leading Alerts and Devices sit aligned at row 0 with equal height.
+        Assert.Equal(0, layout.Frames[0].Y);
+        Assert.Equal(0, layout.Frames[1].Y);
+        Assert.Equal(180, layout.Frames[0].Height);
+        Assert.Equal(180, layout.Frames[1].Height);
+
+        // Needs attention (440) enters column 0, Pinned sensors (240) enters column 1 without stretching.
+        Assert.Equal(192, layout.Frames[2].Y);
+        Assert.Equal(440, layout.Frames[2].Height);
+        Assert.Equal(192, layout.Frames[3].Y);
+        Assert.Equal(240, layout.Frames[3].Height);
+
+        // Graph (220) packs into shorter column 1 directly below Pinned sensors (192 + 240 + 12 = 444).
+        Assert.Equal(layout.Frames[1].X, layout.Frames[4].X);
+        Assert.Equal(444, layout.Frames[4].Y);
+        Assert.Equal(220, layout.Frames[4].Height);
+    }
+
+    [Fact]
+    public void Packed_three_column_layout_works_for_any_custom_card_order()
+    {
+        string[] customOrder =
+        [
+            DashboardLayout.Alerts,
+            DashboardLayout.Sensors,
+            DashboardLayout.Graph,
+            DashboardLayout.PinnedDevices,
+            DashboardLayout.TopInterfaces,
+        ];
+        double[] heights = [440, 200, 220, 180, 210];
+
+        var layout = DashboardGridLayout.Arrange(
+            availableWidth: 1148,
+            cardTypes: customOrder,
+            naturalHeights: heights,
+            packColumns: true);
+
+        Assert.Equal(3, layout.Columns);
+        // Cards 0, 1, 2 take columns 0, 1, 2 at Y = 0 at their natural heights (no stretching).
+        Assert.Equal(0, layout.Frames[0].Y);
+        Assert.Equal(440, layout.Frames[0].Height);
+        Assert.Equal(0, layout.Frames[1].Y);
+        Assert.Equal(200, layout.Frames[1].Height);
+        Assert.Equal(0, layout.Frames[2].Y);
+        Assert.Equal(220, layout.Frames[2].Height);
+
+        // Card 3 packs into shortest column 1 (200 + 12 = 212); card 4 packs into column 2 (220 + 12 = 232).
+        Assert.Equal(layout.Frames[1].X, layout.Frames[3].X);
+        Assert.Equal(212, layout.Frames[3].Y);
+        Assert.Equal(layout.Frames[2].X, layout.Frames[4].X);
+        Assert.Equal(232, layout.Frames[4].Y);
     }
 
     [Fact]

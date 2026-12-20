@@ -43,6 +43,13 @@ public sealed class CardGrid : Layout
     public static readonly BindableProperty SpanLeadingTriageProperty = BindableProperty.Create(
         nameof(SpanLeadingTriage), typeof(bool), typeof(CardGrid), false, propertyChanged: Invalidate);
 
+    /// <summary>
+    /// Packs multi-column cards into the shortest column while keeping a leading
+    /// Alerts/Devices summary pair aligned at the top, avoiding stretched voids (#786).
+    /// </summary>
+    public static readonly BindableProperty PackColumnsProperty = BindableProperty.Create(
+        nameof(PackColumns), typeof(bool), typeof(CardGrid), false, propertyChanged: Invalidate);
+
     public double MinColumnWidth
     {
         get => (double)GetValue(MinColumnWidthProperty);
@@ -71,6 +78,12 @@ public sealed class CardGrid : Layout
     {
         get => (bool)GetValue(SpanLeadingTriageProperty);
         set => SetValue(SpanLeadingTriageProperty, value);
+    }
+
+    public bool PackColumns
+    {
+        get => (bool)GetValue(PackColumnsProperty);
+        set => SetValue(PackColumnsProperty, value);
     }
 
     protected override ILayoutManager CreateLayoutManager() => new CardGridManager(this);
@@ -111,7 +124,8 @@ public sealed class CardGrid : Layout
                 grid.Gap,
                 grid.MaxColumns,
                 grid.EvenRows,
-                grid.SpanLeadingTriage);
+                grid.SpanLeadingTriage,
+                grid.PackColumns);
 
             if (_arrangement.Columns > 1)
             {
@@ -147,7 +161,8 @@ public sealed class CardGrid : Layout
                     grid.Gap,
                     grid.MaxColumns,
                     grid.EvenRows,
-                    grid.SpanLeadingTriage);
+                    grid.SpanLeadingTriage,
+                    grid.PackColumns);
             }
 
             foreach (var frame in arrangement.Frames)
