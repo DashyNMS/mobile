@@ -15,14 +15,13 @@ public sealed class NavigationTests
     }
 
     [Fact]
-    public void More_summaries_match_the_approved_destinations()
+    public void More_summaries_match_each_destinations_description()
     {
         foreach (var page in AppPages.All)
         {
             var item = new MoreItem(page);
-            var expected = page is AppPage.Health or AppPage.Map or AppPage.NetworkMap or AppPage.Neighbours or AppPage.NetworkSearch or AppPage.Graylog;
-            Assert.Equal(expected, item.HasSummary);
-            Assert.Equal(expected ? AppPages.Description(page) : string.Empty, item.Summary);
+            Assert.True(item.HasSummary);
+            Assert.Equal(AppPages.Description(page), item.Summary);
         }
     }
 

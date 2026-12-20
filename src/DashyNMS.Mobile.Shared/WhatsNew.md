@@ -6,4 +6,5 @@
 - **Transceivers and at-risk optics.** Inspect pluggable optics and lane-by-lane DDM readings on LibreNMS 26.12 devices, export filtered modules as CSV, and track optical readings closest to their limits in Health and the new At-risk optics dashboard card. {health}
 
 ## Improved
+- **Adaptive dashboard and More tab.** The dashboard packs multi-column cards without gaps on iPhone Duo and iPad and adapts Alerts and Devices tiles on landscape displays; More now presents every destination in an adaptive launchpad tile grid with short descriptions and corner pin toggles. {dashboard}
 - **Support.** About links to the support website at dashynms.net. Intelligence answer reports open an email to support@dashynms.net. {settings}

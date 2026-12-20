@@ -160,7 +160,7 @@ These dimensions are test points, not hardcoded device checks. Layout code respo
 | Duo outer portrait | 466x678 | Right side | Clock and Wi-Fi in right column | `TabBarButtons` at top of right column | Single column, left of pill |
 | Duo outer landscape | 678x466 | Left side | Measured | Collapsed `TabBarButtons` above left pill | Single column, right of pill, short viewport |
 | Duo inner landscape | 951x669 | Right side | Status area along part of top | `TabBarButtons` in right column | Split lists, 2 to 4 columns |
-| Duo inner portrait | 669x951 | Bottom | Status area along part of top | `HeaderGlassGroup` beside title; Back by pill | Regular single column (1 dashboard column; 2 columns require 692pt plus gutters) |
+| Duo inner portrait | 669x951 | Bottom | Status area along part of top | `HeaderGlassGroup` beside title; Back by pill | 2 dashboard columns (612pt plus gutters), 3 More launchpad columns |
 | Duo half-open | 951x669, 669x951 | Matches open | Matches open | Matches open | Same continuous layout as open |
 
 Half-open uses the same measured layout as fully open at the same dimensions. Avoid splitting content around a hinge unless the system reports it in `ReservedRegions`.
@@ -172,7 +172,8 @@ Half-open uses the same measured layout as fully open at the same dimensions. Av
 | Regular width / title-row glass | `ScreenLayout.RegularFrom` (600pt) and taller than wide (`PageActionPlacement.Resolve`), when title and glass both fit the safe lane |
 | Split list and detail | `ScreenLayout.SplitFrom` (700pt); list pane `ScreenLayout.ListPaneWidth(width)` (340pt, or 400pt at `WideFrom` 1000pt) |
 | Readable prose column | `ScreenLayout.ReadableWidth` (680pt); Intelligence chat caps at 860pt (user bubble `min(560pt, 85%)`) |
-| Dashboard and editor grid | `DashboardColumns.Count` (340pt min track, 12pt gap, max 3 columns) |
+| Dashboard and editor grid | `DashboardColumns.Count` (300pt min track, 12pt gap, max 3 columns) with column-balanced packing (`PackColumns`) |
+| More launchpad grid | `MoreColumns.Count` (168pt min scaled by text size, 10pt gap, max 5 columns) |
 | Choice grid (`AddCardPage`) | `CatalogueColumns.Count` (160pt min scaled by text size, 10pt gap, max 4 columns) |
 | Port cards | `PortColumns.Count` (340pt min track, 8pt gap, max 2 columns) |
 | Composer beside bottom pill | Free lane >= 360pt (`ChatComposerPlacement.MinimumLane`) |

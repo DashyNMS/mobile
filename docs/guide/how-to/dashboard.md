@@ -30,7 +30,7 @@ You can add several **Sensors**, **At-risk optics**, **Graph**, **Top interfaces
 
 ## Change the order
 
-Drag a card in **Edit dashboard**, or open **More** (⋯) on it and choose **Move earlier** or **Move later**. Changes save automatically. On wider screens, cards fill two or three columns and read across, then down. When three columns fit on iOS and **Alerts**, **Devices** and **Needs attention** lead the dashboard, **Needs attention** spans two rows so the next two cards sit directly beneath the summaries without changing your saved order.
+Drag a card in **Edit dashboard**, or open **More** (⋯) on it and choose **Move earlier** or **Move later**. Changes save automatically. On wider screens (including iPhone Duo's unfolded portrait display and iPad), cards fill two or three columns. When **Alerts** and **Devices** lead the dashboard, they sit aligned side by side at the top while remaining cards pack into the shortest column without stretched gaps, and wide single-column landscapes lay Alerts and Devices counts out in a compact four-across strip.
 
 **Remove** is in the same menu. **Undo** appears for a few seconds after you remove a card.
 

@@ -323,13 +323,16 @@ public sealed partial class DashboardViewModel : ViewModelBase, IRefreshable
 
     /// <summary>Up and not in a maintenance window - maintenance is counted on its own, as on the Devices tab.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DevicesTotalText))]
     private int _devicesUp;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DevicesTotalText))]
     private int _devicesDown;
 
     /// <summary>In a maintenance window (#33) - filled in after the rest, since it's one request per device.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DevicesTotalText))]
     private int _devicesMaintenance;
 
     /// <summary>
@@ -341,6 +344,7 @@ public sealed partial class DashboardViewModel : ViewModelBase, IRefreshable
 
     /// <summary>Disabled plus ignored - not being watched either way.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DevicesTotalText))]
     private int _devicesInactive;
 
     [ObservableProperty]
@@ -355,10 +359,14 @@ public sealed partial class DashboardViewModel : ViewModelBase, IRefreshable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasLastUpdated))]
     [NotifyPropertyChangedFor(nameof(CheckedText))]
+    [NotifyPropertyChangedFor(nameof(DevicesTotalText))]
     [NotifyPropertyChangedFor(nameof(UpdatedText))]
     private DateTime? _lastUpdated;
 
     public bool HasLastUpdated => LastUpdated is not null;
+
+    public string DevicesTotalText =>
+        HasLastUpdated ? $"{DevicesUp + DevicesDown + DevicesMaintenance + DevicesInactive} total" : string.Empty;
 
     public string CheckedText =>
         LastUpdated is { } updated ? $"Checked {updated:HH:mm}"
