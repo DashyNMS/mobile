@@ -16,18 +16,22 @@ public sealed record GraphTarget(string Label, string? IfName = null);
 
 public sealed record GraphRangeOption(GraphTimeRange Range, string Label);
 
-/// <summary>A range as a chip on the Graphs page (#158): Hour to Year, the chosen one on.</summary>
-public sealed partial class GraphRangeChip(GraphRangeOption option) : ObservableObject
+/// <summary>A range as a chip on the Graphs page (#158, #782): Hour to Year plus Custom, the chosen one on.</summary>
+public sealed partial class GraphRangeChip(GraphRangeOption? option, string? customLabel = null) : ObservableObject
 {
-    public GraphRangeOption Option { get; } = option;
+    public GraphRangeOption? Option { get; } = option;
 
-    public string Label => Option.Label;
+    public bool IsCustom => Option is null;
+
+    public string Label => Option?.Label ?? customLabel ?? "Custom";
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(AccessibleName))]
     private bool _isSelected;
 
-    public string AccessibleName => $"{Label}. {(IsSelected ? "Selected" : "Not selected")}";
+    public string AccessibleName => IsCustom
+        ? $"Custom range. {(IsSelected ? "Selected" : "Not selected")}"
+        : $"{Label}. {(IsSelected ? "Selected" : "Not selected")}";
 }
 
 /// <summary>
@@ -111,14 +115,18 @@ public sealed partial class GraphSeriesItem : ObservableObject
 /// </remarks>
 public sealed partial class DeviceGraphsViewModel : ViewModelBase
 {
-    /// <summary>Requested size, as desktop: wide enough to fill the card once the legend is cropped.</summary>
+    /// <summary>Fallback requested size before the page measures its graph frame (and for headless tests).</summary>
     internal const int GraphWidth = 1000;
     internal const int GraphHeight = 520;
 
+    /// <summary>How long rapid viewport or detent resizes pause before refetching a graph at its new size.</summary>
+    public static TimeSpan ResizeSettleDelay { get; } = TimeSpan.FromMilliseconds(250);
+
     private readonly ILibreNmsClient _client;
     private readonly ISettingsStore? _settings;
+    private readonly Func<TimeSpan, Action, IDisposable> _schedule;
     private readonly GraphImageCache _cache = new();
-    private readonly Dictionary<(CoreGraphTarget Target, GraphTimeRange Range), Task<GraphImage>> _sensorRequests = new();
+    private readonly Dictionary<(CoreGraphTarget Target, GraphTimeRange Range, GraphRequestSize Size), Task<GraphImage>> _sensorRequests = new();
 
     private IReadOnlyList<Sensor>? _sensors;
     private bool _loadingList;
@@ -127,6 +135,12 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
     private IReadOnlyList<GraphType>? _deviceGraphs;
     private int _loadVersion;
     private int _renderVersion;
+    private GraphRequestSize _requestedSize = new(GraphWidth, GraphHeight);
+    private GraphRequestSize? _loadedSize;
+    private GraphRequestSize? _inFlightSize;
+    private GraphRequestSize? _failedSize;
+    private IDisposable? _pendingResize;
+    private bool _preservePresentValues;
     private Exception? _redrawFailure;
     private string? _raw;
     private GraphTimeRange? _comparedWith;
@@ -176,10 +190,21 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(CompareAccessibleName))]
     private bool _isComparing;
 
-    /// <summary>True when the graph fills the screen in full-screen inspection mode (#766).</summary>
+    /// <summary>Active tab in the compact docked inspector (#782); preserved across pose transitions.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(FullScreenAccessibleName))]
-    private bool _isFullScreen;
+    [NotifyPropertyChangedFor(
+        nameof(IsRangeTab),
+        nameof(IsSeriesTab),
+        nameof(IsCompareTab),
+        nameof(RangeTabAccessibleName),
+        nameof(SeriesTabAccessibleName),
+        nameof(CompareTabAccessibleName))]
+    private GraphInspectorTab _activeTab = GraphInspectorTab.Range;
+
+    /// <summary>Current height detent of the docked inspector on compact and regular widths (#782).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsInspectorCollapsed), nameof(InspectorToggleAccessibleName))]
+    private GraphInspectorDetent _inspectorDetent = GraphInspectorDetent.Standard;
 
     /// <summary>
     /// When true, dragging across the graph draws a zoom selection band instead
@@ -202,6 +227,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
     {
         _client = client;
         _settings = settings;
+        _schedule = schedule ?? GraphWindowNavigator.DefaultSchedule;
         Window = new GraphWindowNavigator(GraphTimeRangePreset.Day, time, zone, schedule);
         Window.Moved += OnWindowMoved;
         Window.Changed += OnWindowChanged;
@@ -222,13 +248,20 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
 
         _selectedRange = Ranges[1];
         RangeChips = Ranges.Select(r => new GraphRangeChip(r) { IsSelected = r == _selectedRange }).ToList();
+        _customRangeChip = new GraphRangeChip(null, "Custom");
+        RangeBarChips = [.. RangeChips, _customRangeChip];
     }
+
+    private readonly GraphRangeChip _customRangeChip;
 
     /// <summary>Shared navigable time window (presets, custom local dates, history and gestures).</summary>
     public GraphWindowNavigator Window { get; }
 
-    /// <summary>The ranges as chips, the chosen one on.</summary>
+    /// <summary>The preset ranges as chips, the chosen one on.</summary>
     public IReadOnlyList<GraphRangeChip> RangeChips { get; }
+
+    /// <summary>The preset ranges followed by Custom in one flat list so they wrap in a single layout.</summary>
+    public IReadOnlyList<GraphRangeChip> RangeBarChips { get; }
 
     public int DeviceId { get; private set; }
 
@@ -278,18 +311,41 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
     public string ComparedText => _comparedWith is { } previous ? "Dashed: " + Window.Describe(previous) : string.Empty;
 
     public string CompareAccessibleName => IsComparing
-        ? "Compare previous. Selected"
-        : "Compare previous. Not selected";
+        ? "Compare with previous period. On"
+        : "Compare with previous period. Off";
 
-    public string FullScreenAccessibleName => IsFullScreen ? "Exit full screen" : "Open graph full screen";
+    public bool IsRangeTab => ActiveTab == GraphInspectorTab.Range;
 
-    public string GestureModeLabel => IsSelectionMode ? "Zoom box" : "Pan";
+    public bool IsSeriesTab => ActiveTab == GraphInspectorTab.Series;
+
+    public bool IsCompareTab => ActiveTab == GraphInspectorTab.Compare;
+
+    public string RangeTabAccessibleName => $"Range tab. {(IsRangeTab ? "Selected" : "Not selected")}";
+
+    public string SeriesTabAccessibleName => $"Series tab. {(IsSeriesTab ? "Selected" : "Not selected")}";
+
+    public string CompareTabAccessibleName => $"Compare tab. {(IsCompareTab ? "Selected" : "Not selected")}";
+
+    public bool IsInspectorCollapsed => InspectorDetent == GraphInspectorDetent.Collapsed;
+
+    public string InspectorToggleAccessibleName => IsInspectorCollapsed
+        ? "Expand graph controls"
+        : "Collapse graph controls";
+
+    public int RequestedWidth => _requestedSize.Width;
+
+    public int RequestedHeight => _requestedSize.Height;
+
+    public string GestureModeLabel => IsSelectionMode ? "Selecting zoom range" : "Select to zoom";
 
     public string GestureModeAccessibleName => IsSelectionMode
-        ? "Zoom box. Active, drag to select zoom range"
-        : "Pan. Active, drag to pan graph";
+        ? "Selecting zoom range. Drag across the graph to zoom into a range"
+        : "Select to zoom. Drag across the graph to pan";
 
     public bool HasNoGraphs => !IsBusy && !_loadingList && Graphs.Count == 0 && !HasError;
+
+    /// <summary>True when a graph is shown using LibreNMS's own legend rather than named mobile series.</summary>
+    public bool HasBuiltInLegendNote => !_loadingList && !HasError && !HasNoGraphs && !HasSeries && GraphPage is not null;
 
     /// <summary>Our own legend - empty when the graph keeps LibreNMS's.</summary>
     public BulkObservableCollection<GraphSeriesItem> Series { get; } = new();
@@ -305,11 +361,14 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(CanCompare));
         ToggleCompareCommand.NotifyCanExecuteChanged();
+        EnsureActiveTabAvailable();
         if (!_loadingList)
         {
             _ = LoadGraphAsync(clearCurrent: true);
         }
     }
+
+    partial void OnGraphPageChanged(string? value) => OnPropertyChanged(nameof(HasBuiltInLegendNote));
 
     partial void OnSelectedRangeChanged(GraphRangeOption value)
     {
@@ -353,7 +412,10 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
     private async Task LoadContextAsync(int deviceId, string? ifName, string? portName, string? deviceName, string? graph, GraphTimeRangePreset? range)
     {
         ++_loadVersion;
+        _inFlightSize = null;
+        _failedSize = null;
         Window.CancelPendingGesture();
+        CancelPendingResize();
         _loadingList = true;
         SelectedTarget = null;
         try
@@ -412,7 +474,10 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
     private async Task DisplayTargetAsync(GraphTarget target, string? graph)
     {
         ++_loadVersion;
+        _inFlightSize = null;
+        _failedSize = null;
         Window.CancelPendingGesture();
+        CancelPendingResize();
         _loadingList = true;
         GraphPage = null;
         SelectedGraph = null;
@@ -453,8 +518,27 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
 
         OnPropertyChanged(nameof(HasNoGraphs));
         OnPropertyChanged(nameof(CanCompare));
+        OnPropertyChanged(nameof(HasBuiltInLegendNote));
         ToggleCompareCommand.NotifyCanExecuteChanged();
+        EnsureActiveTabAvailable();
         await LoadGraphAsync(clearCurrent: true);
+    }
+
+    [RelayCommand]
+    private void SelectRangeChip(GraphRangeChip? chip)
+    {
+        if (chip is null)
+        {
+            return;
+        }
+
+        if (chip.IsCustom)
+        {
+            SelectCustomRange();
+            return;
+        }
+
+        SelectRange(chip.Option);
     }
 
     [RelayCommand]
@@ -483,13 +567,114 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
     private void ToggleCompare() => IsComparing = !IsComparing;
 
     [RelayCommand]
-    private void ToggleFullScreen() => IsFullScreen = !IsFullScreen;
+    private void SelectTab(GraphInspectorTab tab)
+    {
+        if (tab == GraphInspectorTab.Compare && !CanCompare)
+        {
+            return;
+        }
+
+        ActiveTab = tab;
+        if (InspectorDetent == GraphInspectorDetent.Collapsed)
+        {
+            InspectorDetent = GraphInspectorDetent.Standard;
+        }
+    }
 
     [RelayCommand]
-    private void ExitFullScreen() => IsFullScreen = false;
+    private void ToggleInspectorDetent() =>
+        InspectorDetent = GraphInspectorLayout.NextToggleDetent(InspectorDetent);
 
     [RelayCommand]
     private void ToggleSelectionMode() => IsSelectionMode = !IsSelectionMode;
+
+    /// <summary>
+    /// Updates the measured graph frame dimensions and schedules a coalesced reload
+    /// when the quantised request size changes or an earlier resize was cancelled (#782).
+    /// </summary>
+    public void SetViewportSize(double frameWidth, double frameHeight, bool settle = true)
+    {
+        var next = GraphInspectorLayout.ResolveRequestSize(frameWidth, frameHeight);
+        if (_loadedSize == next || _inFlightSize == next || _failedSize == next)
+        {
+            if (next != _requestedSize)
+            {
+                _requestedSize = next;
+                OnPropertyChanged(nameof(RequestedWidth));
+                OnPropertyChanged(nameof(RequestedHeight));
+            }
+
+            if (_loadedSize == next || _inFlightSize == next)
+            {
+                Interlocked.Exchange(ref _pendingResize, null)?.Dispose();
+            }
+
+            return;
+        }
+
+        var unchanged = next == _requestedSize;
+        if (unchanged && (_pendingResize is not null || _loadingList || SelectedGraph is null))
+        {
+            return;
+        }
+
+        if (!unchanged)
+        {
+            _failedSize = null;
+            _requestedSize = next;
+            OnPropertyChanged(nameof(RequestedWidth));
+            OnPropertyChanged(nameof(RequestedHeight));
+        }
+
+        if (_loadingList || SelectedGraph is null)
+        {
+            return;
+        }
+
+        if (!settle)
+        {
+            CancelPendingResize();
+            _ = LoadGraphAsync(clearCurrent: false, isResizeReload: _raw is not null);
+            return;
+        }
+
+        ScheduleResizeReload();
+    }
+
+    /// <summary>
+    /// Cancels any pending resize reload timer (e.g. when leaving the page) and
+    /// clears failed-size suppression so returning to the page can retry once.
+    /// </summary>
+    public void CancelPendingResize()
+    {
+        Interlocked.Exchange(ref _pendingResize, null)?.Dispose();
+        _failedSize = null;
+    }
+
+    private void ScheduleResizeReload()
+    {
+        var handle = _schedule(ResizeSettleDelay, () =>
+        {
+            Interlocked.Exchange(ref _pendingResize, null)?.Dispose();
+            if (!_loadingList
+                && SelectedGraph is not null
+                && _loadedSize != _requestedSize
+                && _inFlightSize != _requestedSize
+                && _failedSize != _requestedSize)
+            {
+                _ = LoadGraphAsync(clearCurrent: false, isResizeReload: _raw is not null);
+            }
+        });
+        Interlocked.Exchange(ref _pendingResize, handle)?.Dispose();
+    }
+
+    private void EnsureActiveTabAvailable()
+    {
+        if (ActiveTab == GraphInspectorTab.Compare && !CanCompare)
+        {
+            ActiveTab = GraphInspectorTab.Range;
+        }
+    }
 
     /// <summary>Applies a horizontal pan gesture as a fraction of the plot width.</summary>
     public void ApplyGesturePan(double fraction, bool settle = true) => Window.Pan(fraction, settle);
@@ -514,11 +699,17 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
     [RelayCommand]
     public Task LoadGraphAsync() => LoadGraphAsync(clearCurrent: false);
 
-    private Task LoadGraphAsync(bool clearCurrent)
+    private Task LoadGraphAsync(bool clearCurrent, bool isResizeReload = false)
     {
         var version = ++_loadVersion;
         _redrawFailure = null;
+        _failedSize = null;
         ++_renderVersion;
+
+        if (!isResizeReload)
+        {
+            _preservePresentValues = false;
+        }
 
         if (clearCurrent)
         {
@@ -527,6 +718,8 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
             _aggregateAxis = null;
             PlotArea = GraphPlotArea.Whole;
             _entries = null;
+            _loadedSize = null;
+            _inFlightSize = null;
             _hidden.Clear();
             Series.ReplaceAll([]);
             GraphPage = null;
@@ -536,6 +729,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
 
         if (SelectedGraph is not { } graph)
         {
+            _inFlightSize = null;
             GraphPage = null;
             return Task.CompletedTask;
         }
@@ -545,7 +739,11 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
             ? GraphComparison.PreviousPeriod
             : GraphComparison.None;
         var range = Window.ToFixedRange();
-        var request = new GraphImageRequest(target, range, GraphWidth, GraphHeight, Legend: true, Comparison: comparison);
+        var size = _requestedSize;
+        _inFlightSize = size;
+        var previousLoadedSize = _loadedSize;
+        var preserveOnFailure = isResizeReload && _raw is not null && GraphPage is not null;
+        var request = new GraphImageRequest(target, range, size.Width, size.Height, Legend: true, Comparison: comparison);
 
         return RunAsync(async () =>
         {
@@ -574,6 +772,16 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
                 _aggregateAxis = GraphPlotArea.Find(raw);
                 PlotArea = _aggregateAxis ?? GraphPlotArea.Whole;
                 _entries = entries;
+                _loadedSize = size;
+                _failedSize = null;
+                if (!isResizeReload)
+                {
+                    _preservePresentValues = Window.ShowsPresent && !Window.IsExplored && !Window.IsCustom;
+                }
+                else if (Window.IsExplored || Window.IsCustom)
+                {
+                    _preservePresentValues = false;
+                }
 
                 var remembered = entries is null ? [] : HiddenSetting(graph).Where(n => entries.Any(e => e.Name == n));
                 _hidden = new HashSet<string>(remembered, StringComparer.Ordinal);
@@ -593,16 +801,34 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
             }
             catch (Exception)
             {
+                _failedSize = size;
+                if (preserveOnFailure)
+                {
+                    // Keep the already-loaded graph and series on screen when a resize reload fails,
+                    // and restore the previously loaded size so a real resize or page return retries.
+                    _loadedSize = previousLoadedSize;
+                    throw;
+                }
+
                 // A failed load clears stale series/graph so the error is never shown beside the wrong plot.
                 _raw = null;
                 _comparedWith = null;
                 _entries = null;
+                _loadedSize = null;
+                _preservePresentValues = false;
                 _hidden.Clear();
                 GraphPage = null;
                 Series.ReplaceAll([]);
                 RaiseComparisonChanged();
                 RaiseSeriesChanged();
                 throw;
+            }
+            finally
+            {
+                if (version == _loadVersion)
+                {
+                    _inFlightSize = null;
+                }
             }
         });
     }
@@ -631,6 +857,9 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
         {
             // Immediately invalidate in-flight replies for the previous window.
             ++_loadVersion;
+            _inFlightSize = null;
+            _failedSize = null;
+            _preservePresentValues = false;
         }
     }
 
@@ -647,9 +876,10 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
         var activePreset = Window.IsExplored || Window.IsCustom ? (GraphTimeRangePreset?)null : Window.Preset;
         foreach (var chip in RangeChips)
         {
-            chip.IsSelected = activePreset.HasValue && chip.Option.Range.Preset == activePreset.Value;
+            chip.IsSelected = activePreset.HasValue && chip.Option?.Range.Preset == activePreset.Value;
         }
 
+        _customRangeChip.IsSelected = IsCustomSelected;
         OnPropertyChanged(nameof(IsCustomSelected));
         OnPropertyChanged(nameof(CustomChipAccessibleName));
     }
@@ -747,7 +977,8 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
         }
 
         // Omit live "now" readings when inspecting a historical window so they aren't misread as historical values.
-        var displayEntries = !Window.ShowsPresent
+        var showLiveValues = Window.ShowsPresent || (_preservePresentValues && !Window.IsExplored && !Window.IsCustom);
+        var displayEntries = !showLiveValues
             ? entries.Select(e => e with { Value = null }).ToList()
             : entries;
         SyncSeries(displayEntries, styled.SeriesColours, styled.ComparisonSeries);
@@ -759,11 +990,12 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
             try
             {
                 var colour = styled.SeriesColours[entries.ToList().IndexOf(only)];
+                var size = _loadedSize ?? _requestedSize;
                 var sensorRequest = new GraphImageRequest(
                     CoreGraphTarget.Sensor(DeviceId, graph.Name, sensorId),
                     Window.ToFixedRange(),
-                    GraphWidth,
-                    GraphHeight,
+                    size.Width,
+                    size.Height,
                     Legend: false);
 
                 if (!fetchSensor && !_cache.TryGetCached(_client, sensorRequest, out _) && !HasPendingSensor(sensorRequest))
@@ -816,7 +1048,8 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
     {
         GraphImages.ThrowIfDenied(svg);
         GraphAspect = GraphHtml.AspectOf(svg) ?? GraphAspect;
-        GraphPage = GraphHtml.Page(svg, DarkTheme);
+        // Match the page background (BackgroundDark / BackgroundLight) so the canvas sits seamlessly without a card border.
+        GraphPage = GraphHtml.Page(svg, DarkTheme, DarkTheme ? "#11141A" : "#F4F6F9");
     }
 
     private void SyncSeries(IReadOnlyList<GraphLegendEntry> entries, IReadOnlyList<string> colours, IReadOnlySet<int> comparison)
@@ -849,6 +1082,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
     private void RaiseSeriesChanged()
     {
         OnPropertyChanged(nameof(HasSeries));
+        OnPropertyChanged(nameof(HasBuiltInLegendNote));
         OnPropertyChanged(nameof(ShownCount));
         OnPropertyChanged(nameof(SomeHidden));
         ShowAllCommand.NotifyCanExecuteChanged();
@@ -860,10 +1094,11 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsCompared));
         OnPropertyChanged(nameof(ComparedText));
         ToggleCompareCommand.NotifyCanExecuteChanged();
+        EnsureActiveTabAvailable();
     }
 
     private bool HasPendingSensor(GraphImageRequest request) =>
-        _sensorRequests.ContainsKey((request.Target, request.Range));
+        _sensorRequests.ContainsKey((request.Target, request.Range, new GraphRequestSize(request.Width, request.Height)));
 
     private async Task<string> SensorRawAsync(GraphImageRequest request)
     {
@@ -872,7 +1107,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
             return cached.Svg;
         }
 
-        var pendingKey = (request.Target, request.Range);
+        var pendingKey = (request.Target, request.Range, new GraphRequestSize(request.Width, request.Height));
         if (_sensorRequests.TryGetValue(pendingKey, out var pending))
         {
             var shared = await pending;

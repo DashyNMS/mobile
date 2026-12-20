@@ -464,7 +464,7 @@ public sealed partial class GraphWindowNavigator : ObservableObject
 
     private static DateTimeOffset WholeSeconds(DateTimeOffset value) => value.AddTicks(-(value.Ticks % TimeSpan.TicksPerSecond));
 
-    private static IDisposable DefaultSchedule(TimeSpan delay, Action callback)
+    internal static IDisposable DefaultSchedule(TimeSpan delay, Action callback)
     {
         var cts = new CancellationTokenSource();
         _ = RunDelayedAsync(delay, callback, cts.Token);

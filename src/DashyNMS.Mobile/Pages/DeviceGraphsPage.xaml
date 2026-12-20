@@ -17,332 +17,403 @@
             <Setter Property="Padding" Value="12,8" />
         </Style>
         <Style x:Key="GraphActionChip" TargetType="Button" BasedOn="{StaticResource Chip}">
+            <Setter Property="HeightRequest" Value="-1" />
             <Setter Property="MinimumHeightRequest" Value="44" />
             <Setter Property="MinimumWidthRequest" Value="44" />
-            <Setter Property="Padding" Value="12,0" />
-            <Setter Property="Margin" Value="0,0,6,6" />
+            <Setter Property="Padding" Value="12,6" />
+            <Setter Property="Margin" Value="0,0,6,4" />
+        </Style>
+        <Style x:Key="InspectorSectionTitle" TargetType="Label" BasedOn="{StaticResource SectionHeader}">
+            <Setter Property="Margin" Value="0,4,0,6" />
         </Style>
     </ContentPage.Resources>
 
-    <Grid SafeAreaEdges="None">
-        <Grid x:Name="MainLayout" RowDefinitions="Auto,*" SafeAreaEdges="None">
-            <!-- The app's own header, as every page: the title, "‹ Back" when pushed (#142). -->
-            <controls:PageHeader x:Name="Header" Title="{Binding Title}" Margin="16,0,16,0" SafeAreaEdges="None">
-                <controls:PageHeader.Actions>
-                    <controls:IconButton x:Name="ShowAllButton" Icon="{x:Static controls:Icons.Eye}" Kind="Plain"
-                                         SemanticProperties.Description="Show all graph series" />
-                </controls:PageHeader.Actions>
-            </controls:PageHeader>
+    <Grid x:Name="MainLayout" RowDefinitions="Auto,*" SafeAreaEdges="None">
+        <!-- Page header: wrapping Level1 title, caller-aware glass Back on iOS 26+. -->
+        <controls:PageHeader x:Name="Header" Title="{Binding Title}" Margin="16,0,16,0" SafeAreaEdges="None">
+            <controls:PageHeader.Actions>
+                <controls:IconButton x:Name="ShowAllButton" Icon="{x:Static controls:Icons.Eye}" Kind="Plain"
+                                     SemanticProperties.Description="Show all graph series" />
+            </controls:PageHeader.Actions>
+        </controls:PageHeader>
 
-            <!-- As desktop's Graphs in cards (#158, #766): target & graph pickers, range + custom + compare chips,
-                 accessible navigation bar, isolated interactive SVG graph, and native series legend. -->
-            <ScrollView x:Name="GraphScroll" Grid.Row="1" SafeAreaEdges="None">
-                <VerticalStackLayout x:Name="ContentColumn" Padding="16,20,16,24" Spacing="12" SafeAreaEdges="None">
+        <!-- Adaptive Option B workspace (#782):
+             - Compact (< 600pt): graph above docked tabbed inspector with drag handle.
+             - Regular (600-699pt): graph above docked two-column inspector (Range | Compare + Series).
+             - Split (>= 700pt): graph beside a fixed 340pt independently scrolling inspector column. -->
+        <Grid x:Name="WorkspaceGrid" Grid.Row="1" RowDefinitions="*,Auto" ColumnDefinitions="*" SafeAreaEdges="None">
 
-                    <Label Style="{StaticResource Caption}" Text="Show" />
-                    <Picker Title="Show" SemanticProperties.Description="Show graph target" ItemsSource="{Binding Targets}" SelectedItem="{Binding SelectedTarget}"
-                            ItemDisplayBinding="{Binding Label, x:DataType=sections:GraphTarget}" IsEnabled="{Binding IsNotBusy}" />
-                    <Label Style="{StaticResource Caption}" Text="{Binding TargetsError}" IsVisible="{Binding HasTargetsError}" />
+            <!-- Primary graph canvas: flexible pane that owns the measured SVG size. -->
+            <Grid x:Name="GraphPane" RowDefinitions="Auto,Auto,*" RowSpacing="6" SafeAreaEdges="None">
+                <!-- Compact/Regular Show & Graph pickers above the plot; hidden in Split mode where the inspector owns them. -->
+                <VerticalStackLayout x:Name="CompactSelectorsHost" Spacing="4" SafeAreaEdges="None">
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Picker Title="Show" SemanticProperties.Description="Show graph target"
+                                ItemsSource="{Binding Targets}" SelectedItem="{Binding SelectedTarget}"
+                                ItemDisplayBinding="{Binding Label, x:DataType=sections:GraphTarget}"
+                                IsEnabled="{Binding IsNotBusy}" />
+                        <Picker Grid.Column="1" Title="Graph" SemanticProperties.Description="Graph"
+                                ItemsSource="{Binding Graphs}" SelectedItem="{Binding SelectedGraph}"
+                                ItemDisplayBinding="{Binding Description, x:DataType=models:GraphType}" />
+                    </Grid>
+                    <Label Style="{StaticResource Caption}" Text="{Binding TargetsError}" IsVisible="{Binding HasTargetsError}" LineBreakMode="WordWrap" />
+                </VerticalStackLayout>
 
-                    <Label Style="{StaticResource Caption}" Text="Graph" />
-                    <Picker Title="Graph" SemanticProperties.Description="Graph"
-                            ItemsSource="{Binding Graphs}"
-                            SelectedItem="{Binding SelectedGraph}"
-                            ItemDisplayBinding="{Binding Description, x:DataType=models:GraphType}" />
+                <!-- Active window readout and comparison caption. -->
+                <VerticalStackLayout x:Name="WindowReadout" Grid.Row="1" Spacing="2" SafeAreaEdges="None">
+                    <Label Style="{StaticResource CardTitle}" Text="{Binding WindowText}" LineBreakMode="WordWrap" />
+                    <Label Style="{StaticResource Caption}" Text="{Binding ComparedText}" IsVisible="{Binding IsCompared}" LineBreakMode="WordWrap" />
+                </VerticalStackLayout>
 
-                    <!-- Preset range chips plus Custom and Compare previous (#766). -->
-                    <VerticalStackLayout Spacing="0" SafeAreaEdges="None">
-                        <FlexLayout Direction="Row" Wrap="Wrap" AlignItems="Center" BindableLayout.ItemsSource="{Binding RangeChips}">
-                            <BindableLayout.ItemTemplate>
-                                <DataTemplate x:DataType="sections:GraphRangeChip">
-                                    <Button Style="{StaticResource GraphActionChip}" Text="{Binding Label}" MinimumWidthRequest="60"
-                                            SemanticProperties.Description="{Binding AccessibleName}"
-                                            Command="{Binding SelectRangeCommand, Source={RelativeSource AncestorType={x:Type sections:DeviceGraphsViewModel}}, x:DataType=sections:DeviceGraphsViewModel}"
-                                            CommandParameter="{Binding Option}">
+                <!-- Graph canvas: sits directly on the page background and requests SVG at this measured size. -->
+                <Grid x:Name="GraphFrame" Grid.Row="2" SafeAreaEdges="None">
+                    <controls:GraphGestureSurface x:Name="GraphGestures" HorizontalOptions="Center" VerticalOptions="Center">
+                        <WebView x:Name="GraphView" HorizontalOptions="Center" VerticalOptions="Center"
+                                 BackgroundColor="Transparent" InputTransparent="True" />
+                    </controls:GraphGestureSurface>
+
+                    <ActivityIndicator x:Name="BusySpinner" IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}"
+                                       HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True" />
+                    <Label x:Name="BusyStatusLabel" Style="{StaticResource Caption}" Text="Updating graph…" IsVisible="False"
+                           HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True" />
+
+                    <Label Style="{StaticResource Caption}" Text="LibreNMS has no graphs for this device."
+                           IsVisible="{Binding HasNoGraphs}" HorizontalOptions="Center" VerticalOptions="Center"
+                           HorizontalTextAlignment="Center" Margin="16,0" LineBreakMode="WordWrap" />
+
+                    <!-- Overlaid error banner so showing or clearing an error never resizes GraphFrame. -->
+                    <Border x:Name="ErrorOverlay"
+                            IsVisible="{Binding HasError}"
+                            VerticalOptions="Start"
+                            HorizontalOptions="Fill"
+                            Margin="8"
+                            Padding="12,8"
+                            StrokeShape="RoundRectangle 12"
+                            Stroke="{AppThemeBinding Light={StaticResource StrokeLight}, Dark={StaticResource StrokeDark}}"
+                            StrokeThickness="1"
+                            BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}"
+                            ZIndex="10">
+                        <Label Style="{StaticResource Error}" Text="{Binding ErrorMessage}" LineBreakMode="WordWrap" />
+                    </Border>
+                </Grid>
+            </Grid>
+
+            <!-- Inspector card: docked bottom panel (< 700pt) or 340pt side column (>= 700pt). -->
+            <Border x:Name="InspectorBorder" Grid.Row="1"
+                    BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}"
+                    Stroke="{AppThemeBinding Light={StaticResource StrokeLight}, Dark={StaticResource StrokeDark}}"
+                    StrokeThickness="1"
+                    StrokeShape="RoundRectangle 22,22,0,0"
+                    Padding="0"
+                    SafeAreaEdges="None">
+                <Grid x:Name="InspectorLayout" RowDefinitions="Auto,Auto,*" SafeAreaEdges="None">
+
+                    <!-- Drag handle and accessible detent toggle (Compact & Regular docked modes). -->
+                    <Grid x:Name="GrabHandleBar" HeightRequest="44" MinimumHeightRequest="44"
+                          AutomationProperties.IsInAccessibleTree="False" SafeAreaEdges="None">
+                        <BoxView WidthRequest="40" HeightRequest="5" CornerRadius="3"
+                                 HorizontalOptions="Center" VerticalOptions="Center"
+                                 Color="{AppThemeBinding Light={StaticResource Gray300}, Dark={StaticResource ChipStrokeDark}}"
+                                 InputTransparent="True"
+                                 AutomationProperties.IsInAccessibleTree="False" />
+                        <Button x:Name="GrabHandleButton" Text="" BackgroundColor="Transparent" BorderWidth="0" Padding="0"
+                                CornerRadius="12"
+                                HeightRequest="44" MinimumHeightRequest="44" MinimumWidthRequest="44"
+                                HorizontalOptions="Fill" VerticalOptions="Fill"
+                                Command="{Binding ToggleInspectorDetentCommand}"
+                                SemanticProperties.Description="{Binding InspectorToggleAccessibleName}">
+                            <Button.Style><Style TargetType="Button" /></Button.Style>
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup Name="CommonStates">
+                                    <VisualState Name="Normal" />
+                                    <VisualState Name="Focused">
+                                        <VisualState.Setters><Setter Property="BackgroundColor" Value="{StaticResource PrimaryTint}" /></VisualState.Setters>
+                                    </VisualState>
+                                    <VisualState Name="Pressed">
+                                        <VisualState.Setters><Setter Property="BackgroundColor" Value="{StaticResource PrimaryTint}" /></VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                        </Button>
+                    </Grid>
+
+                    <!-- Compact mode segmented tabs: Range, Series, Compare (when supported). -->
+                    <Border x:Name="TabBarBorder" Grid.Row="1" Style="{StaticResource SegmentBar}" Margin="16,0,16,6" SafeAreaEdges="None">
+                        <FlexLayout Direction="Row" Wrap="NoWrap" AlignItems="Stretch" SafeAreaEdges="None">
+                            <Button FlexLayout.Grow="1" Style="{StaticResource Segment}"
+                                    Text="Range" HeightRequest="-1" MinimumHeightRequest="44" Padding="8,6"
+                                    Command="{Binding SelectTabCommand}"
+                                    CommandParameter="{x:Static sections:GraphInspectorTab.Range}"
+                                    SemanticProperties.Description="{Binding RangeTabAccessibleName}">
+                                <Button.Triggers>
+                                    <DataTrigger TargetType="Button" Binding="{Binding IsRangeTab}" Value="True">
+                                        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}" />
+                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextLight}, Dark={StaticResource TextDark}}" />
+                                    </DataTrigger>
+                                </Button.Triggers>
+                            </Button>
+
+                            <Button FlexLayout.Grow="1" Style="{StaticResource Segment}"
+                                    Text="Series" HeightRequest="-1" MinimumHeightRequest="44" Padding="8,6"
+                                    Command="{Binding SelectTabCommand}"
+                                    CommandParameter="{x:Static sections:GraphInspectorTab.Series}"
+                                    SemanticProperties.Description="{Binding SeriesTabAccessibleName}">
+                                <Button.Triggers>
+                                    <DataTrigger TargetType="Button" Binding="{Binding IsSeriesTab}" Value="True">
+                                        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}" />
+                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextLight}, Dark={StaticResource TextDark}}" />
+                                    </DataTrigger>
+                                </Button.Triggers>
+                            </Button>
+
+                            <Button FlexLayout.Grow="1" Style="{StaticResource Segment}"
+                                    Text="Compare" HeightRequest="-1" MinimumHeightRequest="44" Padding="8,6"
+                                    IsVisible="{Binding CanCompare}"
+                                    Command="{Binding SelectTabCommand}"
+                                    CommandParameter="{x:Static sections:GraphInspectorTab.Compare}"
+                                    SemanticProperties.Description="{Binding CompareTabAccessibleName}">
+                                <Button.Triggers>
+                                    <DataTrigger TargetType="Button" Binding="{Binding IsCompareTab}" Value="True">
+                                        <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}" />
+                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextLight}, Dark={StaticResource TextDark}}" />
+                                    </DataTrigger>
+                                </Button.Triggers>
+                            </Button>
+                        </FlexLayout>
+                    </Border>
+
+                    <!-- Independently scrolling inspector body; carries footer clearance for bottom chrome. -->
+                    <Grid x:Name="InspectorBodyHost" Grid.Row="2" SafeAreaEdges="None">
+                        <ScrollView x:Name="InspectorScroll" SafeAreaEdges="None">
+                            <Grid x:Name="InspectorContentGrid" Padding="16,4,16,24" RowSpacing="12" ColumnSpacing="16" SafeAreaEdges="None">
+
+                                <!-- Split-mode Show & Graph pickers. -->
+                                <VerticalStackLayout x:Name="SplitShowSection" Spacing="6" SafeAreaEdges="None">
+                                    <Label Style="{StaticResource InspectorSectionTitle}" Text="Show"
+                                           SemanticProperties.HeadingLevel="Level2" />
+                                    <Picker Title="Show" SemanticProperties.Description="Show graph target"
+                                            ItemsSource="{Binding Targets}" SelectedItem="{Binding SelectedTarget}"
+                                            ItemDisplayBinding="{Binding Label, x:DataType=sections:GraphTarget}"
+                                            IsEnabled="{Binding IsNotBusy}" />
+                                    <Label Style="{StaticResource Caption}" Text="{Binding TargetsError}" IsVisible="{Binding HasTargetsError}" LineBreakMode="WordWrap" />
+                                    <Picker Title="Graph" SemanticProperties.Description="Graph"
+                                            ItemsSource="{Binding Graphs}" SelectedItem="{Binding SelectedGraph}"
+                                            ItemDisplayBinding="{Binding Description, x:DataType=models:GraphType}" />
+                                </VerticalStackLayout>
+
+                                <!-- Range section: presets, Custom dates/times, 7 navigation icons and Select to zoom. -->
+                                <VerticalStackLayout x:Name="RangeSection" Spacing="8" SafeAreaEdges="None">
+                                    <Label x:Name="RangeSectionHeader" Style="{StaticResource InspectorSectionTitle}" Text="Range"
+                                           SemanticProperties.HeadingLevel="Level2" />
+
+                                    <FlexLayout Direction="Row" Wrap="Wrap" AlignItems="Center" BindableLayout.ItemsSource="{Binding RangeBarChips}" SafeAreaEdges="None">
+                                        <BindableLayout.ItemTemplate>
+                                            <DataTemplate x:DataType="sections:GraphRangeChip">
+                                                <Button Style="{StaticResource GraphActionChip}" Text="{Binding Label}" MinimumWidthRequest="54"
+                                                        SemanticProperties.Description="{Binding AccessibleName}"
+                                                        Command="{Binding SelectRangeChipCommand, Source={RelativeSource AncestorType={x:Type sections:DeviceGraphsViewModel}}, x:DataType=sections:DeviceGraphsViewModel}"
+                                                        CommandParameter="{Binding .}">
+                                                    <Button.Triggers>
+                                                        <DataTrigger TargetType="Button" Binding="{Binding IsSelected}" Value="True">
+                                                            <Setter Property="BackgroundColor" Value="{StaticResource PrimaryTint}" />
+                                                            <Setter Property="BorderColor" Value="{StaticResource PrimaryStroke}" />
+                                                            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource PrimaryTextLight}, Dark={StaticResource PrimaryTextDark}}" />
+                                                        </DataTrigger>
+                                                    </Button.Triggers>
+                                                </Button>
+                                            </DataTemplate>
+                                        </BindableLayout.ItemTemplate>
+                                    </FlexLayout>
+
+                                    <!-- Precise local custom start and end dates and times (wrapping for narrow columns and large text). -->
+                                    <Border IsVisible="{Binding Window.IsCustom}"
+                                            BackgroundColor="{AppThemeBinding Light={StaticResource BackgroundLight}, Dark={StaticResource BackgroundDark}}"
+                                            Stroke="{AppThemeBinding Light={StaticResource StrokeLight}, Dark={StaticResource StrokeDark}}"
+                                            StrokeThickness="1"
+                                            StrokeShape="RoundRectangle 12"
+                                            Padding="10"
+                                            SafeAreaEdges="None">
+                                        <VerticalStackLayout Spacing="8" SafeAreaEdges="None">
+                                            <VerticalStackLayout Spacing="4" SafeAreaEdges="None">
+                                                <Label Text="From" Style="{StaticResource Caption}" />
+                                                <FlexLayout Direction="Row" Wrap="Wrap" AlignItems="Center" SafeAreaEdges="None">
+                                                    <DatePicker Date="{Binding Window.CustomFromDate}" MinimumHeightRequest="44" Margin="0,0,8,4"
+                                                                SemanticProperties.Description="Start date" />
+                                                    <TimePicker Time="{Binding Window.CustomFromTime}" MinimumHeightRequest="44" Margin="0,0,0,4"
+                                                                SemanticProperties.Description="Start time" />
+                                                </FlexLayout>
+                                            </VerticalStackLayout>
+
+                                            <VerticalStackLayout Spacing="4" SafeAreaEdges="None">
+                                                <Label Text="To" Style="{StaticResource Caption}" />
+                                                <FlexLayout Direction="Row" Wrap="Wrap" AlignItems="Center" SafeAreaEdges="None">
+                                                    <DatePicker Date="{Binding Window.CustomToDate}" MinimumHeightRequest="44" Margin="0,0,8,4"
+                                                                SemanticProperties.Description="End date" />
+                                                    <TimePicker Time="{Binding Window.CustomToTime}" MinimumHeightRequest="44" Margin="0,0,0,4"
+                                                                SemanticProperties.Description="End time" />
+                                                </FlexLayout>
+                                            </VerticalStackLayout>
+
+                                            <Label Style="{StaticResource Error}" Text="{Binding Window.CustomError}" IsVisible="{Binding Window.HasCustomError}" Margin="0" LineBreakMode="WordWrap" />
+                                        </VerticalStackLayout>
+                                    </Border>
+
+                                    <!-- Seven accessible navigation controls grouped cleanly across single or left-aligned wrapped rows. -->
+                                    <FlexLayout x:Name="NavButtonsLayout" Direction="Row" Wrap="Wrap" AlignItems="Center" JustifyContent="SpaceBetween" SafeAreaEdges="None">
+                                        <controls:IconButton Icon="{x:Static controls:Icons.ChevronLeft}" Kind="Filled"
+                                                             WidthRequest="44" HeightRequest="44" Padding="0" Margin="0,0,0,4"
+                                                             Command="{Binding Window.PreviousCommand}"
+                                                             SemanticProperties.Description="Previous interval" />
+                                        <controls:IconButton Icon="{x:Static controls:Icons.ChevronRight}" Kind="Filled"
+                                                             WidthRequest="44" HeightRequest="44" Padding="0" Margin="0,0,0,4"
+                                                             Command="{Binding Window.NextCommand}"
+                                                             SemanticProperties.Description="Next interval" />
+                                        <controls:IconButton Icon="{x:Static controls:Icons.ZoomIn}" Kind="Filled"
+                                                             WidthRequest="44" HeightRequest="44" Padding="0" Margin="0,0,0,4"
+                                                             Command="{Binding Window.ZoomInCommand}"
+                                                             SemanticProperties.Description="Zoom in" />
+                                        <controls:IconButton Icon="{x:Static controls:Icons.ZoomOut}" Kind="Filled"
+                                                             WidthRequest="44" HeightRequest="44" Padding="0" Margin="0,0,0,4"
+                                                             Command="{Binding Window.ZoomOutCommand}"
+                                                             SemanticProperties.Description="Zoom out" />
+                                        <controls:IconButton Icon="{x:Static controls:Icons.HistoryBack}" Kind="Filled"
+                                                             WidthRequest="44" HeightRequest="44" Padding="0" Margin="0,0,0,4"
+                                                             Command="{Binding Window.BackCommand}"
+                                                             SemanticProperties.Description="Back to previous view" />
+                                        <controls:IconButton Icon="{x:Static controls:Icons.HistoryForward}" Kind="Filled"
+                                                             WidthRequest="44" HeightRequest="44" Padding="0" Margin="0,0,0,4"
+                                                             Command="{Binding Window.ForwardCommand}"
+                                                             SemanticProperties.Description="Forward to next view" />
+                                        <controls:IconButton Icon="{x:Static controls:Icons.Reset}" Kind="Filled"
+                                                             WidthRequest="44" HeightRequest="44" Padding="0" Margin="0,0,0,4"
+                                                             Command="{Binding Window.ResetCommand}"
+                                                             SemanticProperties.Description="Reset time range" />
+                                    </FlexLayout>
+
+                                    <Button Style="{StaticResource GraphActionChip}" Text="{Binding GestureModeLabel}"
+                                            HorizontalOptions="Fill" Margin="0"
+                                            Command="{Binding ToggleSelectionModeCommand}"
+                                            SemanticProperties.Description="{Binding GestureModeAccessibleName}">
                                         <Button.Triggers>
-                                            <DataTrigger TargetType="Button" Binding="{Binding IsSelected}" Value="True">
+                                            <DataTrigger TargetType="Button" Binding="{Binding IsSelectionMode}" Value="True">
                                                 <Setter Property="BackgroundColor" Value="{StaticResource PrimaryTint}" />
                                                 <Setter Property="BorderColor" Value="{StaticResource PrimaryStroke}" />
                                                 <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource PrimaryTextLight}, Dark={StaticResource PrimaryTextDark}}" />
                                             </DataTrigger>
                                         </Button.Triggers>
                                     </Button>
-                                </DataTemplate>
-                            </BindableLayout.ItemTemplate>
-                        </FlexLayout>
-
-                        <FlexLayout Direction="Row" Wrap="Wrap" AlignItems="Center">
-                            <Button Style="{StaticResource GraphActionChip}" Text="Custom"
-                                    SemanticProperties.Description="{Binding CustomChipAccessibleName}"
-                                    Command="{Binding SelectCustomRangeCommand}">
-                                <Button.Triggers>
-                                    <DataTrigger TargetType="Button" Binding="{Binding IsCustomSelected}" Value="True">
-                                        <Setter Property="BackgroundColor" Value="{StaticResource PrimaryTint}" />
-                                        <Setter Property="BorderColor" Value="{StaticResource PrimaryStroke}" />
-                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource PrimaryTextLight}, Dark={StaticResource PrimaryTextDark}}" />
-                                    </DataTrigger>
-                                </Button.Triggers>
-                            </Button>
-
-                            <Button Style="{StaticResource GraphActionChip}" Text="Compare previous"
-                                    IsVisible="{Binding CanCompare}"
-                                    SemanticProperties.Description="{Binding CompareAccessibleName}"
-                                    Command="{Binding ToggleCompareCommand}">
-                                <Button.Triggers>
-                                    <DataTrigger TargetType="Button" Binding="{Binding IsComparing}" Value="True">
-                                        <Setter Property="BackgroundColor" Value="{StaticResource PrimaryTint}" />
-                                        <Setter Property="BorderColor" Value="{StaticResource PrimaryStroke}" />
-                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource PrimaryTextLight}, Dark={StaticResource PrimaryTextDark}}" />
-                                    </DataTrigger>
-                                </Button.Triggers>
-                            </Button>
-                        </FlexLayout>
-                    </VerticalStackLayout>
-
-                    <!-- Precise local custom start and end dates and times (#766). -->
-                    <Border Style="{StaticResource Card}" Padding="14" IsVisible="{Binding Window.IsCustom}" SafeAreaEdges="None">
-                        <VerticalStackLayout Spacing="10" SafeAreaEdges="None">
-                            <Label Style="{StaticResource SectionHeader}" Text="Custom window" />
-                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" RowDefinitions="Auto,Auto" RowSpacing="8">
-                                <Label Text="From" Style="{StaticResource Caption}" VerticalOptions="Center" />
-                                <DatePicker Grid.Column="1" Date="{Binding Window.CustomFromDate}" MinimumHeightRequest="44"
-                                            SemanticProperties.Description="Start date" />
-                                <TimePicker Grid.Column="2" Time="{Binding Window.CustomFromTime}" MinimumHeightRequest="44"
-                                            SemanticProperties.Description="Start time" />
-
-                                <Label Grid.Row="1" Text="To" Style="{StaticResource Caption}" VerticalOptions="Center" />
-                                <DatePicker Grid.Row="1" Grid.Column="1" Date="{Binding Window.CustomToDate}" MinimumHeightRequest="44"
-                                            SemanticProperties.Description="End date" />
-                                <TimePicker Grid.Row="1" Grid.Column="2" Time="{Binding Window.CustomToTime}" MinimumHeightRequest="44"
-                                            SemanticProperties.Description="End time" />
-                            </Grid>
-                            <Label Style="{StaticResource Error}" Text="{Binding Window.CustomError}" IsVisible="{Binding Window.HasCustomError}" />
-                        </VerticalStackLayout>
-                    </Border>
-
-                    <!-- Active window readout, comparison summary and accessible navigation controls (#766). -->
-                    <Border Style="{StaticResource Card}" Padding="12" SafeAreaEdges="None">
-                        <VerticalStackLayout Spacing="8" SafeAreaEdges="None">
-                            <VerticalStackLayout Spacing="2">
-                                <Label Style="{StaticResource CardTitle}" Text="{Binding WindowText}" LineBreakMode="WordWrap" />
-                                <Label Style="{StaticResource Caption}" Text="{Binding ComparedText}" IsVisible="{Binding IsCompared}" LineBreakMode="WordWrap" />
-                            </VerticalStackLayout>
-
-                            <FlexLayout Direction="Row" Wrap="Wrap" AlignItems="Center">
-                                <controls:IconButton Icon="{x:Static controls:Icons.ChevronLeft}" Kind="Filled" Margin="0,0,6,6"
-                                                     Command="{Binding Window.PreviousCommand}"
-                                                     SemanticProperties.Description="Previous interval" />
-                                <controls:IconButton Icon="{x:Static controls:Icons.ChevronRight}" Kind="Filled" Margin="0,0,6,6"
-                                                     Command="{Binding Window.NextCommand}"
-                                                     SemanticProperties.Description="Next interval" />
-                                <controls:IconButton Icon="{x:Static controls:Icons.ZoomIn}" Kind="Filled" Margin="0,0,6,6"
-                                                     Command="{Binding Window.ZoomInCommand}"
-                                                     SemanticProperties.Description="Zoom in" />
-                                <controls:IconButton Icon="{x:Static controls:Icons.ZoomOut}" Kind="Filled" Margin="0,0,6,6"
-                                                     Command="{Binding Window.ZoomOutCommand}"
-                                                     SemanticProperties.Description="Zoom out" />
-                                <controls:IconButton Icon="{x:Static controls:Icons.HistoryBack}" Kind="Filled" Margin="0,0,6,6"
-                                                     Command="{Binding Window.BackCommand}"
-                                                     SemanticProperties.Description="Back to previous view" />
-                                <controls:IconButton Icon="{x:Static controls:Icons.HistoryForward}" Kind="Filled" Margin="0,0,6,6"
-                                                     Command="{Binding Window.ForwardCommand}"
-                                                     SemanticProperties.Description="Forward to next view" />
-                                <controls:IconButton Icon="{x:Static controls:Icons.Reset}" Kind="Filled" Margin="0,0,6,6"
-                                                     Command="{Binding Window.ResetCommand}"
-                                                     SemanticProperties.Description="Reset time range" />
-                                <Button Style="{StaticResource GraphActionChip}" Text="{Binding GestureModeLabel}"
-                                        Command="{Binding ToggleSelectionModeCommand}"
-                                        SemanticProperties.Description="{Binding GestureModeAccessibleName}">
-                                    <Button.Triggers>
-                                        <DataTrigger TargetType="Button" Binding="{Binding IsSelectionMode}" Value="True">
-                                            <Setter Property="BackgroundColor" Value="{StaticResource PrimaryTint}" />
-                                            <Setter Property="BorderColor" Value="{StaticResource PrimaryStroke}" />
-                                            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource PrimaryTextLight}, Dark={StaticResource PrimaryTextDark}}" />
-                                        </DataTrigger>
-                                    </Button.Triggers>
-                                </Button>
-                                <controls:IconButton x:Name="FullScreenButton" Icon="{x:Static controls:Icons.Fit}" Kind="Filled" Margin="0,0,6,6"
-                                                     Command="{Binding ToggleFullScreenCommand}"
-                                                     SemanticProperties.Description="{Binding FullScreenAccessibleName}" />
-                            </FlexLayout>
-                        </VerticalStackLayout>
-                    </Border>
-
-                    <Label Style="{StaticResource Error}" Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}" />
-                    <Label Style="{StaticResource Caption}" Text="LibreNMS has no graphs for this device."
-                           IsVisible="{Binding HasNoGraphs}" HorizontalOptions="Center" Margin="0,24" />
-
-                    <Grid x:Name="GraphAndSeries" RowDefinitions="Auto,Auto" ColumnDefinitions="*" RowSpacing="12" ColumnSpacing="16" SafeAreaEdges="None">
-                        <!-- LibreNMS draws the graph as SVG, restyled by Core; a script-free WebView isolates it
-                             while GraphGestureSurface handles pinch, pan and selection-box zoom (#766). -->
-                        <Border x:Name="GraphCard" Style="{StaticResource Card}" Padding="8" VerticalOptions="Start" SafeAreaEdges="None">
-                            <controls:GraphGestureSurface x:Name="GraphGestures">
-                                <WebView x:Name="GraphView" VerticalOptions="Start" BackgroundColor="Transparent" InputTransparent="True" />
-                                <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}"
-                                                   HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True" />
-                            </controls:GraphGestureSurface>
-                        </Border>
-
-                        <!-- Our own legend; a graph Core can't name keeps LibreNMS's, so there's none of ours. -->
-                        <VerticalStackLayout x:Name="SeriesPanel" Grid.Row="1" Spacing="8" IsVisible="{Binding HasSeries}" SafeAreaEdges="None">
-                            <Grid ColumnDefinitions="*,Auto" Padding="4,0">
-                                <Label Style="{StaticResource SectionHeader}" Text="{Binding ShownCount, StringFormat='Series · {0}'}" VerticalOptions="Center" />
-                            </Grid>
-                            <Border Style="{StaticResource Card}" Padding="14,0">
-                                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Series}">
-                                    <BindableLayout.ItemTemplate>
-                                        <DataTemplate x:DataType="sections:GraphSeriesItem">
-                                            <VerticalStackLayout Spacing="0">
-                                                <FlexLayout Direction="Row" Wrap="Wrap" AlignItems="Center">
-                                                    <Grid FlexLayout.Basis="75%" FlexLayout.Grow="1" FlexLayout.Shrink="0"
-                                                          ColumnDefinitions="Auto,*" ColumnSpacing="12" Padding="0,12,8,12" MinimumHeightRequest="44">
-                                                        <Grid Grid.ColumnSpan="2" ColumnDefinitions="Auto,*" ColumnSpacing="12"
-                                                              InputTransparent="True" AutomationProperties.ExcludedWithChildren="True">
-                                                            <Border WidthRequest="14" HeightRequest="14" StrokeThickness="2" StrokeShape="RoundRectangle 4"
-                                                                    Stroke="{Binding Colour, Converter={StaticResource HexColour}}"
-                                                                    BackgroundColor="{Binding Colour, Converter={StaticResource HexColour}}"
-                                                                    VerticalOptions="Center">
-                                                                <Border.Triggers>
-                                                                    <DataTrigger TargetType="Border" Binding="{Binding IsComparison}" Value="True">
-                                                                        <Setter Property="BackgroundColor" Value="Transparent" />
-                                                                        <Setter Property="StrokeDashArray" Value="3,2" />
-                                                                    </DataTrigger>
-                                                                    <DataTrigger TargetType="Border" Binding="{Binding IsShown}" Value="False">
-                                                                        <Setter Property="BackgroundColor" Value="Transparent" />
-                                                                        <Setter Property="Opacity" Value="0.45" />
-                                                                    </DataTrigger>
-                                                                </Border.Triggers>
-                                                            </Border>
-                                                            <VerticalStackLayout Grid.Column="1" Spacing="4">
-                                                                <Label Text="{Binding Name}" FontSize="15" LineBreakMode="CharacterWrap" />
-                                                                <Label Style="{StaticResource Caption}" Text="{Binding StateDescription}" LineBreakMode="CharacterWrap" />
-                                                                <Label Text="{Binding Value}" IsVisible="{Binding HasValue}" FontFamily="Mono" FontSize="14" LineBreakMode="CharacterWrap" />
-                                                            </VerticalStackLayout>
-                                                        </Grid>
-                                                        <Button x:Name="ToggleButton" Grid.ColumnSpan="2" Text="" BackgroundColor="Transparent" BorderWidth="0" Padding="0"
-                                                                MinimumHeightRequest="44" MinimumWidthRequest="44"
-                                                                SemanticProperties.Description="{Binding AccessibleName}" Command="{Binding ToggleCommand}"
-                                                                controls:LongPress.Command="{Binding OnlyCommand}">
-                                                            <Button.Style><Style TargetType="Button" /></Button.Style>
-                                                            <VisualStateManager.VisualStateGroups>
-                                                                <VisualStateGroup Name="CommonStates">
-                                                                    <VisualState Name="Normal" />
-                                                                    <VisualState Name="Focused">
-                                                                        <VisualState.Setters><Setter Property="BackgroundColor" Value="{StaticResource PrimaryTint}" /></VisualState.Setters>
-                                                                    </VisualState>
-                                                                    <VisualState Name="Pressed">
-                                                                        <VisualState.Setters><Setter Property="BackgroundColor" Value="{StaticResource PrimaryTint}" /></VisualState.Setters>
-                                                                    </VisualState>
-                                                                </VisualStateGroup>
-                                                            </VisualStateManager.VisualStateGroups>
-                                                        </Button>
-                                                    </Grid>
-                                                    <Button Text="Only" TextTransform="None" Style="{StaticResource LegendOnlyButton}" MinimumHeightRequest="44" MinimumWidthRequest="44"
-                                                            SemanticProperties.Description="{Binding Name, StringFormat='Show only {0}'}"
-                                                            Command="{Binding OnlyCommand}" />
-                                                </FlexLayout>
-                                                <BoxView Style="{StaticResource Divider}" />
-                                            </VerticalStackLayout>
-                                        </DataTemplate>
-                                    </BindableLayout.ItemTemplate>
                                 </VerticalStackLayout>
-                            </Border>
-                        </VerticalStackLayout>
 
+                                <!-- Compare and Series stacked together so hidden Compare adds no phantom spacing above Series. -->
+                                <VerticalStackLayout x:Name="CompareAndSeriesStack" Spacing="12" SafeAreaEdges="None">
+                                    <!-- Compare with previous period toggle (visible when supported). -->
+                                    <VerticalStackLayout x:Name="CompareSection" Spacing="4" SafeAreaEdges="None">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" MinimumHeightRequest="44">
+                                            <Label Text="Compare with previous" FontSize="15" VerticalOptions="Center" LineBreakMode="WordWrap" />
+                                            <Switch Grid.Column="1" IsToggled="{Binding IsComparing}" IsEnabled="{Binding CanCompare}"
+                                                    VerticalOptions="Center"
+                                                    SemanticProperties.Description="{Binding CompareAccessibleName}" />
+                                        </Grid>
+                                        <Label Style="{StaticResource Caption}" Text="{Binding ComparedText}" IsVisible="{Binding IsCompared}" LineBreakMode="WordWrap" />
+                                    </VerticalStackLayout>
+
+                                    <!-- Native series legend with toggle, Only isolation and Show all. -->
+                                    <VerticalStackLayout x:Name="SeriesSection" Spacing="6" SafeAreaEdges="None">
+                                        <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding HasSeries}">
+                                            <Label Style="{StaticResource InspectorSectionTitle}"
+                                                   Text="{Binding ShownCount, StringFormat='Series · {0}'}"
+                                                   VerticalOptions="Center"
+                                                   SemanticProperties.HeadingLevel="Level2" />
+                                            <Button Grid.Column="1" Text="Show all" Style="{StaticResource LinkButton}"
+                                                    IsVisible="{Binding SomeHidden}"
+                                                    Command="{Binding ShowAllCommand}"
+                                                    SemanticProperties.Description="Show all graph series" />
+                                        </Grid>
+
+                                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Series}" IsVisible="{Binding HasSeries}" SafeAreaEdges="None">
+                                            <BindableLayout.ItemTemplate>
+                                                <DataTemplate x:DataType="sections:GraphSeriesItem">
+                                                    <VerticalStackLayout Spacing="0">
+                                                        <FlexLayout Direction="Row" Wrap="Wrap" AlignItems="Center">
+                                                            <Grid FlexLayout.Basis="72%" FlexLayout.Grow="1" FlexLayout.Shrink="0"
+                                                                  ColumnDefinitions="Auto,*" ColumnSpacing="10" Padding="0,10,8,10" MinimumHeightRequest="48">
+                                                                <Grid Grid.ColumnSpan="2" ColumnDefinitions="Auto,*" ColumnSpacing="10"
+                                                                      InputTransparent="True" AutomationProperties.ExcludedWithChildren="True">
+                                                                    <Border WidthRequest="12" HeightRequest="12" StrokeThickness="2" StrokeShape="RoundRectangle 3"
+                                                                            Stroke="{Binding Colour, Converter={StaticResource HexColour}}"
+                                                                            BackgroundColor="{Binding Colour, Converter={StaticResource HexColour}}"
+                                                                            VerticalOptions="Center">
+                                                                        <Border.Triggers>
+                                                                            <DataTrigger TargetType="Border" Binding="{Binding IsComparison}" Value="True">
+                                                                                <Setter Property="BackgroundColor" Value="Transparent" />
+                                                                                <Setter Property="StrokeDashArray" Value="3,2" />
+                                                                            </DataTrigger>
+                                                                            <DataTrigger TargetType="Border" Binding="{Binding IsShown}" Value="False">
+                                                                                <Setter Property="BackgroundColor" Value="Transparent" />
+                                                                                <Setter Property="Opacity" Value="0.45" />
+                                                                            </DataTrigger>
+                                                                        </Border.Triggers>
+                                                                    </Border>
+                                                                    <VerticalStackLayout Grid.Column="1" Spacing="2">
+                                                                        <Label Text="{Binding Name}" FontSize="15" FontFamily="BodySemibold" LineBreakMode="CharacterWrap" />
+                                                                        <Label Style="{StaticResource Caption}" Text="{Binding StateDescription}" LineBreakMode="CharacterWrap" />
+                                                                        <Label Text="{Binding Value}" IsVisible="{Binding HasValue}" FontFamily="Mono" FontSize="13" LineBreakMode="CharacterWrap" />
+                                                                    </VerticalStackLayout>
+                                                                </Grid>
+                                                                <Button Grid.ColumnSpan="2" Text="" BackgroundColor="Transparent" BorderWidth="0" Padding="0"
+                                                                        MinimumHeightRequest="48" MinimumWidthRequest="44"
+                                                                        SemanticProperties.Description="{Binding AccessibleName}" Command="{Binding ToggleCommand}"
+                                                                        controls:LongPress.Command="{Binding OnlyCommand}">
+                                                                    <Button.Style><Style TargetType="Button" /></Button.Style>
+                                                                    <VisualStateManager.VisualStateGroups>
+                                                                        <VisualStateGroup Name="CommonStates">
+                                                                            <VisualState Name="Normal" />
+                                                                            <VisualState Name="Focused">
+                                                                                <VisualState.Setters><Setter Property="BackgroundColor" Value="{StaticResource PrimaryTint}" /></VisualState.Setters>
+                                                                            </VisualState>
+                                                                            <VisualState Name="Pressed">
+                                                                                <VisualState.Setters><Setter Property="BackgroundColor" Value="{StaticResource PrimaryTint}" /></VisualState.Setters>
+                                                                            </VisualState>
+                                                                        </VisualStateGroup>
+                                                                    </VisualStateManager.VisualStateGroups>
+                                                                </Button>
+                                                            </Grid>
+                                                            <Button Text="Only" TextTransform="None" Style="{StaticResource LegendOnlyButton}"
+                                                                    MinimumHeightRequest="44" MinimumWidthRequest="44"
+                                                                    SemanticProperties.Description="{Binding Name, StringFormat='Show only {0}'}"
+                                                                    Command="{Binding OnlyCommand}" />
+                                                        </FlexLayout>
+                                                        <BoxView Style="{StaticResource Divider}" />
+                                                    </VerticalStackLayout>
+                                                </DataTemplate>
+                                            </BindableLayout.ItemTemplate>
+                                        </VerticalStackLayout>
+
+                                        <Label Style="{StaticResource Caption}"
+                                               Text="This graph uses LibreNMS's built-in legend."
+                                               IsVisible="{Binding HasBuiltInLegendNote}"
+                                               LineBreakMode="WordWrap"
+                                               Margin="0,4,0,0" />
+                                    </VerticalStackLayout>
+                                </VerticalStackLayout>
+
+                            </Grid>
+                        </ScrollView>
+
+                        <!-- Subtle top fade inside the inspector scroll viewport (matching card surface). -->
+                        <BoxView HeightRequest="12" VerticalOptions="Start" InputTransparent="True"
+                                 AutomationProperties.IsInAccessibleTree="False">
+                            <BoxView.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                    <GradientStop Offset="0" Color="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}" />
+                                    <GradientStop Offset="1" Color="{AppThemeBinding Light={StaticResource SurfaceLightClear}, Dark={StaticResource SurfaceDarkClear}}" />
+                                </LinearGradientBrush>
+                            </BoxView.Background>
+                        </BoxView>
+                        <controls:FootFade x:Name="InspectorFootFade" />
                     </Grid>
-                </VerticalStackLayout>
-            </ScrollView>
-
-            <BoxView Grid.Row="1" HeightRequest="20" VerticalOptions="Start" InputTransparent="True"
-                     AutomationProperties.IsInAccessibleTree="False">
-                <BoxView.Background>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                        <GradientStop Offset="0" Color="{AppThemeBinding Light={StaticResource BackgroundLight}, Dark={StaticResource BackgroundDark}}" />
-                        <GradientStop Offset="1" Color="{AppThemeBinding Light={StaticResource BackgroundLightClear}, Dark={StaticResource BackgroundDarkClear}}" />
-                    </LinearGradientBrush>
-                </BoxView.Background>
-            </BoxView>
-            <controls:FootFade x:Name="FootFade" Grid.Row="1" />
-        </Grid>
-
-        <!-- Full-screen graph inspection modal (#766): full-width isolated graph with pinch/pan/select
-             gestures, accessible navigation controls and a safe-area Done button. -->
-        <Grid x:Name="FullScreenOverlay"
-              IsVisible="{Binding IsFullScreen}"
-              RowDefinitions="Auto,Auto,*,Auto"
-              RowSpacing="10"
-              BackgroundColor="{AppThemeBinding Light={StaticResource BackgroundLight}, Dark={StaticResource BackgroundDark}}"
-              SafeAreaEdges="None">
-            <Grid x:Name="FullScreenHeader" ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                <VerticalStackLayout Spacing="2" VerticalOptions="Center">
-                    <Label Style="{StaticResource CardTitle}" Text="{Binding Title}" LineBreakMode="WordWrap" />
-                    <Label Style="{StaticResource Caption}" Text="{Binding WindowText}" LineBreakMode="WordWrap" />
-                    <Label Style="{StaticResource Faint}" Text="{Binding ComparedText}" IsVisible="{Binding IsCompared}" LineBreakMode="WordWrap" />
-                </VerticalStackLayout>
-                <Button x:Name="FullScreenDoneButton" Grid.Column="1" Text="Done" Style="{StaticResource SecondaryButton}"
-                        MinimumHeightRequest="44" MinimumWidthRequest="64"
-                        VerticalOptions="Center"
-                        SemanticProperties.Description="Exit full screen"
-                        Command="{Binding ExitFullScreenCommand}" />
-            </Grid>
-
-            <Label Grid.Row="1" Style="{StaticResource Error}" Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}" />
-
-            <Border x:Name="FullScreenCard" Grid.Row="2" Style="{StaticResource Card}" Padding="8"
-                    HorizontalOptions="Center" VerticalOptions="Center" SafeAreaEdges="None">
-                <controls:GraphGestureSurface x:Name="FullScreenGestures">
-                    <WebView x:Name="FullScreenGraphView" HorizontalOptions="Center" VerticalOptions="Center" BackgroundColor="Transparent" InputTransparent="True" />
-                    <ActivityIndicator IsRunning="{Binding IsBusy}" IsVisible="{Binding IsBusy}"
-                                       HorizontalOptions="Center" VerticalOptions="Center" InputTransparent="True" />
-                </controls:GraphGestureSurface>
+                </Grid>
             </Border>
-
-            <FlexLayout x:Name="FullScreenBar" Grid.Row="3" Direction="Row" Wrap="Wrap" AlignItems="Center" JustifyContent="Center">
-                <controls:IconButton Icon="{x:Static controls:Icons.ChevronLeft}" Kind="Filled" Margin="0,0,6,6"
-                                     Command="{Binding Window.PreviousCommand}"
-                                     SemanticProperties.Description="Previous interval" />
-                <controls:IconButton Icon="{x:Static controls:Icons.ChevronRight}" Kind="Filled" Margin="0,0,6,6"
-                                     Command="{Binding Window.NextCommand}"
-                                     SemanticProperties.Description="Next interval" />
-                <controls:IconButton Icon="{x:Static controls:Icons.ZoomIn}" Kind="Filled" Margin="0,0,6,6"
-                                     Command="{Binding Window.ZoomInCommand}"
-                                     SemanticProperties.Description="Zoom in" />
-                <controls:IconButton Icon="{x:Static controls:Icons.ZoomOut}" Kind="Filled" Margin="0,0,6,6"
-                                     Command="{Binding Window.ZoomOutCommand}"
-                                     SemanticProperties.Description="Zoom out" />
-                <controls:IconButton Icon="{x:Static controls:Icons.HistoryBack}" Kind="Filled" Margin="0,0,6,6"
-                                     Command="{Binding Window.BackCommand}"
-                                     SemanticProperties.Description="Back to previous view" />
-                <controls:IconButton Icon="{x:Static controls:Icons.HistoryForward}" Kind="Filled" Margin="0,0,6,6"
-                                     Command="{Binding Window.ForwardCommand}"
-                                     SemanticProperties.Description="Forward to next view" />
-                <controls:IconButton Icon="{x:Static controls:Icons.Reset}" Kind="Filled" Margin="0,0,6,6"
-                                     Command="{Binding Window.ResetCommand}"
-                                     SemanticProperties.Description="Reset time range" />
-                <Button Style="{StaticResource GraphActionChip}" Text="{Binding GestureModeLabel}"
-                        Command="{Binding ToggleSelectionModeCommand}"
-                        SemanticProperties.Description="{Binding GestureModeAccessibleName}">
-                    <Button.Triggers>
-                        <DataTrigger TargetType="Button" Binding="{Binding IsSelectionMode}" Value="True">
-                            <Setter Property="BackgroundColor" Value="{StaticResource PrimaryTint}" />
-                            <Setter Property="BorderColor" Value="{StaticResource PrimaryStroke}" />
-                            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource PrimaryTextLight}, Dark={StaticResource PrimaryTextDark}}" />
-                        </DataTrigger>
-                    </Button.Triggers>
-                </Button>
-                <Button Style="{StaticResource GraphActionChip}" Text="Compare"
-                        IsVisible="{Binding CanCompare}"
-                        SemanticProperties.Description="{Binding CompareAccessibleName}"
-                        Command="{Binding ToggleCompareCommand}">
-                    <Button.Triggers>
-                        <DataTrigger TargetType="Button" Binding="{Binding IsComparing}" Value="True">
-                            <Setter Property="BackgroundColor" Value="{StaticResource PrimaryTint}" />
-                            <Setter Property="BorderColor" Value="{StaticResource PrimaryStroke}" />
-                            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource PrimaryTextLight}, Dark={StaticResource PrimaryTextDark}}" />
-                        </DataTrigger>
-                    </Button.Triggers>
-                </Button>
-            </FlexLayout>
         </Grid>
     </Grid>
 

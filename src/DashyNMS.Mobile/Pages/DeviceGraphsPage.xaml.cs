@@ -1,17 +1,26 @@
 using System.ComponentModel;
-using DashyNMS.Mobile.DeviceSections;
 using DashyNMS.Mobile.Controls;
+using DashyNMS.Mobile.DeviceSections;
 using DashyNMS.Mobile.Services;
+using Microsoft.Maui.Controls.Shapes;
 
 namespace DashyNMS.Mobile.Pages;
 
 /// <summary>Shown via <see cref="Routes.DeviceGraphs"/>, with the device id and name.</summary>
 public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActivePage
 {
+	private const string DetentAnimationName = "GraphInspectorDetent";
+
 	private readonly DeviceGraphsViewModel _viewModel;
 	private IDisposable? _edges;
 	private bool _active;
 	private Application? _themeOwner;
+	private GraphInspectorMode? _appliedMode;
+	private double _dragStartHeight;
+	private bool _isDraggingHandle;
+	private double _lastBodyHeight;
+	private double _lastBottomClear;
+	private double _lastMinCollapsedHeight;
 #if IOS
 	private bool? _glassShowsAll;
 #endif
@@ -24,29 +33,34 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 		_viewModel.PropertyChanged += OnViewModelChanged;
 
 		GraphGestures.Attach(_viewModel, GraphView);
-		FullScreenGestures.Attach(_viewModel, FullScreenGraphView);
 
-		GraphView.SizeChanged += (_, _) => FitHeight();
-		FullScreenGraphView.SizeChanged += (_, _) => FitFullScreenHeight();
+		GraphFrame.SizeChanged += (_, _) => OnGraphFrameSizeChanged();
+		WorkspaceGrid.SizeChanged += (_, _) => PlaceControls();
+		WindowReadout.SizeChanged += (_, _) => PlaceControls();
+		CompactSelectorsHost.SizeChanged += (_, _) => PlaceControls();
+		TabBarBorder.SizeChanged += (_, _) => PlaceControls();
 		SizeChanged += (_, _) => PlaceControls();
+
+		var handlePan = new PanGestureRecognizer();
+		handlePan.PanUpdated += OnHandlePanUpdated;
+		GrabHandleBar.GestureRecognizers.Add(handlePan);
+
 #if IOS
 		GraphView.HandlerChanged += (_, _) => Controls.GraphView.ConfigureNative(GraphView);
 		GraphView.Loaded += (_, _) => Controls.GraphView.ConfigureNative(GraphView);
-		FullScreenGraphView.HandlerChanged += (_, _) => Controls.GraphView.ConfigureNative(FullScreenGraphView);
-		FullScreenGraphView.Loaded += (_, _) => Controls.GraphView.ConfigureNative(FullScreenGraphView);
 		// Keep only the status bar's inset; place side and bottom clearances ourselves.
 		SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.None, SafeAreaRegions.Container, SafeAreaRegions.None, SafeAreaRegions.None);
 		Header.BackInGlass = TabBarButtons.IsAvailable;
-		GraphScroll.HandlerChanged += (_, _) => StopInsetAdjustment();
-		GraphScroll.Loaded += (_, _) => StopInsetAdjustment();
+		InspectorScroll.HandlerChanged += (_, _) => StopInsetAdjustment();
+		InspectorScroll.Loaded += (_, _) => StopInsetAdjustment();
 #endif
 		ShowAllButton.Command = _viewModel.ShowAllCommand;
 		UpdateShowAllFallback();
+		UpdateBusyIndicators();
 
 		// The page is only ever our own graph page: never follow a link or
 		// redirect out of it, whatever the (untrusted) graph contains.
 		GraphView.Navigating += OnGraphNavigating;
-		FullScreenGraphView.Navigating += OnGraphNavigating;
 	}
 
 	private static void OnGraphNavigating(object? sender, WebNavigatingEventArgs e)
@@ -67,14 +81,18 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 				query.TryGetValue(Routes.PortNameParameter, out var portName);
 				// A dashboard port graph (#172) opens on its graph and range.
 				query.TryGetValue(Routes.GraphParameter, out var portGraph);
-				var portRange = query.TryGetValue(Routes.GraphRangeParameter, out var pr) && pr is DesktopNMS.Core.Models.GraphTimeRangePreset portPreset ? portPreset : (DesktopNMS.Core.Models.GraphTimeRangePreset?)null;
+				var portRange = query.TryGetValue(Routes.GraphRangeParameter, out var pr) && pr is DesktopNMS.Core.Models.GraphTimeRangePreset portPreset
+					? portPreset
+					: (DesktopNMS.Core.Models.GraphTimeRangePreset?)null;
 				_ = _viewModel.LoadPortAsync(deviceId, ifName, portName as string, name as string, portGraph as string, portRange);
 			}
 			else
 			{
 				// The graph that was tapped, and its range, if the caller knows (#119).
 				query.TryGetValue(Routes.GraphParameter, out var graph);
-				var range = query.TryGetValue(Routes.GraphRangeParameter, out var r) && r is DesktopNMS.Core.Models.GraphTimeRangePreset preset ? preset : (DesktopNMS.Core.Models.GraphTimeRangePreset?)null;
+				var range = query.TryGetValue(Routes.GraphRangeParameter, out var r) && r is DesktopNMS.Core.Models.GraphTimeRangePreset preset
+					? preset
+					: (DesktopNMS.Core.Models.GraphTimeRangePreset?)null;
 				_ = _viewModel.LoadAsync(deviceId, name as string, graph as string, range);
 			}
 		}
@@ -89,61 +107,29 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 			ShowGlass();
 #endif
 		}
-		else if (e.PropertyName == nameof(DeviceGraphsViewModel.IsFullScreen))
+		else if (e.PropertyName == nameof(DeviceGraphsViewModel.IsBusy))
 		{
-			MainLayout.IsVisible = !_viewModel.IsFullScreen;
-			ApplyFullScreenSource();
-#if IOS
-			if (_viewModel.IsFullScreen)
-			{
-				TabBarButtons.Hide(this);
-				_glassShowsAll = null;
-			}
-			else
-			{
-				ShowGlass(force: true);
-			}
-#endif
-			Dispatcher.Dispatch(() =>
-			{
-				PlaceControls();
-				FitFullScreenHeight();
-				if (_viewModel.IsFullScreen)
-				{
-					FullScreenDoneButton.Focus();
-				}
-				else
-				{
-					FullScreenButton.Focus();
-				}
-			});
+			UpdateBusyIndicators();
 		}
-
-		if (e.PropertyName == nameof(DeviceGraphsViewModel.HasSeries))
+		else if (e.PropertyName is nameof(DeviceGraphsViewModel.ActiveTab)
+			or nameof(DeviceGraphsViewModel.CanCompare))
 		{
-			Dispatcher.Dispatch(PlaceControls);
+			ApplySectionVisibility();
+		}
+		else if (e.PropertyName == nameof(DeviceGraphsViewModel.InspectorDetent))
+		{
+			ApplyDockedHeight(animate: !ReducedMotion.IsOn);
+			ApplySectionVisibility();
 		}
 		else if (e.PropertyName == nameof(DeviceGraphsViewModel.GraphAspect))
 		{
-			FitHeight();
-			FitFullScreenHeight();
+			FitGraphToFrame();
 		}
 		else if (e.PropertyName == nameof(DeviceGraphsViewModel.GraphPage))
 		{
-			var source = _viewModel.GraphPage is { } html ? new HtmlWebViewSource { Html = html } : null;
-			GraphView.Source = source;
-			if (_viewModel.IsFullScreen)
-			{
-				FullScreenGraphView.Source = _viewModel.GraphPage is { } fsHtml ? new HtmlWebViewSource { Html = fsHtml } : null;
-			}
+			GraphView.Source = _viewModel.GraphPage is { } html ? new HtmlWebViewSource { Html = html } : null;
+			FitGraphToFrame();
 		}
-	}
-
-	private void ApplyFullScreenSource()
-	{
-		FullScreenGraphView.Source = _viewModel.IsFullScreen && _viewModel.GraphPage is { } html
-			? new HtmlWebViewSource { Html = html }
-			: null;
 	}
 
 	/// <summary>
@@ -158,54 +144,42 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 		|| url.StartsWith("data:", StringComparison.OrdinalIgnoreCase)
 		|| url.StartsWith("file:", StringComparison.OrdinalIgnoreCase);
 
-	private void FitHeight()
+	private void OnGraphFrameSizeChanged()
 	{
-		if (GraphView.Width > 0)
+		FitGraphToFrame();
+		if (GraphFrame.Width > 0 && GraphFrame.Height > 0 && !_isDraggingHandle)
 		{
-			// The graph's own shape: shorter once its legend is cropped for ours (#158).
-			GraphView.HeightRequest = GraphView.Width * _viewModel.GraphAspect;
+			_viewModel.SetViewportSize(GraphFrame.Width, GraphFrame.Height, settle: true);
 		}
 	}
 
-	private void FitFullScreenHeight()
+	private void FitGraphToFrame()
 	{
-		if (Width <= 0 || Height <= 0)
+		var availableWidth = GraphFrame.Width;
+		var availableHeight = GraphFrame.Height;
+		if (availableWidth <= 0 || availableHeight <= 0)
 		{
 			return;
 		}
 
-		var clear = CoveredEdges.ForScrolling(this);
-		var safe = CoveredEdges.Of(this);
-		var availableWidth = Math.Max(160, Width - (32 + clear.Left + clear.Right) - 18);
-		var chromeHeight = (FullScreenHeader.Height > 0 ? FullScreenHeader.Height : 64)
-			+ (FullScreenBar.Height > 0 ? FullScreenBar.Height : 96)
-			+ 56 + Math.Max(safe.Bottom, clear.Bottom);
-		var maxHeight = Math.Max(140, Height - chromeHeight);
 		var aspect = _viewModel.GraphAspect > 0 ? _viewModel.GraphAspect : 0.52;
 		var naturalHeight = availableWidth * aspect;
-
-		if (naturalHeight > maxHeight)
+		double width, height;
+		if (naturalHeight > availableHeight)
 		{
-			var fittedWidth = Math.Max(160, maxHeight / aspect);
-			FullScreenGraphView.WidthRequest = fittedWidth;
-			FullScreenGraphView.HeightRequest = maxHeight;
+			height = availableHeight;
+			width = Math.Min(availableWidth, Math.Max(120, availableHeight / aspect));
 		}
 		else
 		{
-			FullScreenGraphView.WidthRequest = availableWidth;
-			FullScreenGraphView.HeightRequest = naturalHeight;
-		}
-	}
-
-	protected override bool OnBackButtonPressed()
-	{
-		if (_viewModel.IsFullScreen)
-		{
-			_viewModel.IsFullScreen = false;
-			return true;
+			width = availableWidth;
+			height = naturalHeight;
 		}
 
-		return base.OnBackButtonPressed();
+		GraphView.WidthRequest = width;
+		GraphView.HeightRequest = height;
+		GraphGestures.WidthRequest = width;
+		GraphGestures.HeightRequest = height;
 	}
 
 	/// <summary>The app's own header, as every page (#142).</summary>
@@ -227,13 +201,11 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 			app.RequestedThemeChanged += OnThemeChanged;
 		}
 		UpdateTheme();
+		UpdateBusyIndicators();
 #if IOS
 		TabBarButtons.Moved -= OnTabBarButtonsMoved;
 		TabBarButtons.Moved += OnTabBarButtonsMoved;
-		if (!_viewModel.IsFullScreen)
-		{
-			ShowGlass(force: true);
-		}
+		ShowGlass(force: true);
 		StopInsetAdjustment();
 #endif
 		PlaceControls();
@@ -250,6 +222,14 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 		ShowAllButton.IsVisible = visible;
 	}
 
+	private void UpdateBusyIndicators()
+	{
+		var reduced = ReducedMotion.IsOn;
+		BusySpinner.IsVisible = _viewModel.IsBusy && !reduced;
+		BusySpinner.IsRunning = _viewModel.IsBusy && !reduced;
+		BusyStatusLabel.IsVisible = _viewModel.IsBusy && reduced;
+	}
+
 	private void UpdateTheme()
 	{
 		var dark = Application.Current?.RequestedTheme == AppTheme.Dark;
@@ -261,6 +241,9 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 	protected override void OnDisappearing()
 	{
 		_active = false;
+		_viewModel.CancelPendingResize();
+		_viewModel.Window.CancelPendingGesture();
+		this.AbortAnimation(DetentAnimationName);
 		_edges?.Dispose();
 		_edges = null;
 		if (_themeOwner is { } app) app.RequestedThemeChanged -= OnThemeChanged;
@@ -276,7 +259,7 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 #if IOS
 	private void ShowGlass(bool force = false)
 	{
-		if (!_active || _viewModel.IsFullScreen || !TabBarButtons.IsAvailable) return;
+		if (!_active || !TabBarButtons.IsAvailable) return;
 		var showAll = _viewModel.SomeHidden;
 		if (!force && _glassShowsAll == showAll) return;
 		_glassShowsAll = showAll;
@@ -285,16 +268,18 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 			new("chevron.backward", "Back to " + BackBar.PreviousTitle(this),
 				() => { if (_active) _ = Shell.Current.GoToAsync(".."); }, IsBack: true),
 		];
-		if (showAll) actions.Add(new("eye", "Show all graph series",
-			() => { if (_active && _viewModel.ShowAllCommand.CanExecute(null)) _viewModel.ShowAllCommand.Execute(null); }));
+		if (showAll)
+		{
+			actions.Add(new("eye", "Show all graph series",
+				() => { if (_active && _viewModel.ShowAllCommand.CanExecute(null)) _viewModel.ShowAllCommand.Execute(null); }));
+		}
+
 		TabBarButtons.Show(this, null, string.Empty, actions);
 	}
-#endif
 
-#if IOS
 	private void StopInsetAdjustment()
 	{
-		if (GraphScroll.Handler?.PlatformView is UIKit.UIScrollView scroll)
+		if (InspectorScroll.Handler?.PlatformView is UIKit.UIScrollView scroll)
 		{
 			scroll.ContentInsetAdjustmentBehavior = UIKit.UIScrollViewContentInsetAdjustmentBehavior.Never;
 		}
@@ -303,37 +288,381 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 	private void OnTabBarButtonsMoved(object? sender, EventArgs e) => Dispatcher.Dispatch(PlaceControls);
 #endif
 
-	/// <summary>Uses the whole usable width, with series beside the graph when both have room.</summary>
+	private double CurrentTextScale()
+	{
+#if IOS
+		using var font = UIKit.UIFont.PreferredBody;
+		return (font?.PointSize ?? 17d) / 17d;
+#elif ANDROID
+		return Android.App.Application.Context.Resources?.Configuration?.FontScale ?? 1d;
+#else
+		return 1d;
+#endif
+	}
+
+	/// <summary>
+	/// When iOS 27.1+ reports a central vertical display hinge via <see cref="ReservedRegions"/>,
+	/// returns the inspector width from the hinge to the trailing usable edge so the split lands on the hinge.
+	/// </summary>
+	private double? MeasuredHingeInspectorWidth(double rightClearance)
+	{
+#if IOS
+		if (!OperatingSystem.IsIOSVersionAtLeast(27, 1)
+			|| Handler?.PlatformView is not UIKit.UIView pageView
+			|| pageView.Window is null
+			|| pageView.Bounds.Width <= 0
+			|| pageView.Bounds.Height <= 0)
+		{
+			return null;
+		}
+
+		var w = pageView.Bounds.Width;
+		var h = pageView.Bounds.Height;
+		foreach (var area in ReservedRegions.Occupied(pageView))
+		{
+			var heightShare = (area.Bottom - area.Top) / h;
+			var midXShare = ((area.Left + area.Right) * 0.5) / w;
+			if (heightShare >= 0.5 && midXShare is >= 0.3 and <= 0.7)
+			{
+				return w - area.Right - rightClearance;
+			}
+		}
+#endif
+		return null;
+	}
+
+	/// <summary>Places header, graph canvas and adaptive Option B inspector from measured geometry.</summary>
 	private void PlaceControls()
 	{
-		if (!_active || !ActivePage.IsCurrent(this) || Width <= 0) return;
+		if (!_active || !ActivePage.IsCurrent(this) || Width <= 0)
+		{
+			return;
+		}
+
 		var clear = CoveredEdges.ForScrolling(this);
 		var left = 16 + clear.Left;
 		var right = 16 + clear.Right;
 		Header.Margin = new Thickness(left, 0, right, 0);
-		ContentColumn.Padding = new Thickness(left, 20, right, 24 + clear.Bottom);
-		FootFade.SetCoveredHeight(clear.Bottom);
 
-		var safe = CoveredEdges.Of(this);
-		FullScreenOverlay.Padding = new Thickness(
-			left,
-			12,
-			right,
-			12 + Math.Max(safe.Bottom, clear.Bottom));
-		if (_viewModel.IsFullScreen)
+		var sideBar = false;
+		var bottomObstruction = clear.Bottom;
+#if IOS
+		if (Handler?.PlatformView is UIKit.UIView page && page.Bounds.Height > 0)
 		{
-			FitFullScreenHeight();
+			var nativePill = TabBarButtons.PillIn(page);
+			sideBar = nativePill is { } p && p.Height > p.Width;
+			OccupiedArea? pill = nativePill is { } bar ? new(bar.Left, bar.Top, bar.Right, bar.Bottom) : null;
+			var glass = TabBarButtons.Occupied(page)
+				.Select(r => new OccupiedArea(r.Left, r.Top, r.Right, r.Bottom)).ToArray();
+			var gap = SetupActionPlacement.BottomGap(
+				page.Bounds.Height,
+				CoveredEdges.Of(this).Bottom + (pill is null ? TabBarButtons.CoveredBottom : 0),
+				pill,
+				glass);
+			bottomObstruction = sideBar ? clear.Bottom : Math.Max(clear.Bottom, gap);
+		}
+#endif
+		var fadeCovered = sideBar ? 0 : bottomObstruction;
+
+		var usableWidth = Math.Max(0, Width - left - right);
+		var headerHeight = Header.Height > 0 ? Header.Height : 64;
+		var bodyHeight = WorkspaceGrid.Height > 0 ? WorkspaceGrid.Height : Math.Max(0, Height - headerHeight);
+		var mode = GraphInspectorLayout.ResolveMode(usableWidth, CurrentTextScale(), bodyHeight);
+		var selectorsOverhead = (CompactSelectorsHost.Height > 0 ? CompactSelectorsHost.Height : 52)
+			+ (WindowReadout.Height > 0 ? WindowReadout.Height : 24)
+			+ 16;
+		_lastBodyHeight = Math.Max(0, bodyHeight - selectorsOverhead);
+		_lastBottomClear = bottomObstruction;
+		var handleHeight = GrabHandleBar.Height > 0 ? GrabHandleBar.Height : 44;
+		var tabsHeight = mode == GraphInspectorMode.CompactTabbed
+			? (TabBarBorder.Height > 0 ? TabBarBorder.Height : 52) + 8
+			: 0;
+		_lastMinCollapsedHeight = handleHeight + tabsHeight;
+
+		var modeChanged = _appliedMode != mode;
+		_appliedMode = mode;
+
+		if (mode == GraphInspectorMode.SplitColumn)
+		{
+			this.AbortAnimation(DetentAnimationName);
+			var splitWidth = GraphInspectorLayout.ResolveSplitInspectorWidth(
+				usableWidth,
+				MeasuredHingeInspectorWidth(right));
+
+			WorkspaceGrid.Padding = new Thickness(left, 0, right, 0);
+			WorkspaceGrid.RowSpacing = 0;
+			WorkspaceGrid.ColumnSpacing = 16;
+			WorkspaceGrid.RowDefinitions = [new RowDefinition(GridLength.Star)];
+			WorkspaceGrid.ColumnDefinitions =
+			[
+				new ColumnDefinition(GridLength.Star),
+				new ColumnDefinition(new GridLength(splitWidth)),
+			];
+
+			Grid.SetRow(GraphPane, 0);
+			Grid.SetColumn(GraphPane, 0);
+			GraphPane.Padding = new Thickness(0, 4, 0, 12 + (sideBar ? clear.Bottom : bottomObstruction));
+
+			Grid.SetRow(InspectorBorder, 0);
+			Grid.SetColumn(InspectorBorder, 1);
+			InspectorBorder.Margin = Thickness.Zero;
+			InspectorBorder.HeightRequest = -1;
+			InspectorBorder.StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(16, 16, 0, 0) };
+
+			CompactSelectorsHost.IsVisible = false;
+			GrabHandleBar.IsVisible = false;
+			TabBarBorder.IsVisible = false;
+			InspectorBodyHost.IsVisible = true;
+			InspectorContentGrid.Padding = new Thickness(12, 14, 12, 24 + bottomObstruction);
+			InspectorFootFade.SetCoveredHeight(fadeCovered);
+			UpdateNavButtonsAlignment(splitWidth - 24);
+
+			if (modeChanged)
+			{
+				ConfigureSplitInspectorGrid();
+			}
+		}
+		else
+		{
+			WorkspaceGrid.Padding = Thickness.Zero;
+			WorkspaceGrid.RowSpacing = 8;
+			WorkspaceGrid.ColumnSpacing = 0;
+			WorkspaceGrid.ColumnDefinitions = [new ColumnDefinition(GridLength.Star)];
+			WorkspaceGrid.RowDefinitions =
+			[
+				new RowDefinition(GridLength.Star),
+				new RowDefinition(GridLength.Auto),
+			];
+
+			Grid.SetRow(GraphPane, 0);
+			Grid.SetColumn(GraphPane, 0);
+			GraphPane.Padding = new Thickness(left, 0, right, 0);
+
+			Grid.SetRow(InspectorBorder, 1);
+			Grid.SetColumn(InspectorBorder, 0);
+			// Run flush to unobstructed horizontal edges; stop 12pt short of a side tab pill (e.g. Duo outer).
+			var inspectorLeftMargin = clear.Left > 0 ? left : 0;
+			var inspectorRightMargin = clear.Right > 0 ? right : 0;
+			InspectorBorder.Margin = new Thickness(inspectorLeftMargin, 0, inspectorRightMargin, 0);
+			InspectorBorder.StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(22, 22, 0, 0) };
+
+			CompactSelectorsHost.IsVisible = true;
+			GrabHandleBar.IsVisible = true;
+			TabBarBorder.IsVisible = mode == GraphInspectorMode.CompactTabbed;
+			InspectorContentGrid.Padding = new Thickness(16, 4, 16, 24 + bottomObstruction);
+			InspectorFootFade.SetCoveredHeight(fadeCovered);
+
+			var panelInnerWidth = Width - inspectorLeftMargin - inspectorRightMargin - 32;
+			var rangeWidth = mode == GraphInspectorMode.RegularTwoColumn ? (panelInnerWidth - 16) * 0.5 : panelInnerWidth;
+			UpdateNavButtonsAlignment(rangeWidth);
+
+			if (modeChanged)
+			{
+				if (mode == GraphInspectorMode.RegularTwoColumn)
+				{
+					ConfigureRegularInspectorGrid();
+				}
+				else
+				{
+					ConfigureCompactInspectorGrid();
+				}
+			}
+
+			if (!_isDraggingHandle)
+			{
+				ApplyDockedHeight(animate: false);
+			}
 		}
 
-		var wide = Width - left - right >= 800 && _viewModel.HasSeries;
-		var columns = wide ? 2 : 1;
-		if (GraphAndSeries.ColumnDefinitions.Count != columns)
+		ApplySectionVisibility();
+		Dispatcher.Dispatch(OnGraphFrameSizeChanged);
+	}
+
+	/// <summary>
+	/// Keeps the seven 44pt navigation buttons evenly spaced on one row when they fit,
+	/// and neatly left-aligned when wrapping on compact split columns (e.g. Duo outer landscape).
+	/// </summary>
+	private void UpdateNavButtonsAlignment(double availableWidth)
+	{
+		var fitsOneRow = availableWidth >= 308;
+		NavButtonsLayout.JustifyContent = fitsOneRow
+			? Microsoft.Maui.Layouts.FlexJustify.SpaceBetween
+			: Microsoft.Maui.Layouts.FlexJustify.Start;
+		var margin = fitsOneRow ? new Thickness(0, 0, 0, 4) : new Thickness(0, 0, 6, 6);
+		foreach (var child in NavButtonsLayout.Children)
 		{
-			GraphAndSeries.ColumnDefinitions.Clear();
-			GraphAndSeries.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-			if (wide) GraphAndSeries.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(300)));
+			if (child is View view && view.Margin != margin)
+			{
+				view.Margin = margin;
+			}
 		}
-		Grid.SetColumn(SeriesPanel, wide ? 1 : 0);
-		Grid.SetRow(SeriesPanel, wide ? 0 : 1);
+	}
+
+	private void ConfigureSplitInspectorGrid()
+	{
+		InspectorContentGrid.ColumnDefinitions = [new ColumnDefinition(GridLength.Star)];
+		InspectorContentGrid.RowDefinitions =
+		[
+			new RowDefinition(GridLength.Auto),
+			new RowDefinition(GridLength.Auto),
+			new RowDefinition(GridLength.Auto),
+		];
+
+		SetGridPosition(SplitShowSection, row: 0, col: 0, rowSpan: 1);
+		SetGridPosition(RangeSection, row: 1, col: 0, rowSpan: 1);
+		SetGridPosition(CompareAndSeriesStack, row: 2, col: 0, rowSpan: 1);
+	}
+
+	private void ConfigureRegularInspectorGrid()
+	{
+		InspectorContentGrid.ColumnDefinitions =
+		[
+			new ColumnDefinition(GridLength.Star),
+			new ColumnDefinition(GridLength.Star),
+		];
+		InspectorContentGrid.RowDefinitions = [new RowDefinition(GridLength.Auto)];
+
+		SetGridPosition(SplitShowSection, row: 0, col: 0, rowSpan: 1);
+		SetGridPosition(RangeSection, row: 0, col: 0, rowSpan: 1);
+		SetGridPosition(CompareAndSeriesStack, row: 0, col: 1, rowSpan: 1);
+	}
+
+	private void ConfigureCompactInspectorGrid()
+	{
+		InspectorContentGrid.ColumnDefinitions = [new ColumnDefinition(GridLength.Star)];
+		InspectorContentGrid.RowDefinitions = [new RowDefinition(GridLength.Auto)];
+
+		SetGridPosition(SplitShowSection, row: 0, col: 0, rowSpan: 1);
+		SetGridPosition(RangeSection, row: 0, col: 0, rowSpan: 1);
+		SetGridPosition(CompareAndSeriesStack, row: 0, col: 0, rowSpan: 1);
+	}
+
+	private static void SetGridPosition(BindableObject view, int row, int col, int rowSpan)
+	{
+		Grid.SetRow(view, row);
+		Grid.SetColumn(view, col);
+		Grid.SetRowSpan(view, rowSpan);
+	}
+
+	private void ApplySectionVisibility()
+	{
+		var mode = _appliedMode ?? GraphInspectorMode.CompactTabbed;
+		if (mode == GraphInspectorMode.SplitColumn)
+		{
+			InspectorBodyHost.IsVisible = true;
+			SplitShowSection.IsVisible = true;
+			RangeSectionHeader.IsVisible = true;
+			RangeSection.IsVisible = true;
+			CompareAndSeriesStack.IsVisible = true;
+			CompareSection.IsVisible = _viewModel.CanCompare;
+			SeriesSection.IsVisible = true;
+			return;
+		}
+
+		InspectorBodyHost.IsVisible = !_viewModel.IsInspectorCollapsed;
+		SplitShowSection.IsVisible = false;
+
+		if (mode == GraphInspectorMode.RegularTwoColumn)
+		{
+			RangeSectionHeader.IsVisible = true;
+			RangeSection.IsVisible = true;
+			CompareAndSeriesStack.IsVisible = true;
+			CompareSection.IsVisible = _viewModel.CanCompare;
+			SeriesSection.IsVisible = true;
+		}
+		else
+		{
+			// CompactTabbed: active segment owns the heading, so hide the duplicate "RANGE" label.
+			RangeSectionHeader.IsVisible = false;
+			RangeSection.IsVisible = _viewModel.IsRangeTab;
+			CompareSection.IsVisible = _viewModel.IsCompareTab && _viewModel.CanCompare;
+			SeriesSection.IsVisible = _viewModel.IsSeriesTab;
+			CompareAndSeriesStack.IsVisible = CompareSection.IsVisible || SeriesSection.IsVisible;
+		}
+	}
+
+	private void ApplyDockedHeight(bool animate)
+	{
+		var mode = _appliedMode ?? GraphInspectorMode.CompactTabbed;
+		if (mode == GraphInspectorMode.SplitColumn || _lastBodyHeight <= 0)
+		{
+			return;
+		}
+
+		var target = GraphInspectorLayout.DockHeight(
+			_lastBodyHeight,
+			_lastBottomClear,
+			mode,
+			_viewModel.InspectorDetent,
+			_lastMinCollapsedHeight);
+		this.AbortAnimation(DetentAnimationName);
+
+		var current = InspectorBorder.HeightRequest > 0 ? InspectorBorder.HeightRequest : InspectorBorder.Height;
+		if (!animate || current <= 0 || Math.Abs(current - target) < 1)
+		{
+			InspectorBorder.HeightRequest = target;
+			return;
+		}
+
+		var animation = new Animation(v => InspectorBorder.HeightRequest = v, current, target, Easing.CubicOut);
+		animation.Commit(this, DetentAnimationName, rate: 16, length: 220, finished: (_, _) =>
+		{
+			InspectorBorder.HeightRequest = target;
+			OnGraphFrameSizeChanged();
+		});
+	}
+
+	private void OnHandlePanUpdated(object? sender, PanUpdatedEventArgs e)
+	{
+		var mode = _appliedMode ?? GraphInspectorMode.CompactTabbed;
+		if (mode == GraphInspectorMode.SplitColumn || _lastBodyHeight <= 0)
+		{
+			return;
+		}
+
+		var collapsed = GraphInspectorLayout.DockHeight(_lastBodyHeight, _lastBottomClear, mode, GraphInspectorDetent.Collapsed, _lastMinCollapsedHeight);
+		var standard = GraphInspectorLayout.DockHeight(_lastBodyHeight, _lastBottomClear, mode, GraphInspectorDetent.Standard, _lastMinCollapsedHeight);
+		var expanded = GraphInspectorLayout.DockHeight(_lastBodyHeight, _lastBottomClear, mode, GraphInspectorDetent.Expanded, _lastMinCollapsedHeight);
+
+		switch (e.StatusType)
+		{
+			case GestureStatus.Started:
+				this.AbortAnimation(DetentAnimationName);
+				_isDraggingHandle = true;
+				_dragStartHeight = InspectorBorder.HeightRequest > 0 ? InspectorBorder.HeightRequest : standard;
+				break;
+
+			case GestureStatus.Running:
+				if (!_isDraggingHandle)
+				{
+					return;
+				}
+
+				var candidate = Math.Clamp(_dragStartHeight - e.TotalY, collapsed, expanded);
+				InspectorBorder.HeightRequest = candidate;
+				InspectorBodyHost.IsVisible = candidate > collapsed + 12;
+				break;
+
+			case GestureStatus.Completed:
+			case GestureStatus.Canceled:
+				if (!_isDraggingHandle)
+				{
+					return;
+				}
+
+				_isDraggingHandle = false;
+				var snapped = GraphInspectorLayout.SnapDetent(InspectorBorder.HeightRequest, collapsed, standard, expanded);
+				if (_viewModel.InspectorDetent == snapped)
+				{
+					ApplyDockedHeight(animate: !ReducedMotion.IsOn);
+					ApplySectionVisibility();
+					OnGraphFrameSizeChanged();
+				}
+				else
+				{
+					_viewModel.InspectorDetent = snapped;
+				}
+				break;
+		}
 	}
 }
