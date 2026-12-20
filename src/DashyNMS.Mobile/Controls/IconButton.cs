@@ -102,6 +102,14 @@ public sealed class IconButton : Border
         nameof(IsOn), typeof(bool), typeof(IconButton), false,
         propertyChanged: (view, _, _) => ((IconButton)view).ApplyKind());
 
+    /// <summary>
+    /// Places the icon above the label in a compact vertical stack for narrow
+    /// multi-action rows while keeping at least a 44 pt touch target (#790).
+    /// </summary>
+    public static readonly BindableProperty IsStackedProperty = BindableProperty.Create(
+        nameof(IsStacked), typeof(bool), typeof(IconButton), false,
+        propertyChanged: (view, _, _) => ((IconButton)view).ApplyLayout());
+
     private readonly Microsoft.Maui.Controls.Shapes.Path _icon = new()
     {
         StrokeThickness = 1.8,
@@ -128,13 +136,7 @@ public sealed class IconButton : Border
         StrokeShape = new RoundRectangle { CornerRadius = 12 };
         MinimumHeightRequest = 44;
         MinimumWidthRequest = 44;
-        Content = new HorizontalStackLayout
-        {
-            Spacing = 4,
-            HorizontalOptions = LayoutOptions.Center,
-            VerticalOptions = LayoutOptions.Center,
-            Children = { _icon, _text },
-        };
+        ApplyLayout();
 
         var tap = new TapGestureRecognizer();
         tap.Tapped += (_, _) =>
@@ -190,6 +192,12 @@ public sealed class IconButton : Border
         set => SetValue(IsOnProperty, value);
     }
 
+    public bool IsStacked
+    {
+        get => (bool)GetValue(IsStackedProperty);
+        set => SetValue(IsStackedProperty, value);
+    }
+
     /// <summary>Dimmed and untappable while the command can't run - Rediscover before the device has loaded.</summary>
     private void CommandChanged(ICommand? old, ICommand? command)
     {
@@ -218,12 +226,63 @@ public sealed class IconButton : Border
 
     private void SetText(string? text)
     {
+        var previous = _text.Text;
         _text.Text = text;
         _text.IsVisible = !string.IsNullOrEmpty(text);
-        if (string.IsNullOrEmpty(SemanticProperties.GetDescription(this)))
+        var currentDescription = SemanticProperties.GetDescription(this);
+        if (string.IsNullOrEmpty(currentDescription) || string.Equals(currentDescription, previous, StringComparison.Ordinal))
         {
             SemanticProperties.SetDescription(this, text);
         }
+
+        if (Content is Grid grid)
+        {
+            grid.ColumnSpacing = _text.IsVisible ? 4 : 0;
+        }
+    }
+
+    private void ApplyLayout()
+    {
+        if (Content is Layout previous)
+        {
+            previous.Children.Clear();
+        }
+
+        if (IsStacked)
+        {
+            MinimumHeightRequest = 48;
+            _icon.HorizontalOptions = LayoutOptions.Center;
+            _icon.Scale = 0.75;
+            _text.HorizontalTextAlignment = TextAlignment.Center;
+            _text.LineBreakMode = LineBreakMode.WordWrap;
+            Content = new VerticalStackLayout
+            {
+                Spacing = 2,
+                HorizontalOptions = LayoutOptions.Center,
+                VerticalOptions = LayoutOptions.Center,
+                Children = { _icon, _text },
+            };
+        }
+        else
+        {
+            MinimumHeightRequest = 44;
+            _icon.HorizontalOptions = LayoutOptions.Start;
+            _icon.Scale = 0.8;
+            _text.HorizontalTextAlignment = TextAlignment.Start;
+            _text.LineBreakMode = LineBreakMode.WordWrap;
+            var grid = new Grid
+            {
+                ColumnDefinitions = [new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star)],
+                ColumnSpacing = _text.IsVisible ? 4 : 0,
+                HorizontalOptions = LayoutOptions.Center,
+                VerticalOptions = LayoutOptions.Center,
+            };
+            grid.Add(_icon, 0, 0);
+            grid.Add(_text, 1, 0);
+            Content = grid;
+        }
+
+        ApplyKind();
     }
 
     private void ApplyKind()
@@ -244,9 +303,11 @@ public sealed class IconButton : Border
         else
         {
             BackgroundColor = Resource(dark ? "SurfaceAltDark" : "SurfaceAltLight");
-            Padding = new Thickness(12, 0, 14, 0);
+            Padding = IsStacked ? new Thickness(4, 6) : new Thickness(12, 0, 14, 0);
             _icon.Stroke = text;
             _text.TextColor = text;
+            _text.FontSize = IsStacked ? 11.5 : 14;
+            _text.FontFamily = "BodySemibold";
         }
 
         _icon.Fill = IsOn ? accent : Colors.Transparent;

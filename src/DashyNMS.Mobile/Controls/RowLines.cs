@@ -182,9 +182,20 @@ public static class RowLines
         }
     }
 
-    /// <summary>The row's own leading line: the first child of its root layout, if it's one.</summary>
-    private static RowDivider? Divider(IView row) =>
-        row is Layout { Children.Count: > 0 } root && root.Children[0] is RowDivider line ? line : null;
+    /// <summary>
+    /// The row's own leading line: the first child of its root layout, unwrapping
+    /// single-child wrappers such as <see cref="SwipeView"/> so swipeable card rows
+    /// still get hairlines between neighbours (#789).
+    /// </summary>
+    private static RowDivider? Divider(IView row)
+    {
+        while (row is ContentView { Content: { } content })
+        {
+            row = content;
+        }
+
+        return row is Layout { Children.Count: > 0 } root && root.Children[0] is RowDivider line ? line : null;
+    }
 }
 
 /// <summary>A row's leading line in a card - the app's divider, hidden until <see cref="RowLines"/> says it isn't the first row.</summary>

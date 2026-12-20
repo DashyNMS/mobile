@@ -120,69 +120,97 @@
                             <Label Grid.Row="1" Grid.ColumnSpan="2" Style="{StaticResource Caption}" Text="{Binding SummaryText}"
                                    IsVisible="{Binding ShowSummary}" />
 
-                            <!-- What desktop's card shows: resources as bars, the rest a line each. -->
+                            <!-- Compact, scannable 1–2 line overview rows with restored hairlines (#789, #791). -->
                             <VerticalStackLayout Grid.Row="2" Grid.ColumnSpan="2" BindableLayout.ItemsSource="{Binding Highlights}"
-                                                 IsVisible="{Binding HasHighlights}" Spacing="6" controls:RowLines.Between="True">
+                                                 IsVisible="{Binding HasHighlights}" Spacing="8" controls:RowLines.Between="True">
                                 <BindableLayout.ItemTemplate>
                                     <DataTemplate x:DataType="sections:SectionRow">
                         <SwipeView controls:AskIntelligence.Enabled="True">
-                                        <VerticalStackLayout Spacing="3">
-                                            <controls:RowDivider Margin="0,0,0,3" />
-                                            <VerticalStackLayout IsVisible="{Binding InventoryLayout}" Spacing="3"
+                                        <VerticalStackLayout Spacing="4">
+                                            <controls:RowDivider Margin="0,0,0,4" />
+                                            <VerticalStackLayout IsVisible="{Binding InventoryLayout}" Spacing="2"
                                                 SemanticProperties.Description="{Binding InventoryDescription}" AutomationProperties.IsInAccessibleTree="True">
-                                                <Label Text="{Binding Title}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
-                                                <Label Style="{StaticResource Caption}" Text="{Binding Value}" IsVisible="{Binding HasValue}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
-                                                <Label Style="{StaticResource Caption}" Text="{Binding Subtitle}" IsVisible="{Binding HasSubtitle}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
-                                                <Label Style="{StaticResource Caption}" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                    <Label Text="{Binding Title}" FontFamily="BodySemibold" FontSize="13.5" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
+                                                    <Label Grid.Column="1" Style="{StaticResource Caption}" Text="{Binding Value}" IsVisible="{Binding HasValue}" VerticalOptions="Center" AutomationProperties.IsInAccessibleTree="False" />
+                                                </Grid>
+                                                <Label Style="{StaticResource Caption}" Text="{Binding InventoryCompactMeta}" IsVisible="{Binding HasInventoryCompactMeta}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
                                             </VerticalStackLayout>
-                                            <VerticalStackLayout IsVisible="{Binding RoutingLayout}" Spacing="3"
+                                            <VerticalStackLayout IsVisible="{Binding RoutingLayout}" Spacing="2"
                                                 SemanticProperties.Description="{Binding RoutingDescription}" AutomationProperties.IsInAccessibleTree="True">
-                                                <Label Text="{Binding RoutingTitleText}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
-                                                <Label Style="{StaticResource Caption}" Text="{Binding RoutingKind}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
-                                                <Label Style="{StaticResource Caption}" Text="{Binding Subtitle}" IsVisible="{Binding HasSubtitle}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
-                                                <Label Text="{Binding RoutingValueText}" TextColor="{Binding Status, Converter={StaticResource StatusText}}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
-                                                <Label Text="{Binding RoutingStatusText}" IsVisible="{Binding HasRoutingStatus}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
-                                                <Label Style="{StaticResource Caption}" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
+                                                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                                    <Label Text="{Binding RoutingTitleText}" FontFamily="BodySemibold" FontSize="13.5" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
+                                                    <Label Grid.Column="1" Text="{Binding RoutingValueText}" FontFamily="BodySemibold" FontSize="13" TextColor="{Binding Status, Converter={StaticResource StatusText}}" LineBreakMode="WordWrap" HorizontalTextAlignment="End" VerticalOptions="Center" AutomationProperties.IsInAccessibleTree="False" />
+                                                </Grid>
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding HasRoutingCompactMeta}">
+                                                    <Label Style="{StaticResource Caption}" Text="{Binding RoutingCompactMeta}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
+                                                    <Label Grid.Column="1" Style="{StaticResource Faint}" Text="{Binding RoutingStatusText}" IsVisible="{Binding HasRoutingStatus}" VerticalOptions="Center" AutomationProperties.IsInAccessibleTree="False" />
+                                                </Grid>
                                             </VerticalStackLayout>
-                                            <VerticalStackLayout IsVisible="{Binding ArpLayout}" Spacing="3"
+                                            <VerticalStackLayout IsVisible="{Binding ArpLayout}" Spacing="2"
                                                                  SemanticProperties.Description="{Binding ArpDescription}" AutomationProperties.IsInAccessibleTree="True">
-                                                <Label Text="{Binding ArpIpText}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
-                                                <Label Text="{Binding ArpMacText}" Style="{StaticResource Caption}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
-                                                <Label Text="{Binding ArpInterfaceText}" Style="{StaticResource Caption}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
+                                                <Grid ColumnDefinitions="3*,2*" ColumnSpacing="8">
+                                                    <Label Text="{Binding ArpIpText}" FontFamily="Mono" FontSize="13" LineBreakMode="CharacterWrap" AutomationProperties.IsInAccessibleTree="False" />
+                                                    <Label Grid.Column="1" Style="{StaticResource Caption}" Text="{Binding ArpInterfaceText}" LineBreakMode="WordWrap" HorizontalTextAlignment="End" VerticalOptions="Center" AutomationProperties.IsInAccessibleTree="False" />
+                                                </Grid>
+                                                <Label Text="{Binding ArpMacText}" FontFamily="Mono" FontSize="12" TextColor="{AppThemeBinding Light={StaticResource TextSecondaryLight}, Dark={StaticResource TextSecondaryDark}}" LineBreakMode="CharacterWrap" AutomationProperties.IsInAccessibleTree="False" />
                                             </VerticalStackLayout>
-                                            <VerticalStackLayout IsVisible="{Binding FdbLayout}" Spacing="3"
+                                            <VerticalStackLayout IsVisible="{Binding FdbLayout}" Spacing="2"
                                                                  SemanticProperties.Description="{Binding FdbDescription}" AutomationProperties.IsInAccessibleTree="True">
-                                                <Label Text="{Binding FdbMacText}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
-                                                <Label Text="{Binding Subtitle}" Style="{StaticResource Caption}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
-                                                <Label Text="{Binding FdbVlanText}" Style="{StaticResource Caption}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                    <Label Text="{Binding FdbMacText}" FontFamily="Mono" FontSize="13" LineBreakMode="CharacterWrap" AutomationProperties.IsInAccessibleTree="False" />
+                                                    <Label Grid.Column="1" Style="{StaticResource Caption}" Text="{Binding FdbVlanText}" VerticalOptions="Center" AutomationProperties.IsInAccessibleTree="False" />
+                                                </Grid>
+                                                <Label Text="{Binding Subtitle}" Style="{StaticResource Caption}" IsVisible="{Binding HasSubtitle}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
                                             </VerticalStackLayout>
-                                            <VerticalStackLayout IsVisible="{Binding VlanLayout}" Spacing="3"
-                                                                 SemanticProperties.Description="{Binding VlanDescription}" AutomationProperties.IsInAccessibleTree="True">
-                                                <Label Text="{Binding Title}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
-                                                <Label Text="{Binding VlanNameText}" Style="{StaticResource Caption}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
-                                                <Label Text="{Binding VlanPortsText}" Style="{StaticResource Caption}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
+                                            <Grid IsVisible="{Binding VlanLayout}" ColumnDefinitions="*,*" ColumnSpacing="8"
+                                                  SemanticProperties.Description="{Binding VlanDescription}" AutomationProperties.IsInAccessibleTree="True">
+                                                <VerticalStackLayout Spacing="1">
+                                                    <Label Text="{Binding Title}" FontFamily="BodySemibold" FontSize="13.5" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
+                                                    <Label Text="{Binding VlanNameText}" Style="{StaticResource Caption}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
+                                                </VerticalStackLayout>
+                                                <Label Grid.Column="1" Text="{Binding VlanPortsText}" Style="{StaticResource Caption}" LineBreakMode="WordWrap" HorizontalTextAlignment="End" VerticalOptions="Center" AutomationProperties.IsInAccessibleTree="False" />
+                                            </Grid>
+                                            <VerticalStackLayout IsVisible="{Binding NeighbourLayout}" Spacing="2"
+                                                                 SemanticProperties.Description="{Binding NeighbourSummary}" AutomationProperties.IsInAccessibleTree="True">
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                    <Label Text="{Binding Title}" FontFamily="BodySemibold" FontSize="13.5" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
+                                                    <Border Grid.Column="1" IsVisible="{Binding HasValue}" Padding="6,1" StrokeThickness="0" StrokeShape="RoundRectangle 8" VerticalOptions="Center"
+                                                            BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceAltLight}, Dark={StaticResource SurfaceAltDark}}">
+                                                        <Label Style="{StaticResource Faint}" FontFamily="BodySemibold" Text="{Binding Value}" AutomationProperties.IsInAccessibleTree="False" />
+                                                    </Border>
+                                                </Grid>
+                                                <Grid ColumnDefinitions="3*,2*" ColumnSpacing="8">
+                                                    <Label Style="{StaticResource Caption}" Text="{Binding NeighbourCompactMeta}" IsVisible="{Binding HasNeighbourCompactMeta}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
+                                                    <Label Grid.Column="1" Style="{StaticResource Faint}" Text="{Binding NeighbourCompactTraffic}" IsVisible="{Binding HasNeighbourCompactTraffic}" LineBreakMode="WordWrap" HorizontalTextAlignment="End" VerticalOptions="Center" AutomationProperties.IsInAccessibleTree="False" />
+                                                </Grid>
                                             </VerticalStackLayout>
-                                            <Label Text="{Binding NeighbourSummary}" IsVisible="{Binding NeighbourLayout}" LineBreakMode="WordWrap" />
-                                            <VerticalStackLayout IsVisible="{Binding PortLayout}" Spacing="4"
+                                            <VerticalStackLayout IsVisible="{Binding PortLayout}" Spacing="2"
                                                                  SemanticProperties.Description="{Binding PortOverviewDescription}" AutomationProperties.IsInAccessibleTree="True">
-                                                <Label Text="{Binding PortOverviewIdentity}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
-                                                <Label Text="{Binding PortVisualLabel}" TextColor="{AppThemeBinding Light={StaticResource TextLight}, Dark={StaticResource TextDark}}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False">
-                                                    <Label.Triggers>
-                                                        <DataTrigger TargetType="Label" Binding="{Binding PortVisualStatus}" Value="{x:Static sections:RowStatus.Ok}">
-                                                            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource OkTextLight}, Dark={StaticResource OkTextDark}}" />
-                                                        </DataTrigger>
-                                                        <DataTrigger TargetType="Label" Binding="{Binding PortVisualStatus}" Value="{x:Static sections:RowStatus.Warning}">
-                                                            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource WarningTextLight}, Dark={StaticResource WarningTextDark}}" />
-                                                        </DataTrigger>
-                                                        <DataTrigger TargetType="Label" Binding="{Binding PortVisualStatus}" Value="{x:Static sections:RowStatus.Critical}">
-                                                            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource CriticalTextLight}, Dark={StaticResource CriticalTextDark}}" />
-                                                        </DataTrigger>
-                                                        <DataTrigger TargetType="Label" Binding="{Binding PortVisualStatus}" Value="{x:Static sections:RowStatus.Inactive}">
-                                                            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource InactiveTextLight}, Dark={StaticResource InactiveTextDark}}" />
-                                                        </DataTrigger>
-                                                    </Label.Triggers>
-                                                </Label>
-                                                <Label Text="{Binding PortOverviewTraffic}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                    <Label Text="{Binding Title}" FontFamily="BodySemibold" FontSize="13.5" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
+                                                    <Label Grid.Column="1" Text="{Binding PortVisualLabel}" FontFamily="BodySemibold" FontSize="12.5" VerticalOptions="Center"
+                                                           TextColor="{AppThemeBinding Light={StaticResource TextLight}, Dark={StaticResource TextDark}}" AutomationProperties.IsInAccessibleTree="False">
+                                                        <Label.Triggers>
+                                                            <DataTrigger TargetType="Label" Binding="{Binding PortVisualStatus}" Value="{x:Static sections:RowStatus.Ok}">
+                                                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource OkTextLight}, Dark={StaticResource OkTextDark}}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger TargetType="Label" Binding="{Binding PortVisualStatus}" Value="{x:Static sections:RowStatus.Warning}">
+                                                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource WarningTextLight}, Dark={StaticResource WarningTextDark}}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger TargetType="Label" Binding="{Binding PortVisualStatus}" Value="{x:Static sections:RowStatus.Critical}">
+                                                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource CriticalTextLight}, Dark={StaticResource CriticalTextDark}}" />
+                                                            </DataTrigger>
+                                                            <DataTrigger TargetType="Label" Binding="{Binding PortVisualStatus}" Value="{x:Static sections:RowStatus.Inactive}">
+                                                                <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource InactiveTextLight}, Dark={StaticResource InactiveTextDark}}" />
+                                                            </DataTrigger>
+                                                        </Label.Triggers>
+                                                    </Label>
+                                                </Grid>
+                                                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                                    <Label Style="{StaticResource Caption}" Text="{Binding PortDescriptionText}" IsVisible="{Binding HasPortDescription}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
+                                                    <Label Grid.Column="1" Style="{StaticResource Faint}" Text="{Binding PortCompactTraffic}" IsVisible="{Binding HasPortCompactTraffic}" LineBreakMode="WordWrap" HorizontalTextAlignment="End" VerticalOptions="Center" AutomationProperties.IsInAccessibleTree="False" />
+                                                </Grid>
                                             </VerticalStackLayout>
                                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                                 <Grid.Triggers>
@@ -221,26 +249,35 @@
                                                 <Label Grid.Column="1" Text="{Binding Value}" FontSize="13" IsVisible="{Binding HasValue}"
                                                        TextColor="{Binding Status, Converter={StaticResource StatusText}}" />
                                             </Grid>
-                                            <VerticalStackLayout IsVisible="{Binding ResourceLayout}" Spacing="3"
+                                            <VerticalStackLayout IsVisible="{Binding ResourceLayout}" Spacing="2"
                                                                  SemanticProperties.Description="{Binding ResourceDescription}" AutomationProperties.IsInAccessibleTree="True">
-                                                <Label Text="{Binding Title}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
-                                                <Label Text="{Binding ResourceKind}" Style="{StaticResource Caption}" AutomationProperties.IsInAccessibleTree="False" />
-                                                <Label Text="{Binding Value}" LineBreakMode="WordWrap" TextColor="{Binding Status, Converter={StaticResource StatusText}}" AutomationProperties.IsInAccessibleTree="False" />
-                                                <Label Text="{Binding Subtitle}" IsVisible="{Binding HasSubtitle}" Style="{StaticResource Caption}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
-                                                <Label Text="{Binding ResourceStatusText}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                    <Label Text="{Binding Title}" FontFamily="BodySemibold" FontSize="13.5" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
+                                                    <Label Grid.Column="1" Text="{Binding Value}" FontFamily="BodySemibold" FontSize="13.5" TextColor="{Binding Status, Converter={StaticResource StatusText}}" VerticalOptions="Center" AutomationProperties.IsInAccessibleTree="False" />
+                                                </Grid>
+                                                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                                    <Label Text="{Binding ResourceKind}" Style="{StaticResource Caption}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
+                                                    <Label Grid.Column="1" Text="{Binding ResourceCompactDetail}" Style="{StaticResource Faint}" LineBreakMode="WordWrap" HorizontalTextAlignment="End" VerticalOptions="Center" AutomationProperties.IsInAccessibleTree="False" />
+                                                </Grid>
                                             </VerticalStackLayout>
-                                            <VerticalStackLayout IsVisible="{Binding SensorLayout}" Spacing="3"
+                                            <VerticalStackLayout IsVisible="{Binding SensorLayout}" Spacing="2"
                                                                  SemanticProperties.Description="{Binding SensorDescription}" AutomationProperties.IsInAccessibleTree="True">
-                                                <Label Text="{Binding Title}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
-                                                <Label Text="{Binding Value}" LineBreakMode="WordWrap" TextColor="{Binding Status, Converter={StaticResource StatusText}}" AutomationProperties.IsInAccessibleTree="False" />
-                                                <Label Text="{Binding Subtitle}" IsVisible="{Binding HasSubtitle}" Style="{StaticResource Caption}" AutomationProperties.IsInAccessibleTree="False" />
-                                                <Label Text="{Binding SensorStatusText}" AutomationProperties.IsInAccessibleTree="False" />
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                    <Label Text="{Binding Title}" FontFamily="BodySemibold" FontSize="13.5" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
+                                                    <Label Grid.Column="1" Text="{Binding Value}" FontFamily="BodySemibold" FontSize="13.5" TextColor="{Binding Status, Converter={StaticResource StatusText}}" VerticalOptions="Center" AutomationProperties.IsInAccessibleTree="False" />
+                                                </Grid>
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                    <Label Text="{Binding SensorCompactMeta}" IsVisible="{Binding HasSensorCompactMeta}" Style="{StaticResource Caption}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
+                                                    <Label Grid.Column="1" Text="{Binding SensorStatusText}" Style="{StaticResource Faint}" VerticalOptions="Center" AutomationProperties.IsInAccessibleTree="False" />
+                                                </Grid>
                                             </VerticalStackLayout>
-                                            <VerticalStackLayout IsVisible="{Binding AvailabilityLayout}" Spacing="3"
+                                            <VerticalStackLayout IsVisible="{Binding AvailabilityLayout}" Spacing="2"
                                                                  SemanticProperties.Description="{Binding ContentDescription}" AutomationProperties.IsInAccessibleTree="True">
-                                                <Label Text="{Binding Title}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
-                                                <Label Text="{Binding Value}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" TextColor="{Binding Status, Converter={StaticResource StatusText}}" />
-                                                <Label Text="{Binding Detail}" IsVisible="{Binding HasDetail}" Style="{StaticResource Caption}" AutomationProperties.IsInAccessibleTree="False" />
+                                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                    <Label Text="{Binding Title}" FontFamily="BodySemibold" FontSize="13.5" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
+                                                    <Label Grid.Column="1" Text="{Binding Value}" FontFamily="BodySemibold" FontSize="13.5" TextColor="{Binding Status, Converter={StaticResource StatusText}}" VerticalOptions="Center" AutomationProperties.IsInAccessibleTree="False" />
+                                                </Grid>
+                                                <Label Text="{Binding Detail}" IsVisible="{Binding HasDetail}" Style="{StaticResource Caption}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
                                             </VerticalStackLayout>
                                             <ProgressBar Progress="{Binding Bar}" IsVisible="{Binding HasBar}" HeightRequest="4"
                                                          ProgressColor="{Binding Status, Converter={StaticResource StatusColor}}" AutomationProperties.IsInAccessibleTree="False" />
@@ -308,12 +345,13 @@
                             <Label Style="{StaticResource Caption}" Text="{Binding TypeText}" FontSize="12"
                                    IsVisible="{Binding TypeText, Converter={StaticResource IsNotNull}}" />
 
-                            <!-- Desktop's actions, and "Open in" SSH / Telnet in whichever app handles the link. -->
-                            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="8" Margin="0,8,0,0">
-                                <controls:IconButton Icon="{x:Static controls:Icons.Rediscover}" Text="Rediscover" Command="{Binding RediscoverCommand}" />
-                                <controls:IconButton Grid.Column="1" Icon="{x:Static controls:Icons.Maintenance}" Text="Maintenance" Command="{Binding ScheduleMaintenanceCommand}" />
-                                <controls:IconButton Grid.Row="1" Icon="{x:Static controls:Icons.Ssh}" Text="SSH" Command="{Binding OpenSshCommand}" />
-                                <controls:IconButton Grid.Row="1" Grid.Column="1" Icon="{x:Static controls:Icons.Telnet}" Text="Telnet" Command="{Binding OpenTelnetCommand}" />
+                            <!-- Desktop's actions, and "Open in" SSH / Telnet in whichever app handles the link.
+                                 Compact 1x4 stacked strip on phones, horizontal 1x4 row from 520 pt (#790). -->
+                            <Grid x:Name="ActionGrid" ColumnDefinitions="*,*,*,*" ColumnSpacing="6" Margin="0,8,0,0">
+                                <controls:IconButton x:Name="RediscoverButton" Icon="{x:Static controls:Icons.Rediscover}" Text="Rediscover" IsStacked="True" Command="{Binding RediscoverCommand}" />
+                                <controls:IconButton x:Name="MaintenanceButton" Grid.Column="1" Icon="{x:Static controls:Icons.Maintenance}" Text="Maintenance" IsStacked="True" Command="{Binding ScheduleMaintenanceCommand}" />
+                                <controls:IconButton x:Name="SshButton" Grid.Column="2" Icon="{x:Static controls:Icons.Ssh}" Text="SSH" IsStacked="True" Command="{Binding OpenSshCommand}" />
+                                <controls:IconButton x:Name="TelnetButton" Grid.Column="3" Icon="{x:Static controls:Icons.Telnet}" Text="Telnet" IsStacked="True" Command="{Binding OpenTelnetCommand}" />
                             </Grid>
                             <!-- Maintenance is dimmed when the token isn't allowed it (#144): say why. -->
                             <Label Style="{StaticResource Caption}" Text="{Binding MaintenanceRefusedText}" Margin="0,6,0,0"
@@ -322,100 +360,110 @@
                     </Border>
 
                     <!-- ==================== Stat tiles ==================== -->
-                    <!-- Desktop's four, each with a dot in its colour; two across on a phone, four with room,
-                         never three and one (#347).
-                         The card's own padding, as every other card, and figures a step below
-                         the device's name so the name stays the page's heading (#344). -->
-                    <controls:CardGrid MinColumnWidth="150" MaxColumns="4" Gap="12" EvenRows="True">
-                        <Border Style="{StaticResource Card}"
+                    <!-- Compact separate tiles: 2x2 on narrow portrait phones, 1x4 from 504 pt
+                         (scaled by Dynamic Type so labels wrap without crowding the chevron) (#347, #790). -->
+                    <controls:CardGrid x:Name="QuickViewGrid" MinColumnWidth="120" MaxColumns="4" Gap="8" EvenRows="True">
+                        <Border Style="{StaticResource Card}" Padding="10,9" StrokeShape="RoundRectangle 12"
                                 SemanticProperties.Description="{Binding AvailabilityTileText, StringFormat='Availability 30 days, {0}'}">
                             <Border.GestureRecognizers>
                                 <TapGestureRecognizer Command="{Binding OpenTileCommand}" CommandParameter="Availability" />
                             </Border.GestureRecognizers>
-                            <VerticalStackLayout Spacing="4" AutomationProperties.ExcludedWithChildren="True">
-                                <HorizontalStackLayout Spacing="6">
-                                    <Ellipse WidthRequest="8" HeightRequest="8" VerticalOptions="Center" Fill="{Binding AvailabilityTileStatus, Converter={StaticResource StatusColor}}" />
-                                    <Label Style="{StaticResource Faint}" Text="Availability · 30 days" />
-                                </HorizontalStackLayout>
-                                <Label Text="{Binding AvailabilityTileText}" FontSize="20" FontFamily="BodySemibold" />
+                            <VerticalStackLayout Spacing="2" AutomationProperties.ExcludedWithChildren="True">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                                    <Ellipse WidthRequest="7" HeightRequest="7" VerticalOptions="Center" Fill="{Binding AvailabilityTileStatus, Converter={StaticResource StatusColor}}" />
+                                    <Label Grid.Column="1" Style="{StaticResource Faint}" Text="30d availability" LineBreakMode="WordWrap" VerticalOptions="Center" />
+                                    <shapes:Path Grid.Column="2" Data="M9 6L15 12L9 18" StrokeLineCap="Round" StrokeLineJoin="Round" StrokeThickness="1.6"
+                                                 WidthRequest="14" HeightRequest="14" Aspect="Uniform" VerticalOptions="Center"
+                                                 InputTransparent="True" AutomationProperties.IsInAccessibleTree="False"
+                                                 Stroke="{AppThemeBinding Light={StaticResource TextFaintLight}, Dark={StaticResource TextFaintDark}}" />
+                                </Grid>
+                                <Label Text="{Binding AvailabilityTileText}" FontSize="18" FontFamily="BodySemibold" />
                             </VerticalStackLayout>
                         </Border>
-                        <Border Style="{StaticResource Card}"
+                        <Border Style="{StaticResource Card}" Padding="10,9" StrokeShape="RoundRectangle 12"
                                 SemanticProperties.Description="{Binding UptimeText, StringFormat='Uptime, {0}'}">
-                            <VerticalStackLayout Spacing="4" AutomationProperties.ExcludedWithChildren="True">
-                                <HorizontalStackLayout Spacing="6">
-                                    <Ellipse WidthRequest="8" HeightRequest="8" VerticalOptions="Center" Fill="{StaticResource Primary}" />
-                                    <Label Style="{StaticResource Faint}" Text="Uptime" />
-                                </HorizontalStackLayout>
-                                <Label Text="{Binding UptimeText}" FontSize="20" FontFamily="BodySemibold" />
+                            <VerticalStackLayout Spacing="2" AutomationProperties.ExcludedWithChildren="True">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                                    <Ellipse WidthRequest="7" HeightRequest="7" VerticalOptions="Center" Fill="{StaticResource Primary}" />
+                                    <Label Grid.Column="1" Style="{StaticResource Faint}" Text="Uptime" LineBreakMode="WordWrap" VerticalOptions="Center" />
+                                </Grid>
+                                <Label Text="{Binding UptimeText}" FontSize="18" FontFamily="BodySemibold" />
                             </VerticalStackLayout>
                         </Border>
-                        <Border Style="{StaticResource Card}"
+                        <Border Style="{StaticResource Card}" Padding="10,9" StrokeShape="RoundRectangle 12"
                                 SemanticProperties.Description="{Binding PortsTileText, StringFormat='Ports up, {0}'}">
                             <Border.GestureRecognizers>
                                 <TapGestureRecognizer Command="{Binding OpenTileCommand}" CommandParameter="Ports" />
                             </Border.GestureRecognizers>
-                            <VerticalStackLayout Spacing="4" AutomationProperties.ExcludedWithChildren="True">
-                                <HorizontalStackLayout Spacing="6">
-                                    <Ellipse WidthRequest="8" HeightRequest="8" VerticalOptions="Center" Fill="{Binding PortsTileStatus, Converter={StaticResource StatusColor}}" />
-                                    <Label Style="{StaticResource Faint}" Text="Ports up" />
-                                </HorizontalStackLayout>
-                                <Label Text="{Binding PortsTileText}" FontSize="20" FontFamily="BodySemibold" />
+                            <VerticalStackLayout Spacing="2" AutomationProperties.ExcludedWithChildren="True">
+                                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6">
+                                    <Ellipse WidthRequest="7" HeightRequest="7" VerticalOptions="Center" Fill="{Binding PortsTileStatus, Converter={StaticResource StatusColor}}" />
+                                    <Label Grid.Column="1" Style="{StaticResource Faint}" Text="Ports up" LineBreakMode="WordWrap" VerticalOptions="Center" />
+                                    <shapes:Path Grid.Column="2" Data="M9 6L15 12L9 18" StrokeLineCap="Round" StrokeLineJoin="Round" StrokeThickness="1.6"
+                                                 WidthRequest="14" HeightRequest="14" Aspect="Uniform" VerticalOptions="Center"
+                                                 InputTransparent="True" AutomationProperties.IsInAccessibleTree="False"
+                                                 Stroke="{AppThemeBinding Light={StaticResource TextFaintLight}, Dark={StaticResource TextFaintDark}}" />
+                                </Grid>
+                                <Label Text="{Binding PortsTileText}" FontSize="18" FontFamily="BodySemibold" />
                             </VerticalStackLayout>
                         </Border>
-                        <Border Style="{StaticResource Card}"
+                        <Border Style="{StaticResource Card}" Padding="10,9" StrokeShape="RoundRectangle 12"
                                 SemanticProperties.Description="{Binding Alerts.Count, StringFormat='Active alerts, {0}'}">
-                            <VerticalStackLayout Spacing="4" AutomationProperties.ExcludedWithChildren="True">
-                                <HorizontalStackLayout Spacing="6">
-                                    <Ellipse WidthRequest="8" HeightRequest="8" VerticalOptions="Center" Fill="{Binding AlertsTileStatus, Converter={StaticResource StatusColor}}" />
-                                    <Label Style="{StaticResource Faint}" Text="Active alerts" />
-                                </HorizontalStackLayout>
-                                <Label Text="{Binding Alerts.Count}" FontSize="20" FontFamily="BodySemibold" />
+                            <VerticalStackLayout Spacing="2" AutomationProperties.ExcludedWithChildren="True">
+                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                                    <Ellipse WidthRequest="7" HeightRequest="7" VerticalOptions="Center" Fill="{Binding AlertsTileStatus, Converter={StaticResource StatusColor}}" />
+                                    <Label Grid.Column="1" Style="{StaticResource Faint}" Text="Active alerts" LineBreakMode="WordWrap" VerticalOptions="Center" />
+                                </Grid>
+                                <Label Text="{Binding Alerts.Count}" FontSize="18" FontFamily="BodySemibold" />
                             </VerticalStackLayout>
                         </Border>
                     </controls:CardGrid>
 
                     <!-- ==================== Device ==================== -->
-                    <!-- The details first and full width, as desktop's Device card. -->
-                    <Border Style="{StaticResource Card}">
-                        <VerticalStackLayout Spacing="8">
+                    <!-- Key facts first with a toggle for secondary metadata, and two columns on wide screens (#790). -->
+                    <Border Style="{StaticResource Card}" Padding="14,12">
+                        <VerticalStackLayout Spacing="4">
                             <Label Style="{StaticResource CardTitle}" Text="Device" />
-                            <!-- A line between every pair of rows, none above the first (#120).
-                                 The names' column follows the card's width (FitPropertyNames). -->
-                            <VerticalStackLayout x:Name="PropertyRows" BindableLayout.ItemsSource="{Binding Properties}" Spacing="8" controls:RowLines.Between="True">
+                            <controls:CardGrid x:Name="PropertyRows" MinColumnWidth="260" MaxColumns="2" Gap="0"
+                                               BindableLayout.ItemsSource="{Binding VisibleProperties}">
                                 <BindableLayout.ItemTemplate>
                                     <DataTemplate x:DataType="vm:DeviceProperty">
-                                        <VerticalStackLayout Spacing="8">
-                                        <controls:RowDivider />
-                                        <!-- Location and Groups tap through to the devices there, as desktop's Groups &amp; locations. -->
-                                        <Grid ColumnDefinitions="130,*" ColumnSpacing="12" MinimumHeightRequest="44"
-                                              SemanticProperties.Description="{Binding AccessibilityDescription}">
-                                            <Grid.GestureRecognizers>
-                                                <TapGestureRecognizer
-                                                    Command="{Binding OpenPropertyCommand, Source={RelativeSource AncestorType={x:Type vm:DeviceDetailViewModel}}, x:DataType=vm:DeviceDetailViewModel}"
-                                                    CommandParameter="{Binding .}" />
-                                            </Grid.GestureRecognizers>
-                                            <Label Style="{StaticResource Caption}" Text="{Binding Key}" VerticalOptions="Center" AutomationProperties.IsInAccessibleTree="False" />
-                                            <Label Grid.Column="1" Text="{Binding Value}" LineBreakMode="WordWrap" VerticalOptions="Center" AutomationProperties.IsInAccessibleTree="False">
-                                                <Label.Triggers>
-                                                    <DataTrigger TargetType="Label" Binding="{Binding IsLink}" Value="True">
-                                                        <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource PrimaryTextLight}, Dark={StaticResource PrimaryTextDark}}" />
-                                                    </DataTrigger>
-                                                </Label.Triggers>
-                                            </Label>
-                                        </Grid>
+                                        <VerticalStackLayout Spacing="0">
+                                            <controls:RowDivider />
+                                            <!-- Location and Groups tap through to the devices there, as desktop's Groups &amp; locations. -->
+                                            <Grid ColumnDefinitions="120,*" ColumnSpacing="10" MinimumHeightRequest="44" Padding="0,4"
+                                                  SemanticProperties.Description="{Binding AccessibilityDescription}">
+                                                <Grid.GestureRecognizers>
+                                                    <TapGestureRecognizer
+                                                        Command="{Binding OpenPropertyCommand, Source={RelativeSource AncestorType={x:Type vm:DeviceDetailViewModel}}, x:DataType=vm:DeviceDetailViewModel}"
+                                                        CommandParameter="{Binding .}" />
+                                                </Grid.GestureRecognizers>
+                                                <Label Style="{StaticResource Caption}" Text="{Binding Key}" VerticalOptions="Center" AutomationProperties.IsInAccessibleTree="False" />
+                                                <Label Grid.Column="1" Text="{Binding Value}" LineBreakMode="WordWrap" VerticalOptions="Center" AutomationProperties.IsInAccessibleTree="False">
+                                                    <Label.Triggers>
+                                                        <DataTrigger TargetType="Label" Binding="{Binding IsLink}" Value="True">
+                                                            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource PrimaryTextLight}, Dark={StaticResource PrimaryTextDark}}" />
+                                                        </DataTrigger>
+                                                    </Label.Triggers>
+                                                </Label>
+                                            </Grid>
                                         </VerticalStackLayout>
                                     </DataTemplate>
                                 </BindableLayout.ItemTemplate>
-                            </VerticalStackLayout>
+                            </controls:CardGrid>
+                            <BoxView Style="{StaticResource Divider}" IsVisible="{Binding HasHiddenProperties}" Margin="0,2,0,0" />
+                            <Button Style="{StaticResource LinkButton}" Text="{Binding MorePropertiesText}"
+                                    Command="{Binding ToggleAllPropertiesCommand}" IsVisible="{Binding HasHiddenProperties}"
+                                    HorizontalOptions="Fill" />
                         </VerticalStackLayout>
                     </Border>
 
                     <!-- ==================== Ping, alerts and sections ==================== -->
                     <!-- Ping and active alerts, then desktop's overview cards and its
-                         other sections: each loads behind the page, opens in full, and
-                         drops out if the device has nothing in it (#43, #44, #65, #69). -->
-                    <controls:CardGrid Gap="12" BindableLayout.ItemsSource="{Binding GridCards}"
+                         other sections: packed into shortest columns on wide screens and
+                         two columns from 612 pt (Duo inner portrait) (#43, #44, #65, #69, #791). -->
+                    <controls:CardGrid MinColumnWidth="300" Gap="12" PackColumns="True"
+                                       BindableLayout.ItemsSource="{Binding GridCards}"
                                        BindableLayout.ItemTemplateSelector="{StaticResource GridCardTemplates}" />
 
                     <Label Style="{StaticResource Caption}" Text="{Binding FreshnessText}" HorizontalOptions="Center"

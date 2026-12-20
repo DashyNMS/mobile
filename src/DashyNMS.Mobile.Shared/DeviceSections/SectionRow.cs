@@ -37,6 +37,9 @@ public sealed record SectionRow(string Title)
     /// <summary>States the existing severity in words while leaving neutral VRFs unclassified.</summary>
     public string? RoutingStatusText => Status == RowStatus.None ? null : HealthStatusText;
     public bool HasRoutingStatus => RoutingStatusText is not null;
+    /// <summary>Single-line protocol context for compact overview cards (#791).</summary>
+    public string RoutingCompactMeta => string.Join(" · ", new[] { RoutingKind, Subtitle, Detail }.Where(text => !string.IsNullOrWhiteSpace(text)));
+    public bool HasRoutingCompactMeta => !string.IsNullOrWhiteSpace(RoutingCompactMeta);
     /// <summary>Announces the complete facts and existing severity once, independently of colour.</summary>
     public string RoutingDescription => string.Join(", ", new[] { RoutingKind, RoutingTitleText, Subtitle, RoutingValueText, RoutingStatusText, Detail }
         .Where(text => !string.IsNullOrWhiteSpace(text)));
@@ -75,6 +78,68 @@ public sealed record SectionRow(string Title)
     public string NeighbourSummary => string.Join("\n", new[] { Title, Subtitle, Value, Detail }
         .Where(text => !string.IsNullOrWhiteSpace(text))
         .Concat(Fields.Select(f => f.Name + ": " + f.Value)));
+    /// <summary>Compact single-line link metadata (ports, hardware, speed, non-up port state) for overview cards (#791).</summary>
+    public string NeighbourCompactMeta
+    {
+        get
+        {
+            var localState = Fields.FirstOrDefault(f => string.Equals(f.Name, "Local port state", StringComparison.OrdinalIgnoreCase))?.Value;
+            var stateText = FormatNeighbourPortState(localState);
+            var speed = Fields.FirstOrDefault(f => string.Equals(f.Name, "Speed", StringComparison.OrdinalIgnoreCase))?.Value;
+            var speedText = IsReportedRate(speed) ? speed : null;
+            return string.Join(" · ", new[] { Subtitle, Detail, speedText, stateText }.Where(text => !string.IsNullOrWhiteSpace(text)));
+        }
+    }
+
+    private static string? FormatNeighbourPortState(string? localState)
+    {
+        if (string.IsNullOrWhiteSpace(localState) || string.Equals(localState, "Up", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        if (string.Equals(localState, "State unknown", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Port state unknown";
+        }
+
+        if (string.Equals(localState, "Not active", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Link not active";
+        }
+
+        return "Port " + localState;
+    }
+    public bool HasNeighbourCompactMeta => !string.IsNullOrWhiteSpace(NeighbourCompactMeta);
+    /// <summary>Compact traffic summary for neighbour overview cards, omitted when rates are unavailable (#791).</summary>
+    public string? NeighbourCompactTraffic
+    {
+        get
+        {
+            var trafficIn = Fields.FirstOrDefault(f => string.Equals(f.Name, "Traffic in", StringComparison.OrdinalIgnoreCase))?.Value;
+            var trafficOut = Fields.FirstOrDefault(f => string.Equals(f.Name, "Traffic out", StringComparison.OrdinalIgnoreCase))?.Value;
+            var hasIn = IsReportedRate(trafficIn);
+            var hasOut = IsReportedRate(trafficOut);
+            if (!hasIn && !hasOut)
+            {
+                return null;
+            }
+
+            return string.Join("  ", new[]
+            {
+                hasIn ? "↓ " + trafficIn : null,
+                hasOut ? "↑ " + trafficOut : null,
+            }.Where(text => text is not null));
+        }
+    }
+    public bool HasNeighbourCompactTraffic => !string.IsNullOrWhiteSpace(NeighbourCompactTraffic);
+
+    private static bool IsReportedRate(string? value) =>
+        !string.IsNullOrWhiteSpace(value)
+        && !string.Equals(value, "Unavailable", StringComparison.OrdinalIgnoreCase)
+        && !string.Equals(value, "Unknown", StringComparison.OrdinalIgnoreCase)
+        && !string.Equals(value, "Not shown", StringComparison.OrdinalIgnoreCase)
+        && value is not ("—" or "–");
     /// <summary>A graph node selects a card, including for an unmonitored neighbour.</summary>
     public string NeighbourGraphDescription => "Show neighbour card: " + NeighbourSummary;
     public string NeighbourAction => CanOpenNeighbour ? NeighbourSummary + "\nOpen neighbouring device" : NeighbourSummary;
@@ -140,6 +205,16 @@ public sealed record SectionRow(string Title)
     /// <summary>The overview's identity lines, unchanged by the compact card.</summary>
     public string PortOverviewIdentity { get; init; } = "";
     public string PortOverviewTraffic => "Traffic in: " + PortTrafficIn + "\nTraffic out: " + PortTrafficOut;
+    /// <summary>Single-line traffic readout for compact overview cards, omitted when neither rate is reported (#791).</summary>
+    public string? PortCompactTraffic =>
+        !IsReportedRate(PortTrafficIn) && !IsReportedRate(PortTrafficOut)
+            ? null
+            : string.Join("  ", new[]
+            {
+                IsReportedRate(PortTrafficIn) ? "↓ " + PortTrafficIn : null,
+                IsReportedRate(PortTrafficOut) ? "↑ " + PortTrafficOut : null,
+            }.Where(text => text is not null));
+    public bool HasPortCompactTraffic => !string.IsNullOrWhiteSpace(PortCompactTraffic);
     public string PortOverviewDescription => string.Join(", ", PortOverviewIdentity, PortVisualLabel, PortOverviewTraffic);
     public string PortActionDescription => PortFactsDescription + (LinkPortIfName is not null
         ? ", Open interface graphs" : ", Interface graphs unavailable: ifName not reported");
@@ -153,12 +228,17 @@ public sealed record SectionRow(string Title)
     public bool ResourceLayout { get; init; }
     public string? ResourceKind { get; init; }
     public string ResourceStatusText => Status == RowStatus.None ? "Reading unavailable" : HealthStatusText;
+    /// <summary>Compact secondary caption combining usage capacity and explicit status text (#791).</summary>
+    public string ResourceCompactDetail => string.Join(" · ", new[] { Subtitle, ResourceStatusText }.Where(text => !string.IsNullOrWhiteSpace(text)));
     public string ResourceDescription => string.Join(", ", new[] { Title, ResourceKind, Status == RowStatus.None && Value is "—" or "–" ? null : Value, Subtitle, ResourceStatusText }
         .Where(text => !string.IsNullOrWhiteSpace(text)));
     /// <summary>Only Device Sensors opts into wrapping, vertically ordered reading facts.</summary>
     public bool SensorLayout { get; init; }
     public string? SensorKind { get; init; }
     public string? SensorStatusText { get; init; }
+    /// <summary>Compact sensor type and limit caption for overview cards (#791).</summary>
+    public string SensorCompactMeta => string.Join(" · ", new[] { SensorKind, Subtitle }.Where(text => !string.IsNullOrWhiteSpace(text)));
+    public bool HasSensorCompactMeta => !string.IsNullOrWhiteSpace(SensorCompactMeta);
     public string SensorDescription => string.Join(", ", new[] { Title, SensorKind, Status == RowStatus.None && Value is "—" or "–" ? null : Value, Subtitle, SensorStatusText }
         .Where(text => !string.IsNullOrWhiteSpace(text)));
     /// <summary>Availability facts stack so dates and durations remain readable at large text sizes.</summary>
@@ -209,6 +289,9 @@ public sealed record SectionRow(string Title)
     /// <summary>Only inventory rows opt into complete wrapping facts.</summary>
     public bool InventoryLayout => InventoryIndex is not null;
     public bool InventoryClassVisible => InventoryLayout && HasValue;
+    /// <summary>Compact inventory metadata line for overview cards (#791).</summary>
+    public string InventoryCompactMeta => string.Join(" · ", new[] { Subtitle, Detail }.Where(text => !string.IsNullOrWhiteSpace(text)));
+    public bool HasInventoryCompactMeta => !string.IsNullOrWhiteSpace(InventoryCompactMeta);
     public string InventoryDescription => string.Join(", ", new[] { Title, Value, Subtitle, Detail }
         .Where(text => !string.IsNullOrWhiteSpace(text)));
     public bool IsInventoryPort { get; init; }

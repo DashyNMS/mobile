@@ -43,8 +43,11 @@ public partial class DeviceDetailView : ContentView
 		Scroller.SafeAreaEdges = none;
 		Column.SafeAreaEdges = none;
 #endif
+		ActionGrid.SizeChanged += (_, _) => FitActions();
+		QuickViewGrid.SizeChanged += (_, _) => FitQuickView();
 		PropertyRows.SizeChanged += (_, _) => FitPropertyNames();
 		PropertyRows.ChildAdded += (_, _) => FitPropertyNames();
+		PropertyRows.ChildRemoved += (_, _) => FitPropertyNames();
 	}
 
 	public DeviceDetailViewModel ViewModel { get; }
@@ -84,11 +87,83 @@ public partial class DeviceDetailView : ContentView
 #endif
 	}
 
+	private static double CurrentFontScale()
+	{
+		double scale = 1;
+#if IOS
+		using var font = UIKit.UIFont.PreferredBody;
+		scale = font.PointSize / 17d;
+#elif ANDROID
+		scale = Android.App.Application.Context.Resources?.Configuration?.FontScale ?? 1;
+#endif
+		return double.IsFinite(scale) && scale > 1 ? scale : 1;
+	}
+
+	/// <summary>Scales quick-view tile track width with Dynamic Type so labels wrap without crowding chevrons (#790).</summary>
+	private void FitQuickView()
+	{
+		var minWidth = Math.Round(DeviceDetailLayout.QuickViewMinColumnWidth * CurrentFontScale());
+		if (Math.Abs(QuickViewGrid.MinColumnWidth - minWidth) > 0.5)
+		{
+			QuickViewGrid.MinColumnWidth = minWidth;
+		}
+	}
+
 	/// <summary>
-	/// Sizes the Device card's names column to about a third of the card,
-	/// within limits: a fixed 130 left a small phone's values a narrow strip
-	/// to wrap in, and a tablet's a long way from their names (#344). Every
-	/// row gets the same width, so the values still line up.
+	/// Adapts the four header actions between compact stacked 1x4, horizontal 1x4
+	/// from 520 pt, and 2x2 reflow at large Dynamic Type sizes (#790).
+	/// </summary>
+	private void FitActions()
+	{
+		if (ActionGrid.Width <= 0)
+		{
+			return;
+		}
+
+		var scale = CurrentFontScale();
+		var columns = DeviceDetailLayout.ActionColumns(ActionGrid.Width, scale);
+		var horizontal = DeviceDetailLayout.UseHorizontalActions(ActionGrid.Width, scale);
+		var stacked = columns == 4 && !horizontal;
+
+		if (columns == 2)
+		{
+			ActionGrid.ColumnDefinitions = [new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star)];
+			ActionGrid.RowDefinitions = [new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto)];
+			ActionGrid.RowSpacing = 6;
+			Grid.SetRow(RediscoverButton, 0);
+			Grid.SetColumn(RediscoverButton, 0);
+			Grid.SetRow(MaintenanceButton, 0);
+			Grid.SetColumn(MaintenanceButton, 1);
+			Grid.SetRow(SshButton, 1);
+			Grid.SetColumn(SshButton, 0);
+			Grid.SetRow(TelnetButton, 1);
+			Grid.SetColumn(TelnetButton, 1);
+		}
+		else
+		{
+			ActionGrid.ColumnDefinitions = [new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star)];
+			ActionGrid.RowDefinitions = [new RowDefinition(GridLength.Auto)];
+			ActionGrid.RowSpacing = 0;
+			Grid.SetRow(RediscoverButton, 0);
+			Grid.SetColumn(RediscoverButton, 0);
+			Grid.SetRow(MaintenanceButton, 0);
+			Grid.SetColumn(MaintenanceButton, 1);
+			Grid.SetRow(SshButton, 0);
+			Grid.SetColumn(SshButton, 2);
+			Grid.SetRow(TelnetButton, 0);
+			Grid.SetColumn(TelnetButton, 3);
+		}
+
+		RediscoverButton.IsStacked = stacked;
+		MaintenanceButton.IsStacked = stacked;
+		MaintenanceButton.Text = stacked ? "Maintain" : "Maintenance";
+		SshButton.IsStacked = stacked;
+		TelnetButton.IsStacked = stacked;
+	}
+
+	/// <summary>
+	/// Sizes the Device card's names column proportionally to each property track
+	/// and shows hairlines below the first row in both 1-column and 2-column layouts (#344, #790).
 	/// </summary>
 	private void FitPropertyNames()
 	{
@@ -97,13 +172,26 @@ public partial class DeviceDetailView : ContentView
 			return;
 		}
 
-		var names = new GridLength(Math.Clamp(Math.Round(PropertyRows.Width * 0.36), 96, 160));
-		foreach (var row in PropertyRows.Children.OfType<VerticalStackLayout>().SelectMany(r => r.Children.OfType<Grid>()))
+		var columns = DeviceDetailLayout.PropertyColumns(PropertyRows.Width + 28);
+		PropertyRows.MaxColumns = columns;
+		var trackWidth = columns > 1 ? PropertyRows.Width / columns : PropertyRows.Width;
+		var names = new GridLength(Math.Clamp(Math.Round(trackWidth * 0.38), 96, 150));
+		var index = 0;
+		foreach (var item in PropertyRows.Children.OfType<VerticalStackLayout>())
 		{
-			if (row.ColumnDefinitions.Count > 0 && row.ColumnDefinitions[0].Width != names)
+			item.Margin = columns > 1 && index % 2 == 0 ? new Thickness(0, 0, 12, 0) : Thickness.Zero;
+			if (item.Children.FirstOrDefault() is Controls.RowDivider divider)
+			{
+				divider.IsVisible = index >= columns;
+			}
+
+			if (item.Children.OfType<Grid>().FirstOrDefault() is { ColumnDefinitions.Count: > 0 } row
+				&& row.ColumnDefinitions[0].Width != names)
 			{
 				row.ColumnDefinitions[0].Width = names;
 			}
+
+			index++;
 		}
 	}
 
