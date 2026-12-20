@@ -57,13 +57,13 @@ public static partial class GraphHtml
     }
 
     /// <summary>A graph already restyled (the Graphs page's, its series chosen), as a page.</summary>
-    public static string Page(string svg, bool dark)
+    public static string Page(string svg, bool dark, string? background = null)
     {
         ArgumentNullException.ThrowIfNull(svg);
         GraphImages.ThrowIfDenied(svg);
 
         var image = Convert.ToBase64String(Encoding.UTF8.GetBytes(WithNamespace(MakeScalable(svg))));
-        var background = dark ? "#11141A" : "#FFFFFF";
+        var fill = background ?? (dark ? "#11141A" : "#FFFFFF");
 
         return $$"""
             <!DOCTYPE html>
@@ -71,7 +71,7 @@ public static partial class GraphHtml
             <meta http-equiv="Content-Security-Policy" content="{{ContentSecurityPolicy}}">
             <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
             <style>
-              html, body { margin: 0; padding: 0; background: {{background}}; touch-action: none; user-select: none; -webkit-user-select: none; overflow: hidden; }
+              html, body { margin: 0; padding: 0; background: {{fill}}; touch-action: none; user-select: none; -webkit-user-select: none; overflow: hidden; }
               img { display: block; width: 100%; height: auto; pointer-events: none; -webkit-user-drag: none; }
             </style>
             </head><body><img alt="" src="data:image/svg+xml;base64,{{image}}"></body></html>
