@@ -14,6 +14,8 @@ Vulnerability checks are off by default. Open **More → Vulnerabilities** (you 
 
 Tap **Enable vulnerability checks** to start, or **Not now** to keep checks off.
 
+While a scan or manual refresh is running, both **Vulnerabilities** and **Device Details → Vulnerabilities** display a live progress counter reporting how many distinct firmware versions have been checked and which product/version or CISA KEV phase is active.
+
 ## Filter, inspect and export
 
 - **Severity tiles:** Tap **Critical**, **High**, **Medium** or **Low** at the top to include or exclude each severity.

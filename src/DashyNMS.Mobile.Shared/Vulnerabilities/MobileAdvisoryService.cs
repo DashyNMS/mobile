@@ -30,6 +30,11 @@ public interface IAdvisoryBackend : IDisposable
     void UpdateVisibleDevices(IEnumerable<Device> devices, bool isComplete);
 
     Task<ImmutableArray<AdvisoryKey>> RefreshAsync(bool manual = false, CancellationToken cancellationToken = default);
+
+    Task<ImmutableArray<AdvisoryKey>> RefreshAsync(
+        bool manual,
+        IProgress<AdvisoryRefreshProgress>? progress,
+        CancellationToken cancellationToken = default) => RefreshAsync(manual, cancellationToken);
 }
 
 /// <summary>Creates an account- and connection-scoped advisory backend.</summary>
@@ -112,6 +117,12 @@ internal sealed class CoreAdvisoryBackend : IAdvisoryBackend
     public Task<ImmutableArray<AdvisoryKey>> RefreshAsync(bool manual = false, CancellationToken cancellationToken = default) =>
         _inner.RefreshAsync(manual, cancellationToken);
 
+    public Task<ImmutableArray<AdvisoryKey>> RefreshAsync(
+        bool manual,
+        IProgress<AdvisoryRefreshProgress>? progress,
+        CancellationToken cancellationToken = default) =>
+        _inner.RefreshAsync(manual, progress, cancellationToken);
+
     public void Dispose() => _inner.Dispose();
 }
 
@@ -132,8 +143,7 @@ internal sealed class DemoAdvisoryBackend : IAdvisoryBackend
     public void EnableAfterDisclosure()
     {
         _enabled = true;
-        _lastSuccess = DateTimeOffset.UtcNow;
-        RebuildSnapshot();
+        _snapshot = _snapshot with { Enabled = true };
     }
 
     public void Disable()
@@ -149,23 +159,63 @@ internal sealed class DemoAdvisoryBackend : IAdvisoryBackend
     {
         _devices.Clear();
         _devices.AddRange(devices);
-        if (_enabled)
+        if (_enabled && _lastSuccess is not null)
         {
             RebuildSnapshot();
         }
     }
 
-    public Task<ImmutableArray<AdvisoryKey>> RefreshAsync(bool manual = false, CancellationToken cancellationToken = default)
+    public Task<ImmutableArray<AdvisoryKey>> RefreshAsync(bool manual = false, CancellationToken cancellationToken = default) =>
+        RefreshAsync(manual, null, cancellationToken);
+
+    public async Task<ImmutableArray<AdvisoryKey>> RefreshAsync(
+        bool manual,
+        IProgress<AdvisoryRefreshProgress>? progress,
+        CancellationToken cancellationToken = default)
     {
         if (!_enabled)
         {
-            return Task.FromResult(ImmutableArray<AdvisoryKey>.Empty);
+            return ImmutableArray<AdvisoryKey>.Empty;
+        }
+
+        if (progress is not null)
+        {
+            var targets = _devices
+                .Select(d => (Os: (d.Os ?? string.Empty).Trim().ToLowerInvariant(), Version: (d.Version ?? string.Empty).Trim()))
+                .Where(x => !string.IsNullOrWhiteSpace(x.Version) && x.Os is "iosxe" or "ios" or "fortigate" or "fortios" or "pfsense" or "procurve" or "arubaos" or "arubaos-cx" or "junos")
+                .Select(x => (Product: DemoProductName(x.Os), x.Version))
+                .Distinct()
+                .ToList();
+
+            for (var i = 0; i < targets.Count; i++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                progress.Report(new AdvisoryRefreshProgress(i, targets.Count, AdvisoryRefreshPhase.FirmwareLookup, targets[i].Product, targets[i].Version));
+                await Task.Delay(350, cancellationToken).ConfigureAwait(false);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            progress.Report(new AdvisoryRefreshProgress(targets.Count, targets.Count, AdvisoryRefreshPhase.KevCatalogue));
+            await Task.Delay(350, cancellationToken).ConfigureAwait(false);
         }
 
         _lastSuccess = DateTimeOffset.UtcNow;
         RebuildSnapshot();
-        return Task.FromResult(ImmutableArray<AdvisoryKey>.Empty);
+        return ImmutableArray<AdvisoryKey>.Empty;
     }
+
+    private static string DemoProductName(string os) => os switch
+    {
+        "iosxe" => "cisco/ios_xe",
+        "ios" => "cisco/ios",
+        "fortigate" or "fortios" => "fortinet/fortios",
+        "pfsense" => "netgate/pfsense",
+        "procurve" => "hpe/arubaos-switch",
+        "arubaos" => "aruba/arubaos",
+        "arubaos-cx" => "hpe/arubaos-cx",
+        "junos" => "juniper/junos",
+        _ => os,
+    };
 
     public void Dispose()
     {
@@ -608,7 +658,23 @@ public sealed class MobileAdvisoryService : IMobileAdvisoryService
                 }
             }
 
-            newMatches = await backend.RefreshAsync(manual, linkedToken).ConfigureAwait(false);
+            var progress = new InlineProgress<AdvisoryRefreshProgress>(update =>
+            {
+                var formatted = FormatRefreshProgress(update);
+                lock (_gate)
+                {
+                    if (!ReferenceEquals(_refreshCts, localCts))
+                    {
+                        return;
+                    }
+
+                    _progressText = formatted;
+                }
+
+                RaiseChanged();
+            });
+
+            newMatches = await backend.RefreshAsync(manual, progress, linkedToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
@@ -840,4 +906,34 @@ public sealed class MobileAdvisoryService : IMobileAdvisoryService
     }
 
     private void RaiseChanged() => Changed?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>Formats Core's <see cref="AdvisoryRefreshProgress"/> into a user-facing progress line (#796).</summary>
+    internal static string FormatRefreshProgress(AdvisoryRefreshProgress progress)
+    {
+        if (progress.Phase == AdvisoryRefreshPhase.KevCatalogue)
+        {
+            return progress.Total > 0
+                ? $"Checking CISA KEV catalogue ({progress.Total} of {progress.Total} firmware checked)…"
+                : "Checking CISA KEV catalogue…";
+        }
+
+        if (progress.Total <= 0)
+        {
+            return "Checking NVD firmware advisories…";
+        }
+
+        var current = Math.Clamp(progress.Completed + 1, 1, progress.Total);
+        var target = (string.IsNullOrWhiteSpace(progress.CurrentProduct), string.IsNullOrWhiteSpace(progress.CurrentVersion)) switch
+        {
+            (false, false) => $" ({progress.CurrentProduct} {progress.CurrentVersion})",
+            (false, true) => $" ({progress.CurrentProduct})",
+            _ => string.Empty,
+        };
+        return $"Checking firmware {current} of {progress.Total}{target}…";
+    }
+
+    private sealed class InlineProgress<T>(Action<T> onReport) : IProgress<T>
+    {
+        public void Report(T value) => onReport(value);
+    }
 }

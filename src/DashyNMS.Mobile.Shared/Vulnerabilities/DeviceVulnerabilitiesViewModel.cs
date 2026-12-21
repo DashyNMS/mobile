@@ -40,6 +40,7 @@ public sealed partial class DeviceVulnerabilitiesViewModel : ViewModelBase, IDis
     private readonly SynchronizationContext? _context;
     private int _deviceId;
     private string? _highlightCveId;
+    private bool _hasDeviceResult;
     private bool _disposed;
 
     public DeviceVulnerabilitiesViewModel(
@@ -105,6 +106,7 @@ public sealed partial class DeviceVulnerabilitiesViewModel : ViewModelBase, IDis
     public bool IsRefreshing => _advisories.IsRefreshing;
     public string? ProgressText => _advisories.ProgressText;
     public bool HasProgress => !string.IsNullOrWhiteSpace(ProgressText);
+    public bool ShowRefreshProgress => HasProgress && _hasDeviceResult;
     public bool HasFindings => Findings.Count > 0;
     public bool CanExportCsv => IsEnabled && Findings.Count > 0;
 
@@ -264,6 +266,7 @@ public sealed partial class DeviceVulnerabilitiesViewModel : ViewModelBase, IDis
             : string.IsNullOrWhiteSpace(osKey) ? version : $"{osKey} {version}";
 
         var result = _deviceId > 0 ? _advisories.GetDeviceResult(_deviceId) : null;
+        _hasDeviceResult = result is not null;
         IsStale = result is { IsCurrent: false };
         IsUnsupported = result?.Status == DeviceAdvisoryStatus.UnsupportedProduct;
 
@@ -278,7 +281,9 @@ public sealed partial class DeviceVulnerabilitiesViewModel : ViewModelBase, IDis
             Findings.Clear();
             StatusHeadline = IsRefreshing ? "Checking firmware…" : "Not assessed yet";
             StatusDetail = IsRefreshing
-                ? "Comparing this device's firmware against NVD and CISA KEV."
+                ? (!string.IsNullOrWhiteSpace(ProgressText)
+                    ? ProgressText!
+                    : "Comparing this device's firmware against NVD and CISA KEV.")
                 : "Pull to refresh to check this device's firmware.";
         }
         else
@@ -333,6 +338,7 @@ public sealed partial class DeviceVulnerabilitiesViewModel : ViewModelBase, IDis
         OnPropertyChanged(nameof(IsRefreshing));
         OnPropertyChanged(nameof(ProgressText));
         OnPropertyChanged(nameof(HasProgress));
+        OnPropertyChanged(nameof(ShowRefreshProgress));
         OnPropertyChanged(nameof(HasFindings));
         OnPropertyChanged(nameof(CanExportCsv));
         OnPropertyChanged(nameof(Subtitle));

@@ -116,8 +116,10 @@ public sealed partial class VulnerabilitiesViewModel : ViewModelBase, IRefreshab
     public bool ShowConsentCard => !IsEnabled;
     public bool ShowEnabledWorkspace => IsEnabled;
     public bool IsRefreshing => _advisories.IsRefreshing;
+    public override bool IsLoadingFirstTime => IsRefreshing && !HasLoadedSnapshot;
     public string? ProgressText => _advisories.ProgressText;
     public bool HasProgress => !string.IsNullOrWhiteSpace(ProgressText);
+    public bool ShowRefreshProgress => HasProgress && HasLoadedSnapshot;
 
     [ObservableProperty]
     private bool _wasDeclined;
@@ -262,7 +264,7 @@ public sealed partial class VulnerabilitiesViewModel : ViewModelBase, IRefreshab
         {
             if (!HasLoadedSnapshot)
             {
-                return IsRefreshing ? "Checking firmware…" : string.Empty;
+                return string.Empty;
             }
 
             var devicesWord = AffectedDeviceCount == 1 ? "affected device" : "affected devices";
@@ -335,7 +337,7 @@ public sealed partial class VulnerabilitiesViewModel : ViewModelBase, IRefreshab
 
             if (IsRefreshing && !HasLoadedSnapshot)
             {
-                return "Checking firmware against NVD and CISA KEV…";
+                return string.Empty;
             }
 
             if (HasActiveFilters)
@@ -910,8 +912,10 @@ public sealed partial class VulnerabilitiesViewModel : ViewModelBase, IRefreshab
         OnPropertyChanged(nameof(ShowConsentCard));
         OnPropertyChanged(nameof(ShowEnabledWorkspace));
         OnPropertyChanged(nameof(IsRefreshing));
+        OnPropertyChanged(nameof(IsLoadingFirstTime));
         OnPropertyChanged(nameof(ProgressText));
         OnPropertyChanged(nameof(HasProgress));
+        OnPropertyChanged(nameof(ShowRefreshProgress));
         OnPropertyChanged(nameof(HasLoadedSnapshot));
         OnPropertyChanged(nameof(FreshnessNote));
     }

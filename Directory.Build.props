@@ -20,10 +20,10 @@
     <NeutralLanguage>en-GB</NeutralLanguage>
     <!-- Both from GitHub Packages (see nuget.config).
          Shared stays on DashyNMS/mcp's 2.0.0 release (commit 7bbe066);
-         Core is bumped to 2.1.0-edge.33 for additive firmware advisory,
-         notification baseline and vulnerability definitions APIs
-         (DashyNMS/core#153, #154, #165). -->
-    <DashyNMSCoreVersion>2.1.0-edge.33</DashyNMSCoreVersion>
+         Core is bumped to 2.1.0-edge.34 for additive firmware advisory,
+         notification baseline, vulnerability definitions and refresh progress
+         APIs (DashyNMS/core#153, #154, #165, DashyNMS/mobile#796). -->
+    <DashyNMSCoreVersion>2.1.0-edge.34</DashyNMSCoreVersion>
     <DashyNMSSharedVersion>2.0.0</DashyNMSSharedVersion>
   </PropertyGroup>
 

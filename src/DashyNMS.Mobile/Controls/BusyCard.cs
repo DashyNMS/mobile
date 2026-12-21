@@ -14,8 +14,13 @@ public sealed class BusyCard : Border
         nameof(Text), typeof(string), typeof(BusyCard), "Loading…",
         propertyChanged: (view, _, value) => ((BusyCard)view).OnTextChanged((string)value));
 
+    public static readonly BindableProperty DetailProperty = BindableProperty.Create(
+        nameof(Detail), typeof(string), typeof(BusyCard), null,
+        propertyChanged: (view, _, value) => ((BusyCard)view).OnDetailChanged((string?)value));
+
     private readonly HeartbeatLogo _logo = new() { WidthRequest = 40, HeightRequest = 40, HorizontalOptions = LayoutOptions.Center };
-    private readonly Label _label = new() { HorizontalOptions = LayoutOptions.Center, HorizontalTextAlignment = TextAlignment.Center };
+    private readonly Label _label = new() { HorizontalOptions = LayoutOptions.Center, HorizontalTextAlignment = TextAlignment.Center, LineBreakMode = LineBreakMode.WordWrap };
+    private readonly Label _detail = new() { HorizontalOptions = LayoutOptions.Center, HorizontalTextAlignment = TextAlignment.Center, LineBreakMode = LineBreakMode.WordWrap, IsVisible = false };
 
     public BusyCard()
     {
@@ -29,6 +34,11 @@ public sealed class BusyCard : Border
             _label.Style = captionStyle;
         }
 
+        if (Application.Current?.Resources.TryGetValue("Faint", out var faint) == true && faint is Style faintStyle)
+        {
+            _detail.Style = faintStyle;
+        }
+
         Padding = new Thickness(20, 16);
         HorizontalOptions = LayoutOptions.Center;
         VerticalOptions = LayoutOptions.Center;
@@ -37,8 +47,8 @@ public sealed class BusyCard : Border
 
         // It beats while it shows.
         _logo.SetBinding(HeartbeatLogo.IsBeatingProperty, new Binding(nameof(IsVisible), source: this));
-        Content = new VerticalStackLayout { Spacing = 10, Children = { _logo, _label } };
-        SemanticProperties.SetDescription(this, Text);
+        Content = new VerticalStackLayout { Spacing = 8, Children = { _logo, _label, _detail } };
+        UpdateAccessibleDescription();
     }
 
     public string Text
@@ -47,9 +57,28 @@ public sealed class BusyCard : Border
         set => SetValue(TextProperty, value);
     }
 
+    public string? Detail
+    {
+        get => (string?)GetValue(DetailProperty);
+        set => SetValue(DetailProperty, value);
+    }
+
     private void OnTextChanged(string text)
     {
         _label.Text = text;
-        SemanticProperties.SetDescription(this, text);
+        UpdateAccessibleDescription();
+    }
+
+    private void OnDetailChanged(string? detail)
+    {
+        _detail.Text = detail;
+        _detail.IsVisible = !string.IsNullOrWhiteSpace(detail);
+        UpdateAccessibleDescription();
+    }
+
+    private void UpdateAccessibleDescription()
+    {
+        var description = string.IsNullOrWhiteSpace(Detail) ? Text : $"{Text} {Detail}";
+        SemanticProperties.SetDescription(this, description);
     }
 }

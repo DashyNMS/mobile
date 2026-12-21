@@ -63,7 +63,8 @@
             <VerticalStackLayout x:Name="Notices" Grid.Row="2" Padding="16,0,16,0"
                                  IsVisible="{Binding ShowEnabledWorkspace}" SafeAreaEdges="None">
                 <Label Style="{StaticResource Error}" Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}" />
-                <Label Style="{StaticResource Caption}" Text="{Binding ProgressText}" IsVisible="{Binding HasProgress}" Margin="4,0,4,6" />
+                <Label Style="{StaticResource Caption}" Text="{Binding ProgressText}" IsVisible="{Binding ShowRefreshProgress}"
+                       LineBreakMode="WordWrap" Margin="0,0,0,6" />
             </VerticalStackLayout>
 
             <!-- 2x2 severity tiles mirroring DevicesPage's StatusFilterBar. -->
@@ -97,7 +98,8 @@
                         Padding="8,0" MinimumHeightRequest="44" MinimumWidthRequest="44" VerticalOptions="Center" />
             </Grid>
 
-            <controls:BusyCard x:Name="Busy" Grid.Row="5" ZIndex="1" IsVisible="False" />
+            <controls:BusyCard x:Name="Busy" Grid.Row="5" ZIndex="1" Margin="16,0"
+                               Detail="{Binding ProgressText}" IsVisible="False" />
 
             <Border x:Name="ListCard" Grid.Row="5" Grid.RowSpan="2"
                     Style="{OnPlatform iOS={StaticResource OpenListCard}, Default={StaticResource ListCard}}"
