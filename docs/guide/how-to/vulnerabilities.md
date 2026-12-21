@@ -12,7 +12,7 @@ Vulnerability checks are off by default. Open **More → Vulnerabilities** (you 
 - Device names, IP addresses, locations and LibreNMS API tokens never leave your device. Matching runs locally against cached NVD and KEV data.
 - Consent applies only to vulnerability checks for the active LibreNMS connection. Cached results stay scoped to that account and server, and disabling clears them immediately.
 
-Tap **Enable vulnerability checks** to start, or **Not now** to keep checks off.
+Tap **Enable vulnerability checks** to start, or **Not now** to keep checks off. If checks can't be turned on, an error appears under the buttons and checks stay off. Try again, or share diagnostics from **Settings** if it keeps happening.
 
 While a scan or manual refresh is running, both **Vulnerabilities** and **Device Details → Vulnerabilities** display a live progress counter reporting how many distinct firmware versions have been checked and which product/version or CISA KEV phase is active.
 

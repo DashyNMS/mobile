@@ -24,6 +24,7 @@
                         <Label Style="{StaticResource Caption}" Text="{Binding ScopeDisclosureText}" LineBreakMode="WordWrap" />
                         <Button Text="Enable vulnerability checks" Command="{Binding EnableCommand}" Margin="0,4,0,0" />
                         <Button Style="{StaticResource SecondaryButton}" Text="Not now" Command="{Binding DeclineCommand}" />
+                        <Label Style="{StaticResource Error}" Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}" LineBreakMode="WordWrap" />
                         <Label Style="{StaticResource Caption}" IsVisible="{Binding WasDeclined}"
                                Text="Vulnerability checks remain off. No requests have been sent to NVD or CISA." LineBreakMode="WordWrap" />
                     </VerticalStackLayout>
