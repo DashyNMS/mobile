@@ -133,35 +133,54 @@ internal sealed class CoreAdvisoryBackend : IAdvisoryBackend
 /// </summary>
 internal sealed class DemoAdvisoryBackend : IAdvisoryBackend
 {
+    private readonly object _gate = new();
     private readonly List<Device> _devices = [];
     private bool _enabled;
     private DateTimeOffset? _lastSuccess;
     private AdvisorySnapshot _snapshot = CreateDisabledSnapshot();
 
-    public AdvisorySnapshot Snapshot => _snapshot;
+    public AdvisorySnapshot Snapshot
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _snapshot;
+            }
+        }
+    }
 
     public void EnableAfterDisclosure()
     {
-        _enabled = true;
-        _snapshot = _snapshot with { Enabled = true };
+        lock (_gate)
+        {
+            _enabled = true;
+            _snapshot = _snapshot with { Enabled = true };
+        }
     }
 
     public void Disable()
     {
-        _enabled = false;
-        _lastSuccess = null;
-        _snapshot = CreateDisabledSnapshot();
+        lock (_gate)
+        {
+            _enabled = false;
+            _lastSuccess = null;
+            _snapshot = CreateDisabledSnapshot();
+        }
     }
 
     public void SignOut() => Disable();
 
     public void UpdateVisibleDevices(IEnumerable<Device> devices, bool isComplete)
     {
-        _devices.Clear();
-        _devices.AddRange(devices);
-        if (_enabled && _lastSuccess is not null)
+        lock (_gate)
         {
-            RebuildSnapshot();
+            _devices.Clear();
+            _devices.AddRange(devices);
+            if (_enabled && _lastSuccess is not null)
+            {
+                RebuildSnapshotLocked();
+            }
         }
     }
 
@@ -173,20 +192,24 @@ internal sealed class DemoAdvisoryBackend : IAdvisoryBackend
         IProgress<AdvisoryRefreshProgress>? progress,
         CancellationToken cancellationToken = default)
     {
-        if (!_enabled)
+        List<(string Product, string Version)> targets;
+        lock (_gate)
         {
-            return ImmutableArray<AdvisoryKey>.Empty;
-        }
+            if (!_enabled)
+            {
+                return ImmutableArray<AdvisoryKey>.Empty;
+            }
 
-        if (progress is not null)
-        {
-            var targets = _devices
+            targets = _devices
                 .Select(d => (Os: (d.Os ?? string.Empty).Trim().ToLowerInvariant(), Version: (d.Version ?? string.Empty).Trim()))
                 .Where(x => !string.IsNullOrWhiteSpace(x.Version) && x.Os is "iosxe" or "ios" or "fortigate" or "fortios" or "pfsense" or "procurve" or "arubaos" or "arubaos-cx" or "junos")
                 .Select(x => (Product: DemoProductName(x.Os), x.Version))
                 .Distinct()
                 .ToList();
+        }
 
+        if (progress is not null)
+        {
             for (var i = 0; i < targets.Count; i++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -199,8 +222,17 @@ internal sealed class DemoAdvisoryBackend : IAdvisoryBackend
             await Task.Delay(350, cancellationToken).ConfigureAwait(false);
         }
 
-        _lastSuccess = DateTimeOffset.UtcNow;
-        RebuildSnapshot();
+        lock (_gate)
+        {
+            if (!_enabled || cancellationToken.IsCancellationRequested)
+            {
+                return ImmutableArray<AdvisoryKey>.Empty;
+            }
+
+            _lastSuccess = DateTimeOffset.UtcNow;
+            RebuildSnapshotLocked();
+        }
+
         return ImmutableArray<AdvisoryKey>.Empty;
     }
 
@@ -225,7 +257,7 @@ internal sealed class DemoAdvisoryBackend : IAdvisoryBackend
         new(false, false, null, null, null, null, false, ImmutableArray<DeviceAdvisoryResult>.Empty,
             new VulnerabilityDefinitionsMetadata("demo-2026.12", VulnerabilityDefinitionSource.Bundled, DateTimeOffset.UtcNow, 18, false, DateTimeOffset.UtcNow, "Bundled demo definitions"));
 
-    private void RebuildSnapshot()
+    private void RebuildSnapshotLocked()
     {
         var now = _lastSuccess ?? DateTimeOffset.UtcNow;
         var results = ImmutableArray.CreateBuilder<DeviceAdvisoryResult>();
@@ -663,7 +695,10 @@ public sealed class MobileAdvisoryService : IMobileAdvisoryService
                 var formatted = FormatRefreshProgress(update);
                 lock (_gate)
                 {
-                    if (!ReferenceEquals(_refreshCts, localCts))
+                    if (_disposed
+                        || !ReferenceEquals(_refreshCts, localCts)
+                        || !_isRefreshing
+                        || linkedToken.IsCancellationRequested)
                     {
                         return;
                     }

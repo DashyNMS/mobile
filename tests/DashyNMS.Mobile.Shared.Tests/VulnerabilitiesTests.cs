@@ -609,6 +609,16 @@ public sealed class VulnerabilitiesTests
 
         Assert.False(fleetVm.ShowRefreshProgress);
         Assert.False(deviceVm.ShowRefreshProgress);
+
+        // Progress reports arriving after Disable() must be ignored so stale progress text is never published.
+        backend.ResetForNextRefresh();
+        var cancelledRefresh = service.RefreshAsync(manual: true);
+        await backend.RefreshStarted.Task;
+        service.Disable();
+        backend.Report(new AdvisoryRefreshProgress(1, 4, AdvisoryRefreshPhase.FirmwareLookup, "cisco/ios_xe", "17.6.5"));
+        Assert.Null(service.ProgressText);
+        Assert.False(service.IsRefreshing);
+        await cancelledRefresh;
     }
 
     private sealed class SingleBackendFactory(IAdvisoryBackend backend) : IAdvisoryBackendFactory
