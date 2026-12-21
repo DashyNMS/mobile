@@ -232,6 +232,15 @@ public sealed partial class DeviceGraphsViewModel
         // Keep at least 44pt between neighbouring touch target centres so buttons never overlap.
         var nextSeparation = Math.Clamp(44.0 / width, 0.04, 0.25);
         var nextEdgePad = Math.Clamp(22.0 / width, 0.02, 0.15);
+
+        // The same shares cluster the same markers, so there is nothing to rebuild. Below 176pt the
+        // clamp keeps spacing under 44pt, and rebuilding anyway raised ShowEventRail, whose handler on
+        // the Graphs page sets this width again: unfolding iPhone Duo recursed until the stack overflowed (#793).
+        if (nextSeparation == _eventClusterSeparationShare && nextEdgePad == _eventEdgePaddingShare)
+        {
+            return;
+        }
+
         var spacingStillValid = (_eventClusterSeparationShare * width) >= 44.0 - 1e-6;
         if (spacingStillValid
             && Math.Abs(nextSeparation - _eventClusterSeparationShare) < 0.004
