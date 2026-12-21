@@ -192,6 +192,19 @@ public partial class DevicesPage : ContentPage, IQueryAttributable, IDetailHost,
 			_shortcut.Arrived();
 			_viewModel.ShowOnlyState(state);
 		}
+		else if (query.TryGetValue(Routes.DeviceIdsParameter, out var idsObj) && idsObj is string idsRaw)
+		{
+			var ids = idsRaw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+				.Select(part => int.TryParse(part, out var id) ? id : 0)
+				.Where(id => id > 0)
+				.ToList();
+			var label = query.TryGetValue(Routes.DeviceIdsLabelParameter, out var lblObj) ? lblObj as string : null;
+			if (ids.Count > 0)
+			{
+				_shortcut.Arrived();
+				_viewModel.ShowOnlyDeviceIds(ids, label);
+			}
+		}
 
 		// Applied once: coming back to the tab later shouldn't reapply it.
 		query.Clear();

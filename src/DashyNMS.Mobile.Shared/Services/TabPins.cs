@@ -9,6 +9,7 @@ public enum AppPage
     Alerts,
     AlertRules,
     Health,
+    Vulnerabilities,
     Map,
     NetworkMap,
     Neighbours,
@@ -152,6 +153,7 @@ public static class AppPages
         AppPage.Alerts => "Alerts",
         AppPage.AlertRules => "Alert rules",
         AppPage.Health => "Health",
+        AppPage.Vulnerabilities => "Vulnerabilities",
         AppPage.Map => "Map",
         AppPage.NetworkMap => "Network map",
         AppPage.Neighbours => "Neighbours",
@@ -172,6 +174,7 @@ public static class AppPages
         AppPage.AlertRules => "Rules",
         AppPage.NetworkMap => "Network",
         AppPage.Logs => "Logs",
+        AppPage.Vulnerabilities => "CVEs",
         _ => Title(page),
     };
 
@@ -181,6 +184,7 @@ public static class AppPages
         AppPage.Alerts => "Open alerts, most severe first",
         AppPage.AlertRules => "What each rule matches, and what it's alerting",
         AppPage.Health => "Sensors across the network",
+        AppPage.Vulnerabilities => "Potential CVEs across device firmware",
         AppPage.Map => "Devices by location",
         AppPage.NetworkMap => "What's connected to what, as a diagram",
         AppPage.Neighbours => "Every CDP/LLDP link",
@@ -196,7 +200,7 @@ public static class AppPages
     /// <summary>The More page's headings: Monitor, Network, Logs, App.</summary>
     public static string Group(AppPage page) => page switch
     {
-        AppPage.Devices or AppPage.Alerts or AppPage.AlertRules or AppPage.Health => "Monitor",
+        AppPage.Devices or AppPage.Alerts or AppPage.AlertRules or AppPage.Health or AppPage.Vulnerabilities => "Monitor",
         AppPage.Map or AppPage.NetworkMap or AppPage.Neighbours or AppPage.GroupsLocations or AppPage.NetworkSearch => "Network",
         AppPage.Logs or AppPage.Graylog => "Logs",
         _ => "App",
@@ -220,6 +224,7 @@ public static class AppPages
         AppPage.Devices => "devices",
         AppPage.Alerts => "alerts",
         AppPage.Health => "health",
+        AppPage.Vulnerabilities => "vulnerabilities",
         AppPage.Settings => "settings",
         _ => "tab" + PushRoute(page),
     };

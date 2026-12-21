@@ -67,6 +67,8 @@ public sealed class AlertWatcher
     private readonly ILogger<AlertWatcher> _logger;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Diagnostics.IErrorReports? _errors;
+    private readonly Vulnerabilities.IMobileAdvisoryService? _advisories;
+    private readonly Vulnerabilities.AdvisoryNotificationPreferences? _advisoryNotifications;
     private DateTimeOffset _sensorsAt;
 
     public AlertWatcher(
@@ -84,9 +86,13 @@ public sealed class AlertWatcher
         AlertTabDot? tabDot = null,
         AlertCountThreshold? countThreshold = null,
         NotifyRules? rules = null, CorePolling? polling = null,
-        Diagnostics.IErrorReports? errors = null)
+        Diagnostics.IErrorReports? errors = null,
+        Vulnerabilities.IMobileAdvisoryService? advisories = null,
+        Vulnerabilities.AdvisoryNotificationPreferences? advisoryNotifications = null)
     {
         _errors = errors;
+        _advisories = advisories;
+        _advisoryNotifications = advisoryNotifications;
         // Asked for only so a phone's pre-1.1.0 ignored list has moved into
         // the settings (#167) before the first check: the planner reads them.
         _ = rules;
@@ -292,6 +298,19 @@ public sealed class AlertWatcher
                 // Alert data is current immediately; fleet enrichment is optional.
                 _widgets.Update(WidgetSnapshot.Build(alerts, _time.GetUtcNow(), settings) with { PreserveEnrichment = true });
                 await EnrichWidgetsAsync(alerts, settings, cancellationToken).ConfigureAwait(false);
+            }
+
+            // Reuse existing refresh opportunities for opt-in advisory notifications (#767).
+            if (_advisories?.IsEnabled == true && _advisoryNotifications?.Enabled == true)
+            {
+                try
+                {
+                    await _advisories.RefreshAsync(manual: false, cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+                {
+                    _logger.LogDebug(ex, "Advisory refresh during alert check did not complete");
+                }
             }
 
             if (quietBaseline)

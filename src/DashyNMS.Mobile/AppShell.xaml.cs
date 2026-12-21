@@ -62,6 +62,9 @@ public partial class AppShell : Shell
 		Routing.RegisterRoute(Routes.UnimusBackup, typeof(UnimusBackupPage));
 		Routing.RegisterRoute(Routes.UnimusDiff, typeof(UnimusDiffPage));
 		Routing.RegisterRoute(Routes.SensorDefinitionsSettings, typeof(SensorDefinitionsSettingsPage));
+		Routing.RegisterRoute(Routes.VulnerabilityDefinitionsSettings, typeof(VulnerabilityDefinitionsSettingsPage));
+		Routing.RegisterRoute(Routes.VulnerabilityDetail, typeof(VulnerabilityDetailPage));
+		Routing.RegisterRoute(Routes.DeviceVulnerabilities, typeof(DeviceVulnerabilitiesPage));
 		Routing.RegisterRoute(Routes.WhatsNew, typeof(WhatsNewPage));
 		Routing.RegisterRoute(Routes.DiagnosticsSharing, typeof(DiagnosticsSharingPage));
 		Routing.RegisterRoute(Routes.GraylogMessage, typeof(GraylogMessagePage));
@@ -107,6 +110,7 @@ public partial class AppShell : Shell
 		AppPage.Devices => typeof(DevicesPage),
 		AppPage.Alerts => typeof(AlertsPage),
 		AppPage.Health => typeof(HealthPage),
+		AppPage.Vulnerabilities => typeof(VulnerabilitiesPage),
 		AppPage.Map => typeof(MapPage),
 		AppPage.NetworkMap => typeof(NetworkMapPage),
 		AppPage.Neighbours => typeof(NeighboursPage),

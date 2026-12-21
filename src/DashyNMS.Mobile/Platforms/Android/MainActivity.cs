@@ -59,6 +59,12 @@ public class MainActivity : MauiAppCompatActivity
 			: null;
 
 		var router = IPlatformApplication.Current?.Services.GetService<NotificationRouter>();
-		_ = router?.OpenAsync(NotificationTarget.FromPayload(deviceId, alertId, intent.GetStringExtra(AndroidAlertNotifier.ExtraAlertKey), intent.GetStringExtra(AndroidAlertNotifier.ExtraAlertGroupKey)));
+		_ = router?.OpenAsync(NotificationTarget.FromPayload(
+			deviceId,
+			alertId,
+			intent.GetStringExtra(AndroidAlertNotifier.ExtraAlertKey),
+			intent.GetStringExtra(AndroidAlertNotifier.ExtraAlertGroupKey),
+			intent.GetStringExtra(AndroidAlertNotifier.ExtraAdvisoryScopeKey),
+			intent.GetStringExtra(AndroidAlertNotifier.ExtraAdvisoryCveId)));
 	}
 }

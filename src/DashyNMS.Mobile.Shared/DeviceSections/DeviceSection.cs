@@ -3,6 +3,9 @@ namespace DashyNMS.Mobile.DeviceSections;
 /// <summary>Device View's tabs, as desktop's.</summary>
 public enum DeviceSection
 {
+    /// <summary>The device's firmware vulnerabilities (#765) - its own page, backed by opt-in NVD + CISA KEV matching.</summary>
+    Vulnerabilities = -3,
+
     /// <summary>The device's config backups from Unimus (#21) - its own page, and only listed once Unimus is set up.</summary>
     Unimus = -2,
 
@@ -55,8 +58,13 @@ public sealed record DeviceSectionInfo(DeviceSection Section, string Title, stri
     public static DeviceSectionInfo Unimus { get; } =
         new(DeviceSection.Unimus, "Config backups", "Configuration backups from Unimus, and what changed");
 
+    /// <summary>Firmware vulnerabilities section (#765), always available on Device Details (opt-in).</summary>
+    public static DeviceSectionInfo Vulnerabilities { get; } =
+        new(DeviceSection.Vulnerabilities, "Vulnerabilities", "Potential CVEs for this device's firmware");
+
     public static DeviceSectionInfo For(DeviceSection section) => section switch
     {
+        DeviceSection.Vulnerabilities => Vulnerabilities,
         DeviceSection.Graylog => Graylog,
         DeviceSection.Unimus => Unimus,
         _ => All.First(s => s.Section == section),

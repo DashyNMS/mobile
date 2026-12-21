@@ -90,9 +90,13 @@ public sealed partial class SettingsViewModel : ViewModelBase
         Unimus.UnimusSetup? unimus = null,
         Intelligence.IIntelligenceModel? intelligence = null,
         Intelligence.IntelligenceChatStorage? chats = null,
-        Demo.DemoSession? demo = null)
+        Demo.DemoSession? demo = null,
+        Vulnerabilities.VulnerabilityDefinitions? vulnerabilityDefinitions = null,
+        Vulnerabilities.AdvisoryNotificationPreferences? advisoryNotifications = null)
     {
         _demo = demo;
+        _vulnerabilityDefinitions = vulnerabilityDefinitions;
+        _advisoryNotifications = advisoryNotifications;
         _intelligence = intelligence;
         _chats = chats;
         _unimus = unimus;
@@ -343,6 +347,8 @@ public sealed partial class SettingsViewModel : ViewModelBase
     private Task OpenUnimusSettingsAsync() => _navigation.GoToAsync(Routes.UnimusSettings);
 
     private readonly SensorDefinitions? _definitions;
+    private readonly Vulnerabilities.VulnerabilityDefinitions? _vulnerabilityDefinitions;
+    private readonly Vulnerabilities.AdvisoryNotificationPreferences? _advisoryNotifications;
     private readonly WhatsNew? _whatsNew;
 
     /// <summary>About's "What's new in this version" (#159), with a taste of it.</summary>
@@ -369,6 +375,98 @@ public sealed partial class SettingsViewModel : ViewModelBase
 
     [RelayCommand]
     private Task OpenSensorDefinitionsAsync() => _navigation.GoToAsync(Routes.SensorDefinitionsSettings);
+
+    /// <summary>Summary for Settings -> Services -> Vulnerability definitions (#776).</summary>
+    public string VulnerabilityDefinitionsSummary => _vulnerabilityDefinitions?.Summary ?? "Bundled baseline";
+
+    [RelayCommand]
+    private Task OpenVulnerabilityDefinitionsAsync() => _navigation.GoToAsync(Routes.VulnerabilityDefinitionsSettings);
+
+    /// <summary>Opt-in notifications for newly matched firmware advisories (#767).</summary>
+    public bool AdvisoryNotificationsEnabled
+    {
+        get => _advisoryNotifications?.Enabled == true;
+        set
+        {
+            if (_advisoryNotifications is null || _advisoryNotifications.Enabled == value)
+            {
+                return;
+            }
+
+            _advisoryNotifications.Enabled = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(AdvisoryNotificationsSummary));
+            OnPropertyChanged(nameof(NotificationsSummary));
+            _coordinator.SettingsChanged();
+            if (value)
+            {
+                _ = _notifier.RequestPermissionAsync();
+            }
+        }
+    }
+
+    public bool AdvisoryNotificationsKevOnly
+    {
+        get => _advisoryNotifications?.KevOnly == true;
+        set
+        {
+            if (_advisoryNotifications is null || _advisoryNotifications.KevOnly == value)
+            {
+                return;
+            }
+
+            _advisoryNotifications.KevOnly = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(AdvisoryNotificationsSummary));
+        }
+    }
+
+    public IReadOnlyList<string> AdvisorySeverityLabels { get; } =
+    [
+        "Critical only",
+        "High & Critical",
+        "Medium & above",
+        "All severities",
+    ];
+
+    public int AdvisorySeverityIndex
+    {
+        get => (_advisoryNotifications?.MinimumSeverity ?? Vulnerabilities.AdvisorySeverityLevel.High) switch
+        {
+            Vulnerabilities.AdvisorySeverityLevel.Critical => 0,
+            Vulnerabilities.AdvisorySeverityLevel.High => 1,
+            Vulnerabilities.AdvisorySeverityLevel.Medium => 2,
+            Vulnerabilities.AdvisorySeverityLevel.Low => 3,
+            _ => 1,
+        };
+        set
+        {
+            if (_advisoryNotifications is null)
+            {
+                return;
+            }
+
+            var mapped = value switch
+            {
+                0 => Vulnerabilities.AdvisorySeverityLevel.Critical,
+                1 => Vulnerabilities.AdvisorySeverityLevel.High,
+                2 => Vulnerabilities.AdvisorySeverityLevel.Medium,
+                3 => Vulnerabilities.AdvisorySeverityLevel.Low,
+                _ => Vulnerabilities.AdvisorySeverityLevel.High,
+            };
+
+            if (_advisoryNotifications.MinimumSeverity == mapped)
+            {
+                return;
+            }
+
+            _advisoryNotifications.MinimumSeverity = mapped;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(AdvisoryNotificationsSummary));
+        }
+    }
+
+    public string AdvisoryNotificationsSummary => _advisoryNotifications?.SummaryText ?? "Off";
 
     /// <summary>
     /// Only where the phone lets an app set the number (iPhone). Android
@@ -775,6 +873,11 @@ public sealed partial class SettingsViewModel : ViewModelBase
         OnPropertyChanged(nameof(GraylogStatusText));
         OnPropertyChanged(nameof(UnimusStatusText));
         OnPropertyChanged(nameof(SensorDefinitionsSummary));
+        OnPropertyChanged(nameof(VulnerabilityDefinitionsSummary));
+        OnPropertyChanged(nameof(AdvisoryNotificationsEnabled));
+        OnPropertyChanged(nameof(AdvisoryNotificationsKevOnly));
+        OnPropertyChanged(nameof(AdvisorySeverityIndex));
+        OnPropertyChanged(nameof(AdvisoryNotificationsSummary));
         OnPropertyChanged(nameof(Versions));
     }
 
@@ -873,10 +976,15 @@ public sealed partial class SettingsViewModel : ViewModelBase
             }
         }
 
-        // Their files went with the data folder; this stops any more being fetched (#209).
+        // Their files went with the data folder; this stops any more being fetched (#209, #776).
         if (_definitions is not null)
         {
             _ = _definitions.ForgetAsync();
+        }
+
+        if (_vulnerabilityDefinitions is not null)
+        {
+            _ = _vulnerabilityDefinitions.ForgetAsync();
         }
 
         _settings.Replace(new AppSettings());

@@ -43,9 +43,13 @@ public sealed class AlertWatchCoordinator : IDisposable
         IHomeWidgets widgets,
         TimeProvider time,
         ILogger<AlertWatchCoordinator> logger,
-        AlertTabDot? tabDot = null, CorePolling? polling = null, Demo.DemoState? demo = null)
+        AlertTabDot? tabDot = null, CorePolling? polling = null, Demo.DemoState? demo = null,
+        Vulnerabilities.IMobileAdvisoryService? advisories = null,
+        Vulnerabilities.AdvisoryNotificationPreferences? advisoryNotifications = null)
     {
         _demo = demo;
+        _advisories = advisories;
+        _advisoryNotifications = advisoryNotifications;
         _polling = polling;
         _tabDot = tabDot;
         _session = session;
@@ -67,11 +71,14 @@ public sealed class AlertWatchCoordinator : IDisposable
     /// </summary>
     public bool ChecksNeeded => _demo?.IsActive != true && (
         _settings.Current.Notifications.Enabled
+        || (_advisories?.IsEnabled == true && _advisoryNotifications?.Enabled == true)
         || (_settings.Current.ShowAlertTabBadge && _badge.IsSupported)
         || _widgets.IsInUse);
 
     /// <summary>The demo checks nothing and notifies nothing (#160).</summary>
     private readonly Demo.DemoState? _demo;
+    private readonly Vulnerabilities.IMobileAdvisoryService? _advisories;
+    private readonly Vulnerabilities.AdvisoryNotificationPreferences? _advisoryNotifications;
 
     /// <summary>True while the in-app timer is running.</summary>
     public bool IsForegroundLoopRunning

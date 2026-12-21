@@ -1,0 +1,469 @@
+using System.Collections.Immutable;
+using DashyNMS.Mobile.Alerts;
+using DashyNMS.Mobile.Services;
+using DashyNMS.Mobile.Vulnerabilities;
+using DesktopNMS.Core.Models;
+using DesktopNMS.Core.Services.Advisories;
+
+namespace DashyNMS.Mobile.Tests;
+
+/// <summary>
+/// Regression tests for #765 (fleet &amp; per-device vulnerabilities),
+/// #767 (opt-in advisory notifications) and #776 (unsupported device types,
+/// VulnerabilityDefinitionStore &amp; IOS XE / FortiOS / ProCurve fixtures).
+/// </summary>
+public sealed class VulnerabilitiesTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 21, 10, 0, 0, TimeSpan.Zero);
+
+    private static Device MakeDevice(int id, string hostname, string os, string? version, string location = "DC1, London", string hardware = "") =>
+        new()
+        {
+            DeviceId = id,
+            Hostname = hostname,
+            Display = hostname,
+            Os = os,
+            Version = version,
+            Location = location,
+            Hardware = hardware,
+            Status = true,
+        };
+
+    private static DeviceAdvisory MakeAdvisory(
+        string cveId,
+        double score,
+        string severity,
+        bool isKev = false,
+        AdvisoryApplicability applicability = AdvisoryApplicability.PotentialMatch,
+        string? summary = null) =>
+        new(
+            cveId,
+            summary ?? $"Summary for {cveId}",
+            new DateTime(2025, 5, 1, 0, 0, 0, DateTimeKind.Utc),
+            new DateTime(2025, 5, 5, 0, 0, 0, DateTimeKind.Utc),
+            ImmutableArray.Create(new AdvisoryScore("3.1", score, severity)),
+            isKev ? new AdvisoryKev(new DateOnly(2025, 5, 10), Now.AddHours(-2), Now) : null,
+            ImmutableArray.Create($"https://nvd.nist.gov/vuln/detail/{cveId}"),
+            applicability,
+            ImmutableArray.Create(new AdvisoryRange("cpe:2.3:o:vendor:prod:*:*:*:*:*:*:*:*", "17.0", null, null, "17.12.5")),
+            applicability == AdvisoryApplicability.Unresolved ? "Build suffix inconclusive." : null);
+
+    private sealed class FakeAdvisoryService : IMobileAdvisoryService
+    {
+        private AdvisorySnapshot _snapshot = new(
+            false, false, null, null, null, null, false,
+            ImmutableArray<DeviceAdvisoryResult>.Empty,
+            new VulnerabilityDefinitionsMetadata("bundled", VulnerabilityDefinitionSource.Bundled, null, 18, false, null, "Bundled"));
+
+        public AdvisorySnapshot Snapshot => _snapshot;
+        public bool IsEnabled => _snapshot.Enabled;
+        public bool IsRefreshing { get; set; }
+        public string? ProgressText { get; set; }
+        public string? ErrorMessage { get; set; }
+        public bool IsDemoMode { get; set; }
+        public bool HasConnection { get; set; } = true;
+        public string? ActiveScopeKey { get; set; } = "acct-a|conn-1";
+        public IReadOnlyList<Device> LatestDevices { get; set; } = [];
+
+        public event EventHandler? Changed;
+        public event EventHandler<NewAdvisoryMatchesEventArgs>? NewMatchesDetected;
+
+        public void SetSnapshot(AdvisorySnapshot snapshot)
+        {
+            _snapshot = snapshot;
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+
+        public void EmitNewMatches(string scopeKey, ImmutableArray<AdvisoryKey> keys) =>
+            NewMatchesDetected?.Invoke(this, new NewAdvisoryMatchesEventArgs(
+                scopeKey, keys, _snapshot, LatestDevices.ToDictionary(d => d.DeviceId)));
+
+        public Task EnableAsync(CancellationToken cancellationToken = default)
+        {
+            _snapshot = _snapshot with { Enabled = true, LastSuccess = Now };
+            Changed?.Invoke(this, EventArgs.Empty);
+            return Task.CompletedTask;
+        }
+
+        public Task<ImmutableArray<AdvisoryKey>> RefreshAsync(bool manual = true, CancellationToken cancellationToken = default) =>
+            Task.FromResult(ImmutableArray<AdvisoryKey>.Empty);
+
+        public void Disable()
+        {
+            _snapshot = _snapshot with { Enabled = false, Devices = ImmutableArray<DeviceAdvisoryResult>.Empty };
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+
+        public DeviceAdvisoryResult? GetDeviceResult(int deviceId) =>
+            _snapshot.Devices.FirstOrDefault(d => d.DeviceId == deviceId);
+
+        public void UpdateVisibleDevices(IEnumerable<Device> devices, bool isComplete)
+        {
+            LatestDevices = devices.ToList();
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+
+        public void Dispose() { }
+    }
+
+    private sealed class RecordingShare : IShareService
+    {
+        public string? LastFileName { get; private set; }
+        public string? LastContents { get; private set; }
+        public bool Cleared { get; private set; }
+
+        public Task ShareTextFileAsync(string fileName, string contents, string contentType, string title)
+        {
+            LastFileName = fileName;
+            LastContents = contents;
+            return Task.CompletedTask;
+        }
+
+        public Task ShareBytesFileAsync(string fileName, byte[] contents, string contentType, string title) => Task.CompletedTask;
+        public void ClearExports() => Cleared = true;
+    }
+
+    private sealed class RecordingNotifier : IAlertNotifier
+    {
+        public List<AlertNotification> Shown { get; } = [];
+        public List<string> Removed { get; } = [];
+
+        public Task<bool> RequestPermissionAsync() => Task.FromResult(true);
+        public Task ShowAsync(AlertNotification notification) { Shown.Add(notification); return Task.CompletedTask; }
+        public void Remove(string tag) => Removed.Add(tag);
+        public void RemoveAll() => Shown.Clear();
+    }
+
+    private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => utcNow;
+        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
+    }
+
+    [Fact]
+    public async Task Consent_decline_enable_and_disable_follow_disclosure_contract()
+    {
+        var advisories = new FakeAdvisoryService();
+        var nav = new RecordingNavigation();
+        var dialogs = Substitute.For<IDialogService>();
+        dialogs.ConfirmAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>()).Returns(true);
+        var share = new RecordingShare();
+        var polling = new CorePolling(Fakes.Client(), Fakes.Session(), Fakes.Settings());
+
+        using var vm = new VulnerabilitiesViewModel(advisories, polling, nav, dialogs, share, new FixedTimeProvider(Now));
+
+        Assert.True(vm.ShowConsentCard);
+        Assert.False(vm.ShowEnabledWorkspace);
+        Assert.Contains("NVD", vm.ConsentDisclosureText, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("public IP", vm.PublicIpDisclosureText, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("only to vulnerability checks", vm.ScopeDisclosureText, StringComparison.OrdinalIgnoreCase);
+
+        vm.DeclineCommand.Execute(null);
+        Assert.True(vm.WasDeclined);
+        Assert.False(vm.IsEnabled);
+
+        await vm.EnableCommand.ExecuteAsync(null);
+        Assert.True(vm.IsEnabled);
+        Assert.False(vm.ShowConsentCard);
+        Assert.True(vm.ShowEnabledWorkspace);
+
+        await vm.DisableCommand.ExecuteAsync(null);
+        Assert.False(vm.IsEnabled);
+        Assert.True(vm.ShowConsentCard);
+    }
+
+    [Fact]
+    public void Filters_and_coverage_totals_reconcile_with_filtered_rows()
+    {
+        var devices = new[]
+        {
+            MakeDevice(1, "core-sw-01.example.net", "iosxe", "17.9.4a", "DC1, London"),
+            MakeDevice(2, "edge-fw-01.example.net", "fortigate", "7.0.15", "DC1, London"),
+            MakeDevice(3, "dist-sw-01.example.net", "procurve", "WC.16.11.0012", "DC2, Manchester"),
+            MakeDevice(4, "dc-ups-01.example.net", "apc", "6.8.2", "DC1, London"),
+            MakeDevice(5, "srv-01.example.net", "linux", "6.1", "DC2, Manchester"),
+            MakeDevice(6, "acc-sw-02.example.net", "iosxe", "", "DC1, London"),
+        };
+
+        var advisories = new FakeAdvisoryService { LatestDevices = devices };
+        advisories.SetSnapshot(new AdvisorySnapshot(
+            Enabled: true,
+            HasPartialCoverage: false,
+            LastAttempt: Now,
+            LastSuccess: Now.AddMinutes(-4),
+            KevCataloguePublished: Now.AddHours(-2),
+            KevRetrievedAt: Now,
+            IsKevCurrent: true,
+            Devices: ImmutableArray.Create(
+                new DeviceAdvisoryResult(1, DeviceAdvisoryStatus.PotentialMatches, Now, true,
+                    ImmutableArray.Create(MakeAdvisory("CVE-2025-20188", 9.8, "CRITICAL", isKev: true)), "iosxe", null),
+                new DeviceAdvisoryResult(2, DeviceAdvisoryStatus.PotentialMatches, Now, true,
+                    ImmutableArray.Create(MakeAdvisory("CVE-2024-55591", 9.6, "CRITICAL", isKev: true)), "fortigate", null),
+                new DeviceAdvisoryResult(3, DeviceAdvisoryStatus.Unresolved, Now, false,
+                    ImmutableArray.Create(MakeAdvisory("CVE-2025-31042", 7.8, "HIGH", applicability: AdvisoryApplicability.Unresolved)), "procurve", "Build inconclusive"),
+                new DeviceAdvisoryResult(4, DeviceAdvisoryStatus.UnsupportedProduct, Now, true, ImmutableArray<DeviceAdvisory>.Empty, "apc", "Unsupported"),
+                new DeviceAdvisoryResult(5, DeviceAdvisoryStatus.UnsupportedProduct, Now, true, ImmutableArray<DeviceAdvisory>.Empty, "linux", "Unsupported"),
+                new DeviceAdvisoryResult(6, DeviceAdvisoryStatus.MissingVersion, Now, true, ImmutableArray<DeviceAdvisory>.Empty, "iosxe", "Missing version")),
+            Definitions: new VulnerabilityDefinitionsMetadata("2026.12", VulnerabilityDefinitionSource.Bundled, Now, 18, false, Now, "Bundled")));
+
+        var nav = new RecordingNavigation();
+        var share = new RecordingShare();
+        var polling = new CorePolling(Fakes.Client(), Fakes.Session(), Fakes.Settings());
+
+        using var vm = new VulnerabilitiesViewModel(advisories, polling, nav, Substitute.For<IDialogService>(), share, new FixedTimeProvider(Now));
+
+        // Full fleet reconciliation
+        Assert.Equal(3, vm.Findings.Count);
+        Assert.Equal(3, vm.AffectedDeviceCount);
+        Assert.Equal(3, vm.DistinctCveCount);
+        Assert.Equal(2, vm.KevFindingCount);
+        Assert.Equal(3, vm.AssessedDeviceCount);
+        Assert.Equal(6, vm.TotalScopedDeviceCount);
+        Assert.Equal(2, vm.UnsupportedDeviceCount);
+        Assert.Equal(1, vm.MissingFirmwareCount);
+        Assert.Equal(1, vm.UncertainDeviceCount);
+        Assert.Equal(2, vm.UnsupportedDeviceTypes.Count);
+
+        // Filter by Manufacturer = Cisco -> totals & coverage reconcile to Cisco scope only!
+        vm.SelectedManufacturer = vm.ManufacturerOptions.First(o => o.Value == "Cisco");
+        Assert.Single(vm.Findings);
+        Assert.Equal(1, vm.AffectedDeviceCount);
+        Assert.Equal(1, vm.DistinctCveCount);
+        Assert.Equal(1, vm.KevFindingCount);
+        Assert.Equal(2, vm.TotalScopedDeviceCount); // core-sw-01 + acc-sw-02 (missing version)
+        Assert.Equal(1, vm.AssessedDeviceCount);
+        Assert.Equal(1, vm.MissingFirmwareCount);
+        Assert.Equal(0, vm.UnsupportedDeviceCount);
+
+        // Clear filters and toggle off Critical
+        vm.ClearFiltersCommand.Execute(null);
+        vm.ToggleCriticalCommand.Execute(null);
+        Assert.Single(vm.Findings);
+        Assert.Equal("CVE-2025-31042", vm.Findings[0].CveId);
+        Assert.Equal(1, vm.AffectedDeviceCount);
+        Assert.Equal(0, vm.KevFindingCount);
+    }
+
+    [Fact]
+    public async Task Safe_csv_export_defuses_formula_injection_and_shares_filtered_rows()
+    {
+        var devices = new[] { MakeDevice(1, "=CMD|' /C calc'!A0", "iosxe", "17.9.4a") };
+        var advisories = new FakeAdvisoryService { LatestDevices = devices };
+        advisories.SetSnapshot(new AdvisorySnapshot(
+            true, false, Now, Now, Now, Now, true,
+            ImmutableArray.Create(new DeviceAdvisoryResult(1, DeviceAdvisoryStatus.PotentialMatches, Now, true,
+                ImmutableArray.Create(MakeAdvisory("CVE-2025-20188", 9.8, "CRITICAL", isKev: true, summary: "+malicious, \"quoted\"")), "iosxe", null)),
+            new VulnerabilityDefinitionsMetadata("2026.12", VulnerabilityDefinitionSource.Bundled, Now, 18, false, Now, "Bundled")));
+
+        var share = new RecordingShare();
+        var polling = new CorePolling(Fakes.Client(), Fakes.Session(), Fakes.Settings());
+        using var vm = new VulnerabilitiesViewModel(advisories, polling, new RecordingNavigation(), Substitute.For<IDialogService>(), share, new FixedTimeProvider(Now));
+
+        await vm.ExportCsvCommand.ExecuteAsync(null);
+
+        Assert.True(share.Cleared);
+        Assert.Equal("vulnerabilities.csv", share.LastFileName);
+        Assert.NotNull(share.LastContents);
+        Assert.Contains("'=CMD|' /C calc'!A0", share.LastContents);
+        Assert.Contains("\"'+malicious, \"\"quoted\"\"\"", share.LastContents);
+    }
+
+    [Fact]
+    public async Task Unsupported_device_type_tap_navigates_to_devices_with_ids()
+    {
+        var devices = new[]
+        {
+            MakeDevice(10, "dc-ups-01.example.net", "apc", "6.8.2"),
+            MakeDevice(11, "dc-ups-02.example.net", "apc", "6.8.2"),
+        };
+        var advisories = new FakeAdvisoryService { LatestDevices = devices };
+        advisories.SetSnapshot(new AdvisorySnapshot(
+            true, false, Now, Now, Now, Now, true,
+            ImmutableArray.Create(
+                new DeviceAdvisoryResult(10, DeviceAdvisoryStatus.UnsupportedProduct, Now, true, ImmutableArray<DeviceAdvisory>.Empty, "apc", "Unsupported"),
+                new DeviceAdvisoryResult(11, DeviceAdvisoryStatus.UnsupportedProduct, Now, true, ImmutableArray<DeviceAdvisory>.Empty, "apc", "Unsupported")),
+            new VulnerabilityDefinitionsMetadata("2026.12", VulnerabilityDefinitionSource.Bundled, Now, 18, false, Now, "Bundled")));
+
+        var nav = new RecordingNavigation();
+        var polling = new CorePolling(Fakes.Client(), Fakes.Session(), Fakes.Settings());
+        using var vm = new VulnerabilitiesViewModel(advisories, polling, nav, Substitute.For<IDialogService>(), new RecordingShare(), new FixedTimeProvider(Now));
+
+        Assert.True(vm.ShowNoAssessedEmptyBreakdown);
+        var apc = Assert.Single(vm.UnsupportedDeviceTypes);
+        Assert.Equal(2, apc.DeviceCount);
+
+        await vm.InspectUnsupportedTypeCommand.ExecuteAsync(apc);
+
+        Assert.Equal(Routes.Devices, nav.LastRoute);
+        Assert.Equal("10,11", nav.LastParameters?[Routes.DeviceIdsParameter]);
+    }
+
+    [Fact]
+    public async Task Advisory_notifications_are_opt_in_respect_severity_quiet_hours_and_lock_screen_privacy()
+    {
+        var devices = new[] { MakeDevice(7, "core-sw-01.example.net", "iosxe", "17.9.4a") };
+        var advisories = new FakeAdvisoryService { LatestDevices = devices, ActiveScopeKey = "acct-a|conn-1" };
+        advisories.SetSnapshot(new AdvisorySnapshot(
+            true, false, Now, Now, Now, Now, true,
+            ImmutableArray.Create(new DeviceAdvisoryResult(7, DeviceAdvisoryStatus.PotentialMatches, Now, true,
+                ImmutableArray.Create(
+                    MakeAdvisory("CVE-2025-20188", 9.8, "CRITICAL", isKev: true),
+                    MakeAdvisory("CVE-2025-11111", 5.3, "MEDIUM", isKev: false)), "iosxe", null)),
+            new VulnerabilityDefinitionsMetadata("2026.12", VulnerabilityDefinitionSource.Bundled, Now, 18, false, Now, "Bundled")));
+
+        var prefs = new AdvisoryNotificationPreferences(new InMemoryPreferences());
+        var settings = Fakes.Settings();
+        var notifier = new RecordingNotifier();
+        var time = new FixedTimeProvider(new DateTimeOffset(2026, 12, 21, 23, 30, 0, TimeSpan.Zero));
+
+        using var service = new AdvisoryNotificationService(advisories, prefs, settings, notifier, time);
+
+        // Opt-in: stays quiet while disabled.
+        Assert.False(prefs.Enabled);
+        await service.DeliverAsync(new NewAdvisoryMatchesEventArgs(
+            "acct-a|conn-1",
+            ImmutableArray.Create(new AdvisoryKey(7, "CVE-2025-20188")),
+            advisories.Snapshot,
+            devices.ToDictionary(d => d.DeviceId)));
+        Assert.Empty(notifier.Shown);
+
+        // Enable with High minimum severity -> Critical alerts, Medium filtered out.
+        prefs.Enabled = true;
+        prefs.MinimumSeverity = AdvisorySeverityLevel.High;
+        await service.DeliverAsync(new NewAdvisoryMatchesEventArgs(
+            "acct-a|conn-1",
+            ImmutableArray.Create(new AdvisoryKey(7, "CVE-2025-20188"), new AdvisoryKey(7, "CVE-2025-11111")),
+            advisories.Snapshot,
+            devices.ToDictionary(d => d.DeviceId)));
+
+        var delivered = Assert.Single(notifier.Shown);
+        Assert.Equal("CVE-2025-20188", delivered.AdvisoryCveId);
+        Assert.Equal("acct-a|conn-1", delivered.AdvisoryScopeKey);
+        Assert.DoesNotContain("core-sw-01", delivered.LockScreenText, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("CVE-2025-20188", delivered.LockScreenText, StringComparison.OrdinalIgnoreCase);
+
+        // Quiet hours suppress even Critical when QuietHoursAllowCritical is false.
+        notifier.Shown.Clear();
+        settings.Current.Notifications.QuietHoursEnabled = true;
+        settings.Current.Notifications.QuietHoursStartHour = 22;
+        settings.Current.Notifications.QuietHoursEndHour = 7;
+        settings.Current.Notifications.QuietHoursAllowCritical = false;
+
+        await service.DeliverAsync(new NewAdvisoryMatchesEventArgs(
+            "acct-a|conn-1",
+            ImmutableArray.Create(new AdvisoryKey(7, "CVE-2025-20188")),
+            advisories.Snapshot,
+            devices.ToDictionary(d => d.DeviceId)));
+        Assert.Empty(notifier.Shown);
+
+        // Turning advisory notifications off withdraws previously delivered tags.
+        prefs.Enabled = false;
+        Assert.Contains(delivered.Tag, notifier.Removed);
+    }
+
+    [Fact]
+    public async Task Notification_router_blocks_cross_account_advisory_tap()
+    {
+        var session = Fakes.Session();
+        session.IsConnected.Returns(true);
+        var nav = new RecordingNavigation();
+        var advisories = new FakeAdvisoryService { ActiveScopeKey = "acct-b|conn-2" };
+        var router = new NotificationRouter(session, nav, advisories: advisories);
+        await router.MainShownAsync();
+
+        // Tapping a notification belonging to Account A while signed into Account B must NOT open device 42!
+        await router.OpenAsync(NotificationTarget.FromPayload(42, null, null, null, "acct-a|conn-1", "CVE-2025-20188"));
+        Assert.Equal(Routes.Vulnerabilities, nav.LastRoute);
+
+        // Tapping a notification matching the active Account B opens DeviceVulnerabilities with device 42 & CVE.
+        await router.OpenAsync(NotificationTarget.FromPayload(42, null, null, null, "acct-b|conn-2", "CVE-2025-20188"));
+        Assert.Equal(Routes.DeviceVulnerabilities, nav.LastRoute);
+        Assert.Equal(42, nav.LastParameters?[Routes.DeviceIdParameter]);
+        Assert.Equal("CVE-2025-20188", nav.LastParameters?[Routes.AdvisoryCveParameter]);
+    }
+
+    [Fact]
+    public async Task Core_bundled_definitions_resolve_iosxe_fortios_and_procurve_offline()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "dashynms-vuln-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            using var defs = new VulnerabilityDefinitions(tempDir);
+            await defs.Store.InitialiseAsync();
+            Assert.True(defs.Store.Metadata.SupportedOsCount > 0);
+
+            using var refresh = new AdvisoryRefreshService(tempDir, "acct-test", "conn-test", defs.Store);
+            refresh.EnableAfterDisclosure();
+            refresh.UpdateVisibleDevices(
+            [
+                MakeDevice(1, "core-sw-01.example.net", "iosxe", "17.9.4a"),
+                MakeDevice(2, "edge-fw-01.example.net", "fortigate", "7.0.15"),
+                MakeDevice(3, "acc-sw-01.example.net", "procurve", "WC.16.11.0012"),
+                MakeDevice(4, "dc-ups-01.example.net", "apc", "6.8.2"),
+            ], isComplete: true);
+
+            // Offline snapshot should recognise iosxe, fortigate and procurve as mapped (not UnsupportedProduct),
+            // while apc stays UnsupportedProduct.
+            var byId = refresh.Snapshot.Devices.ToDictionary(d => d.DeviceId);
+            Assert.NotEqual(DeviceAdvisoryStatus.UnsupportedProduct, byId[1].Status);
+            Assert.NotEqual(DeviceAdvisoryStatus.UnsupportedProduct, byId[2].Status);
+            Assert.NotEqual(DeviceAdvisoryStatus.UnsupportedProduct, byId[3].Status);
+            Assert.Equal(DeviceAdvisoryStatus.UnsupportedProduct, byId[4].Status);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Vulnerability_definitions_settings_saves_options_and_rejects_invalid_repo()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "dashynms-vdef-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            using var defs = new VulnerabilityDefinitions(tempDir);
+            await defs.Store.InitialiseAsync();
+            var nav = new RecordingNavigation();
+            var vm = new VulnerabilityDefinitionsSettingsViewModel(defs, nav);
+
+            vm.AutoRefresh = false;
+            vm.UseCustomRepository = true;
+            vm.CustomRepository = "http://insecure.example.net/repo";
+
+            await vm.SaveCommand.ExecuteAsync(null);
+            Assert.True(vm.HasError);
+
+            vm.CustomRepository = "https://github.com/DashyNMS/vulnerability-definitions";
+            await vm.SaveCommand.ExecuteAsync(null);
+            Assert.False(vm.HasError);
+            Assert.Equal(Routes.Back, nav.LastRoute);
+            Assert.True(defs.Store.Options.UseCustomRepository);
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
+    private sealed class RecordingNavigation : INavigationService
+    {
+        public string? LastRoute { get; private set; }
+        public IDictionary<string, object>? LastParameters { get; private set; }
+
+        public Task GoToAsync(string route, IDictionary<string, object>? parameters = null)
+        {
+            LastRoute = route;
+            LastParameters = parameters;
+            return Task.CompletedTask;
+        }
+    }
+}

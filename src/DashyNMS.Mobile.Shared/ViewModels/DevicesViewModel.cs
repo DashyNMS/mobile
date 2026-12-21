@@ -223,10 +223,14 @@ public sealed partial class DevicesViewModel : ViewModelBase, IRefreshable
         : (Devices.Count == _all.Count ? $"{_all.Count} {Plural(_all.Count)}" : $"{Devices.Count} of {_all.Count} {Plural(_all.Count)}")
             + " visible to this account" + (_all.Any(d => d.State == DeviceState.Unknown) ? $" · {_all.Count(d => d.State == DeviceState.Unknown)} unknown" : string.Empty);
 
+    private HashSet<int>? _deviceIdFilter;
+    private string? _deviceIdFilterLabel;
+
     /// <summary>Anything narrowing the list - shows Clear.</summary>
     public bool HasActiveFilters =>
         !ShowUp || !ShowDown || !ShowMaintenance || !ShowDisabled
         || SelectedType.Key is not null || SelectedLocation.Key is not null || SelectedGroup.Key is not null
+        || _deviceIdFilter is not null
         || !string.IsNullOrWhiteSpace(SearchText);
 
     /// <summary>A Type / Location / Group filter or a non-default sort - lights up the Filters button.</summary>
@@ -263,6 +267,11 @@ public sealed partial class DevicesViewModel : ViewModelBase, IRefreshable
             if (SelectedGroup.Key is { } group)
             {
                 parts.Add(group == NoGroupKey ? "Not in a group" : $"Group {group}");
+            }
+
+            if (_deviceIdFilter is not null)
+            {
+                parts.Add(_deviceIdFilterLabel ?? $"{_deviceIdFilter.Count} selected devices");
             }
 
             if (SelectedSort.Sort != DeviceSort.Name)
@@ -352,6 +361,8 @@ public sealed partial class DevicesViewModel : ViewModelBase, IRefreshable
         SelectedType = AllTypes;
         SelectedLocation = AllLocations;
         SelectedGroup = AllGroups;
+        _deviceIdFilter = null;
+        _deviceIdFilterLabel = null;
         SearchText = string.Empty;
         _resetting = false;
         ApplyFilter();
@@ -484,6 +495,8 @@ public sealed partial class DevicesViewModel : ViewModelBase, IRefreshable
         SelectedType = AllTypes;
         SelectedLocation = AllLocations;
         SelectedGroup = AllGroups;
+        _deviceIdFilter = null;
+        _deviceIdFilterLabel = null;
         SearchText = string.Empty;
         _resetting = false;
         SaveChips();
@@ -506,6 +519,27 @@ public sealed partial class DevicesViewModel : ViewModelBase, IRefreshable
         SelectedLocation = location is null
             ? AllLocations
             : LocationOptions.FirstOrDefault(o => string.Equals(o.Key, location, StringComparison.OrdinalIgnoreCase)) ?? new FacetOption(location, location);
+        _deviceIdFilter = null;
+        _deviceIdFilterLabel = null;
+        SearchText = string.Empty;
+        _resetting = false;
+        ApplyFilter();
+    }
+
+    /// <summary>
+    /// Restricts the list to a specific set of device IDs (for example when tapping
+    /// an unsupported OS, missing firmware or uncertain row from Vulnerabilities #776).
+    /// </summary>
+    public void ShowOnlyDeviceIds(IReadOnlyCollection<int> deviceIds, string? label = null)
+    {
+        _shortcut = true;
+        _resetting = true;
+        ShowUp = ShowDown = ShowMaintenance = ShowDisabled = true;
+        SelectedType = AllTypes;
+        SelectedLocation = AllLocations;
+        SelectedGroup = AllGroups;
+        _deviceIdFilter = deviceIds.Count > 0 ? new HashSet<int>(deviceIds) : null;
+        _deviceIdFilterLabel = string.IsNullOrWhiteSpace(label) ? null : label.Trim();
         SearchText = string.Empty;
         _resetting = false;
         ApplyFilter();
@@ -773,6 +807,7 @@ public sealed partial class DevicesViewModel : ViewModelBase, IRefreshable
         };
 
         if (!stateAllowed
+            || (_deviceIdFilter is not null && !_deviceIdFilter.Contains(device.DeviceId))
             || (SelectedType.Key is { } type && !string.Equals(device.Device.Type ?? string.Empty, type, StringComparison.OrdinalIgnoreCase))
             || (SelectedLocation.Key is { } location && !string.Equals(device.Device.LocationName() ?? string.Empty, location, StringComparison.OrdinalIgnoreCase))
             || (SelectedGroup.Key is { } group && !GroupsOrNone(device.DeviceId).Contains(group)))

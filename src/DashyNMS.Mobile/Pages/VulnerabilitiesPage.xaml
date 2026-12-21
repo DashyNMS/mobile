@@ -1,0 +1,354 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="DashyNMS.Mobile.Pages.VulnerabilitiesPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:DashyNMS.Mobile.Controls"
+    xmlns:v="clr-namespace:DashyNMS.Mobile.Vulnerabilities;assembly=DashyNMS.Mobile.Shared"
+    x:DataType="v:VulnerabilitiesViewModel"
+    Shell.NavBarIsVisible="False"
+    SafeAreaEdges="Container"
+    Title="Vulnerabilities">
+
+    <controls:ListDetail x:Name="Split" Placeholder="Choose a finding to see it here." SafeAreaEdges="None">
+
+        <Grid x:Name="ListColumn" RowDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto" SafeAreaEdges="None">
+
+            <controls:PageHeader x:Name="Header" Note="{Binding FreshnessNote}" Title="Vulnerabilities" Margin="16,0,16,0">
+                <controls:PageHeader.Actions>
+                    <HorizontalStackLayout Spacing="4" SafeAreaEdges="None" IsVisible="{Binding ShowEnabledWorkspace}">
+                        <controls:IconButton x:Name="SearchButton" Kind="Plain" Icon="{x:Static controls:Icons.Search}"
+                                             Command="{Binding ToggleSearchCommand}" IsOn="{Binding IsSearchOpen}"
+                                             SemanticProperties.Description="Search vulnerabilities" />
+                        <controls:IconButton x:Name="FilterButton" Kind="Plain" Icon="{x:Static controls:Icons.Filter}"
+                                             Command="{Binding ToggleFilterPanelCommand}" IsOn="{Binding HasPanelFilters}"
+                                             SemanticProperties.Description="Sort and filter vulnerabilities" />
+                    </HorizontalStackLayout>
+                </controls:PageHeader.Actions>
+            </controls:PageHeader>
+
+            <!-- ==================== Opt-in consent card ==================== -->
+            <ScrollView x:Name="ConsentScroll" Grid.Row="1" Grid.RowSpan="6" IsVisible="{Binding ShowConsentCard}" SafeAreaEdges="None">
+                <VerticalStackLayout x:Name="ConsentBody" Padding="16,12,16,24" Spacing="12" SafeAreaEdges="None">
+                    <Border Style="{StaticResource Card}">
+                        <VerticalStackLayout Spacing="10">
+                            <Label Style="{StaticResource CardTitle}" Text="Enable firmware vulnerability checks" SemanticProperties.HeadingLevel="Level2" />
+                            <Label Text="{Binding ConsentDisclosureText}" LineBreakMode="WordWrap" />
+                            <Label Text="{Binding PublicIpDisclosureText}" LineBreakMode="WordWrap" />
+                            <Label Style="{StaticResource Caption}" Text="{Binding ScopeDisclosureText}" LineBreakMode="WordWrap" />
+                            <BoxView Style="{StaticResource Divider}" />
+                            <Label Text="What stays local" FontFamily="BodySemibold" FontSize="13" />
+                            <Label Style="{StaticResource Caption}" Text="{Binding LocalPrivacyNoteText}" LineBreakMode="WordWrap" />
+                            <Button Text="Enable vulnerability checks" Command="{Binding EnableCommand}" Margin="0,4,0,0" />
+                            <Button Style="{StaticResource SecondaryButton}" Text="Not now" Command="{Binding DeclineCommand}" />
+                            <Label Style="{StaticResource Caption}" IsVisible="{Binding WasDeclined}"
+                                   Text="Vulnerability checks remain off. No requests have been sent to NVD or CISA." LineBreakMode="WordWrap" />
+                            <Label Style="{StaticResource Faint}" Text="{Binding NvdNoticeText}" LineBreakMode="WordWrap" />
+                            <Label Style="{StaticResource Faint}" Text="{Binding KevNoticeText}" LineBreakMode="WordWrap" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <BoxView x:Name="ConsentFoot" HeightRequest="24" Color="Transparent" />
+                </VerticalStackLayout>
+            </ScrollView>
+
+            <!-- ==================== Enabled fleet workspace ==================== -->
+            <Grid x:Name="SearchSlot" Grid.Row="1" HeightRequest="0" IsClippedToBounds="True"
+                  IsVisible="{Binding ShowEnabledWorkspace}" SafeAreaEdges="None">
+                <controls:SearchField x:Name="SearchField" Margin="16,4,16,8" VerticalOptions="Start" IsVisible="False">
+                    <Entry x:Name="Search" Text="{Binding SearchText}" Placeholder="Search CVEs, devices or firmware"
+                           Completed="OnSearchCompleted" />
+                </controls:SearchField>
+            </Grid>
+
+            <VerticalStackLayout x:Name="Notices" Grid.Row="2" Padding="16,0,16,0"
+                                 IsVisible="{Binding ShowEnabledWorkspace}" SafeAreaEdges="None">
+                <Label Style="{StaticResource Error}" Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}" />
+                <Label Style="{StaticResource Caption}" Text="{Binding ProgressText}" IsVisible="{Binding HasProgress}" Margin="4,0,4,6" />
+            </VerticalStackLayout>
+
+            <!-- 2x2 severity tiles mirroring DevicesPage's StatusFilterBar. -->
+            <controls:StatusFilterBar x:Name="StatusFilters" Grid.Row="3"
+                                      SummaryText="{Binding StatusSummaryText}"
+                                      IsFiltered="{Binding HasStatusFilter}"
+                                      IsVisible="{Binding ShowEnabledWorkspace}"
+                                      Margin="16,6,16,0">
+                <controls:StatusFilterItem Tone="Critical" Label="{Binding CriticalChipText}" IsIncluded="{Binding ShowCritical}" Command="{Binding ToggleCriticalCommand}" />
+                <controls:StatusFilterItem Tone="Warning" Label="{Binding HighChipText}" IsIncluded="{Binding ShowHigh}" Command="{Binding ToggleHighCommand}" />
+                <controls:StatusFilterItem Tone="Maintenance" Label="{Binding MediumChipText}" IsIncluded="{Binding ShowMedium}" Command="{Binding ToggleMediumCommand}" />
+                <controls:StatusFilterItem Tone="Inactive" Label="{Binding LowChipText}" IsIncluded="{Binding ShowLow}" Command="{Binding ToggleLowCommand}" />
+            </controls:StatusFilterBar>
+
+            <!-- Reconciled summary + coverage count line mirroring DevicesPage. -->
+            <Grid x:Name="CountLine" Grid.Row="4" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="4"
+                  Margin="20,6,16,2" MinimumHeightRequest="30"
+                  IsVisible="{Binding ShowEnabledWorkspace}" SafeAreaEdges="None">
+                <VerticalStackLayout VerticalOptions="Center" SafeAreaEdges="None">
+                    <Label Style="{StaticResource Caption}" Text="{Binding CountText}" LineBreakMode="WordWrap" />
+                    <Label Style="{StaticResource Faint}" Text="{Binding CoverageSummaryText}" LineBreakMode="TailTruncation" />
+                </VerticalStackLayout>
+                <Button Grid.Column="1" Style="{StaticResource LinkButton}" Text="Coverage"
+                        Command="{Binding ToggleCoverageSheetCommand}"
+                        IsVisible="{Binding HasLoadedSnapshot}"
+                        Padding="8,0" MinimumHeightRequest="44" MinimumWidthRequest="44" VerticalOptions="Center"
+                        SemanticProperties.Description="Inspect assessment coverage and unsupported device types" />
+                <Button Grid.Column="2" Style="{StaticResource LinkButton}" Text="Clear"
+                        Command="{Binding ClearFiltersCommand}"
+                        IsVisible="{Binding HasActiveFilters}"
+                        Padding="8,0" MinimumHeightRequest="44" MinimumWidthRequest="44" VerticalOptions="Center" />
+            </Grid>
+
+            <controls:BusyCard x:Name="Busy" Grid.Row="5" ZIndex="1" IsVisible="False" />
+
+            <Border x:Name="ListCard" Grid.Row="5" Grid.RowSpan="2"
+                    Style="{OnPlatform iOS={StaticResource OpenListCard}, Default={StaticResource ListCard}}"
+                    IsVisible="{Binding ShowEnabledWorkspace}"
+                    Margin="16,0,16,12" SafeAreaEdges="None">
+                <RefreshView x:Name="PullRefresh" Command="{Binding RefreshCommand}" SafeAreaEdges="None">
+                    <CollectionView Margin="0,-1,0,0" ItemsSource="{Binding Findings}" SelectionMode="None" x:Name="List">
+                        <CollectionView.EmptyView>
+                            <VerticalStackLayout Padding="16,32,16,24" Spacing="12" HorizontalOptions="Fill">
+                                <Label Style="{StaticResource Caption}" Text="{Binding EmptyText}"
+                                       HorizontalOptions="Center" HorizontalTextAlignment="Center" LineBreakMode="WordWrap" />
+
+                                <!-- Interactive Unsupported device types breakdown in the no-assessed-devices empty state (#776). -->
+                                <VerticalStackLayout Spacing="8" IsVisible="{Binding ShowNoAssessedEmptyBreakdown}">
+                                    <Label Style="{StaticResource SectionHeader}" Text="UNSUPPORTED DEVICE TYPES" IsVisible="{Binding HasUnsupportedDeviceTypes}" />
+                                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding UnsupportedDeviceTypes}" Spacing="6" IsVisible="{Binding HasUnsupportedDeviceTypes}">
+                                        <BindableLayout.ItemTemplate>
+                                            <DataTemplate x:DataType="v:UnsupportedDeviceTypeItem">
+                                                <Button Style="{StaticResource SecondaryButton}"
+                                                        Text="{Binding Label, StringFormat='{0}'}"
+                                                        SemanticProperties.Description="{Binding AccessibleName}"
+                                                        Command="{Binding InspectUnsupportedTypeCommand, Source={RelativeSource AncestorType={x:Type v:VulnerabilitiesViewModel}}, x:DataType=v:VulnerabilitiesViewModel}"
+                                                        CommandParameter="{Binding .}" />
+                                            </DataTemplate>
+                                        </BindableLayout.ItemTemplate>
+                                    </VerticalStackLayout>
+                                    <Button Style="{StaticResource SecondaryButton}"
+                                            Text="{Binding MissingFirmwareRowText, StringFormat='Missing firmware version ({0})'}"
+                                            IsVisible="{Binding HasMissingFirmware}"
+                                            Command="{Binding InspectMissingFirmwareCommand}" />
+                                    <Button Style="{StaticResource LinkButton}" Text="Configure vulnerability definitions"
+                                            Command="{Binding OpenDefinitionsSettingsCommand}" />
+                                </VerticalStackLayout>
+                            </VerticalStackLayout>
+                        </CollectionView.EmptyView>
+                        <CollectionView.Footer>
+                            <BoxView x:Name="ListFoot" HeightRequest="0" Color="Transparent" />
+                        </CollectionView.Footer>
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate x:DataType="v:VulnerabilityFindingItem">
+                                <Grid Style="{StaticResource ListRow}" ColumnDefinitions="Auto,*,Auto" RowDefinitions="*,Auto" ColumnSpacing="12">
+                                    <Grid.Triggers>
+                                        <DataTrigger TargetType="Grid" Binding="{Binding IsSelected}" Value="True">
+                                            <Setter Property="BackgroundColor" Value="{StaticResource PrimaryTint}" />
+                                        </DataTrigger>
+                                    </Grid.Triggers>
+
+                                    <Ellipse Style="{StaticResource Dot}"
+                                             Fill="{StaticResource InactiveColor}"
+                                             InputTransparent="True"
+                                             AutomationProperties.IsInAccessibleTree="False">
+                                        <Ellipse.Triggers>
+                                            <DataTrigger TargetType="Ellipse" Binding="{Binding Severity.Level}" Value="{x:Static v:AdvisorySeverityLevel.Critical}">
+                                                <Setter Property="Fill" Value="{StaticResource CriticalColor}" />
+                                            </DataTrigger>
+                                            <DataTrigger TargetType="Ellipse" Binding="{Binding Severity.Level}" Value="{x:Static v:AdvisorySeverityLevel.High}">
+                                                <Setter Property="Fill" Value="{StaticResource WarningColor}" />
+                                            </DataTrigger>
+                                            <DataTrigger TargetType="Ellipse" Binding="{Binding Severity.Level}" Value="{x:Static v:AdvisorySeverityLevel.Medium}">
+                                                <Setter Property="Fill" Value="{StaticResource MaintenanceColor}" />
+                                            </DataTrigger>
+                                        </Ellipse.Triggers>
+                                    </Ellipse>
+
+                                    <VerticalStackLayout Grid.Column="1" InputTransparent="True" AutomationProperties.ExcludedWithChildren="True">
+                                        <Label FontFamily="Mono" FontSize="14" FontAttributes="Bold"
+                                               Text="{Binding CveId}" LineBreakMode="CharacterWrap" />
+                                        <Label Style="{StaticResource Caption}" Text="{Binding RowSubtitle}"
+                                               LineBreakMode="WordWrap" MaxLines="2" />
+                                    </VerticalStackLayout>
+
+                                    <VerticalStackLayout Grid.Column="2" VerticalOptions="Center" InputTransparent="True" AutomationProperties.ExcludedWithChildren="True">
+                                        <Label Text="{Binding SeverityLabel}" HorizontalOptions="End" FontFamily="BodySemibold" FontSize="13"
+                                               TextColor="{AppThemeBinding Light={StaticResource InactiveTextLight}, Dark={StaticResource InactiveTextDark}}">
+                                            <Label.Triggers>
+                                                <DataTrigger TargetType="Label" Binding="{Binding Severity.Level}" Value="{x:Static v:AdvisorySeverityLevel.Critical}">
+                                                    <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource CriticalTextLight}, Dark={StaticResource CriticalTextDark}}" />
+                                                </DataTrigger>
+                                                <DataTrigger TargetType="Label" Binding="{Binding Severity.Level}" Value="{x:Static v:AdvisorySeverityLevel.High}">
+                                                    <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource WarningTextLight}, Dark={StaticResource WarningTextDark}}" />
+                                                </DataTrigger>
+                                                <DataTrigger TargetType="Label" Binding="{Binding Severity.Level}" Value="{x:Static v:AdvisorySeverityLevel.Medium}">
+                                                    <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource MaintenanceTextLight}, Dark={StaticResource MaintenanceTextDark}}" />
+                                                </DataTrigger>
+                                            </Label.Triggers>
+                                        </Label>
+                                        <Label Style="{StaticResource Faint}" Text="{Binding TrailingSecondaryText}" HorizontalOptions="End" />
+                                    </VerticalStackLayout>
+
+                                    <BoxView Grid.Row="1" Grid.ColumnSpan="3" HeightRequest="1" Margin="0,11,0,0" Color="Transparent" InputTransparent="True" />
+                                    <BoxView Grid.ColumnSpan="3" Style="{StaticResource RowLine}" InputTransparent="True" />
+
+                                    <!-- Whole-row native button for reliable taps and single VoiceOver target (#765). -->
+                                    <Button Grid.RowSpan="2" Grid.ColumnSpan="3" Margin="-14,-11,-14,0" Padding="0" Text=""
+                                            BackgroundColor="Transparent" BorderWidth="0" MinimumHeightRequest="56"
+                                            SemanticProperties.Description="{Binding AccessibleDescription}"
+                                            SemanticProperties.Hint="Opens vulnerability details"
+                                            Clicked="OnFindingClicked">
+                                        <Button.Style><Style TargetType="Button" /></Button.Style>
+                                    </Button>
+                                </Grid>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+                </RefreshView>
+            </Border>
+
+            <controls:FootFade x:Name="BottomFade" Grid.Row="5" Grid.RowSpan="2" />
+
+            <!-- Dim backdrop behind rising sheets. -->
+            <BoxView x:Name="Dim" Grid.Row="2" Grid.RowSpan="5" IsVisible="False" Opacity="0"
+                     Color="{AppThemeBinding Light={StaticResource BackgroundLight}, Dark={StaticResource BackgroundDark}}" />
+
+            <!-- Bottom-rising Sort & filter card (holds KEV, Uncertain, facets, CSV export & Disable). -->
+            <Border x:Name="FilterCard" Grid.Row="6" Style="{StaticResource Card}" IsVisible="False" Margin="16,6,16,12" SafeAreaEdges="None">
+                <VerticalStackLayout Spacing="8" SafeAreaEdges="None">
+                    <Grid ColumnDefinitions="*,Auto" SafeAreaEdges="None">
+                        <Label Style="{StaticResource CardTitle}" Text="Sort &amp; filter" VerticalOptions="Center" />
+                        <Button Grid.Column="1" Style="{StaticResource LinkButton}" Text="Done" Command="{Binding ToggleFilterPanelCommand}" />
+                    </Grid>
+
+                    <FlexLayout Wrap="Wrap" JustifyContent="Start" AlignItems="Center" SafeAreaEdges="None">
+                        <Button Style="{StaticResource Chip}" Text="{Binding KevFilterChipText}"
+                                Command="{Binding ToggleKevOnlyCommand}" Margin="0,0,8,6" MinimumHeightRequest="44">
+                            <Button.Triggers>
+                                <DataTrigger TargetType="Button" Binding="{Binding KevOnly}" Value="True">
+                                    <Setter Property="BackgroundColor" Value="{StaticResource WarningTint}" />
+                                    <Setter Property="BorderColor" Value="{StaticResource WarningStroke}" />
+                                    <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource WarningTextLight}, Dark={StaticResource WarningTextDark}}" />
+                                </DataTrigger>
+                            </Button.Triggers>
+                        </Button>
+                        <Button Style="{StaticResource Chip}" Text="{Binding UncertainFilterChipText}"
+                                Command="{Binding ToggleUncertainOnlyCommand}" Margin="0,0,8,6" MinimumHeightRequest="44">
+                            <Button.Triggers>
+                                <DataTrigger TargetType="Button" Binding="{Binding UncertainOnly}" Value="True">
+                                    <Setter Property="BackgroundColor" Value="{StaticResource PrimaryTint}" />
+                                    <Setter Property="BorderColor" Value="{StaticResource PrimaryStroke}" />
+                                    <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource PrimaryTextLight}, Dark={StaticResource PrimaryTextDark}}" />
+                                </DataTrigger>
+                            </Button.Triggers>
+                        </Button>
+                    </FlexLayout>
+
+                    <Grid ColumnDefinitions="96,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="2" ColumnSpacing="8" SafeAreaEdges="None">
+                        <Label Style="{StaticResource Caption}" Text="Sort" VerticalOptions="Center" />
+                        <Picker Grid.Column="1" Title="Sort by"
+                                ItemsSource="{Binding SortOptions}"
+                                SelectedItem="{Binding SelectedSort}"
+                                ItemDisplayBinding="{Binding Label, x:DataType=v:VulnerabilitySortOption}" />
+
+                        <Label Grid.Row="1" Style="{StaticResource Caption}" Text="Manufacturer" VerticalOptions="Center" />
+                        <Picker Grid.Row="1" Grid.Column="1" Title="Manufacturer"
+                                ItemsSource="{Binding ManufacturerOptions}"
+                                SelectedItem="{Binding SelectedManufacturer}"
+                                ItemDisplayBinding="{Binding Label, x:DataType=v:VulnerabilityFacetOption}" />
+
+                        <Label Grid.Row="2" Style="{StaticResource Caption}" Text="OS" VerticalOptions="Center" />
+                        <Picker Grid.Row="2" Grid.Column="1" Title="OS"
+                                ItemsSource="{Binding OsOptions}"
+                                SelectedItem="{Binding SelectedOs}"
+                                ItemDisplayBinding="{Binding Label, x:DataType=v:VulnerabilityFacetOption}" />
+
+                        <Label Grid.Row="3" Style="{StaticResource Caption}" Text="Location" VerticalOptions="Center" />
+                        <Picker Grid.Row="3" Grid.Column="1" Title="Location"
+                                ItemsSource="{Binding LocationOptions}"
+                                SelectedItem="{Binding SelectedLocation}"
+                                ItemDisplayBinding="{Binding Label, x:DataType=v:VulnerabilityFacetOption}" />
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8" Margin="0,4,0,0">
+                        <Button Style="{StaticResource SecondaryButton}" Text="Export CSV"
+                                Command="{Binding ExportCsvCommand}" IsEnabled="{Binding CanExportCsv}" />
+                        <Button Grid.Column="1" Style="{StaticResource DangerButton}" Text="Disable checks"
+                                Command="{Binding DisableCommand}" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- Bottom-rising Assessment coverage & Unsupported device types sheet (#776). -->
+            <Border x:Name="CoverageCard" Grid.Row="6" Style="{StaticResource Card}" IsVisible="False" Margin="16,6,16,12" SafeAreaEdges="None">
+                <VerticalStackLayout Spacing="8" SafeAreaEdges="None">
+                    <Grid ColumnDefinitions="*,Auto" SafeAreaEdges="None">
+                        <Label Style="{StaticResource CardTitle}" Text="Assessment coverage" VerticalOptions="Center" />
+                        <Button Grid.Column="1" Style="{StaticResource LinkButton}" Text="Done" Command="{Binding ToggleCoverageSheetCommand}" />
+                    </Grid>
+                    <Label Style="{StaticResource Caption}" Text="All devices in scope are supported and assessed."
+                           IsVisible="{Binding HasAnyCoverageGaps, Converter={StaticResource Invert}}" />
+
+                    <ScrollView MaximumHeightRequest="260" SafeAreaEdges="None" IsVisible="{Binding HasAnyCoverageGaps}">
+                        <VerticalStackLayout Spacing="6" SafeAreaEdges="None">
+                            <Label Style="{StaticResource SectionHeader}" Text="UNSUPPORTED DEVICE TYPES" IsVisible="{Binding HasUnsupportedDeviceTypes}" />
+                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding UnsupportedDeviceTypes}" Spacing="6" IsVisible="{Binding HasUnsupportedDeviceTypes}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="v:UnsupportedDeviceTypeItem">
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" MinimumHeightRequest="44">
+                                            <Label Text="{Binding Label}" VerticalOptions="Center" LineBreakMode="WordWrap"
+                                                   InputTransparent="True" AutomationProperties.IsInAccessibleTree="False" />
+                                            <Label Grid.Column="1" Text="{Binding CountText}" VerticalOptions="Center"
+                                                   FontFamily="BodySemibold" InputTransparent="True" AutomationProperties.IsInAccessibleTree="False"
+                                                   TextColor="{AppThemeBinding Light={StaticResource PrimaryTextLight}, Dark={StaticResource PrimaryTextDark}}" />
+                                            <Button Grid.ColumnSpan="2" BackgroundColor="Transparent" BorderWidth="0" Padding="0" Text=""
+                                                    MinimumHeightRequest="44" SemanticProperties.Description="{Binding AccessibleName}"
+                                                    Command="{Binding InspectUnsupportedTypeCommand, Source={RelativeSource AncestorType={x:Type v:VulnerabilitiesViewModel}}, x:DataType=v:VulnerabilitiesViewModel}"
+                                                    CommandParameter="{Binding .}">
+                                                <Button.Style><Style TargetType="Button" /></Button.Style>
+                                            </Button>
+                                        </Grid>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+
+                            <BoxView Style="{StaticResource Divider}" IsVisible="{Binding HasMissingFirmware}" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" MinimumHeightRequest="44" IsVisible="{Binding HasMissingFirmware}">
+                                <Label Text="Missing firmware version" VerticalOptions="Center"
+                                       InputTransparent="True" AutomationProperties.IsInAccessibleTree="False" />
+                                <Label Grid.Column="1" Text="{Binding MissingFirmwareRowText}" VerticalOptions="Center"
+                                       FontFamily="BodySemibold" InputTransparent="True" AutomationProperties.IsInAccessibleTree="False"
+                                       TextColor="{AppThemeBinding Light={StaticResource PrimaryTextLight}, Dark={StaticResource PrimaryTextDark}}" />
+                                <Button Grid.ColumnSpan="2" BackgroundColor="Transparent" BorderWidth="0" Padding="0" Text=""
+                                        MinimumHeightRequest="44"
+                                        SemanticProperties.Description="{Binding MissingFirmwareRowText, StringFormat='Missing firmware version, {0}. Tap to inspect devices'}"
+                                        Command="{Binding InspectMissingFirmwareCommand}">
+                                    <Button.Style><Style TargetType="Button" /></Button.Style>
+                                </Button>
+                            </Grid>
+
+                            <BoxView Style="{StaticResource Divider}" IsVisible="{Binding HasUncertainDevices}" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" MinimumHeightRequest="44" IsVisible="{Binding HasUncertainDevices}">
+                                <Label Text="Uncertain matches" VerticalOptions="Center"
+                                       InputTransparent="True" AutomationProperties.IsInAccessibleTree="False" />
+                                <Label Grid.Column="1" Text="{Binding UncertainRowText}" VerticalOptions="Center"
+                                       FontFamily="BodySemibold" InputTransparent="True" AutomationProperties.IsInAccessibleTree="False"
+                                       TextColor="{AppThemeBinding Light={StaticResource PrimaryTextLight}, Dark={StaticResource PrimaryTextDark}}" />
+                                <Button Grid.ColumnSpan="2" BackgroundColor="Transparent" BorderWidth="0" Padding="0" Text=""
+                                        MinimumHeightRequest="44"
+                                        SemanticProperties.Description="{Binding UncertainRowText, StringFormat='Uncertain matches, {0}. Tap to inspect devices'}"
+                                        Command="{Binding InspectUncertainDevicesCommand}">
+                                    <Button.Style><Style TargetType="Button" /></Button.Style>
+                                </Button>
+                            </Grid>
+                        </VerticalStackLayout>
+                    </ScrollView>
+
+                    <Button Style="{StaticResource SecondaryButton}" Text="Vulnerability definitions"
+                            Command="{Binding OpenDefinitionsSettingsCommand}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <controls:StatusFilterSheet x:Name="StatusSheet" Grid.Row="6" Margin="16,6,16,12" />
+
+        </Grid>
+    </controls:ListDetail>
+</ContentPage>

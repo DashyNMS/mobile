@@ -164,6 +164,7 @@ public sealed partial class DeviceDetailViewModel : ViewModelBase, IRefreshable
         DeviceSection.Wireless,
         DeviceSection.Inventory,
         DeviceSection.EventLog,
+        DeviceSection.Vulnerabilities,
         DeviceSection.Unimus,
         DeviceSection.Graylog,
     ];
@@ -171,6 +172,7 @@ public sealed partial class DeviceDetailViewModel : ViewModelBase, IRefreshable
     private void BuildSectionCards()
     {
         IEnumerable<DeviceSectionInfo> infos = DeviceSectionInfo.All
+            .Concat([DeviceSectionInfo.Vulnerabilities])
             .Concat(_graylog?.IsConfigured == true ? [DeviceSectionInfo.Graylog] : [])
             .Concat(_unimus?.IsConfigured == true ? [DeviceSectionInfo.Unimus] : [])
             .OrderBy(info => Array.IndexOf(CardOrder, info.Section) is var i and >= 0 ? i : int.MaxValue);
@@ -770,6 +772,7 @@ public sealed partial class DeviceDetailViewModel : ViewModelBase, IRefreshable
         : _navigation.GoToAsync(section.Section switch
         {
             DeviceSection.Graphs => Routes.DeviceGraphs,
+            DeviceSection.Vulnerabilities => Routes.DeviceVulnerabilities,
             DeviceSection.Graylog => Routes.Graylog,
             DeviceSection.Unimus => Routes.UnimusBackups,
 
