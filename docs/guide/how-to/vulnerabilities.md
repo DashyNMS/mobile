@@ -22,7 +22,9 @@ While a scan or manual refresh is running, both **Vulnerabilities** and **Device
 - **Sort & filter:** Open the filter sheet to filter by **KEV only**, **Uncertain only**, **New in 7 days** (first matched on this phone in the last seven days), **Manufacturer**, **OS** or **Location**, change the sort order, export the currently filtered rows as a safe CSV via the system share sheet, or disable checks.
 - **Finding details:** Tap any row to view the installed firmware, applicable version range, CVSS score, publication date, match confidence, data freshness, CVE summary and a link to the NVD advisory. Uncertain matches and stale offline data are labelled clearly so they are never confused with confirmed current matches.
 
-To keep an eye on the results, add a [Vulnerabilities card](dashboard.md#choose-what-a-vulnerabilities-card-shows) to your dashboard. Filters set by the card are named under the severity tiles; **Clear** shows everything again.
+The first results on a phone are dated from when their data was last downloaded, because the app can't tell how long those matches existed before. They can all count as new for the first week.
+
+To keep an eye on the results, add a [Vulnerabilities card](dashboard.md#choose-what-a-vulnerabilities-card-shows) to your dashboard. A severity set by the card is the only tile left on, and its other filters are named under the tiles; **Clear** shows everything again.
 
 ## Unsupported device types and custom definitions
 

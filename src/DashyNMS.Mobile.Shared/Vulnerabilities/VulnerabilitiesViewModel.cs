@@ -591,8 +591,13 @@ public sealed partial class VulnerabilitiesViewModel : ViewModelBase, IRefreshab
         IsCoverageSheetOpen = filter.OpenCoverage;
     }
 
-    /// <summary>A fresh visit after a dashboard card's filter: every finding again.</summary>
-    public void ShowEverything() => ClearFilters();
+    /// <summary>A fresh visit after a dashboard card's filter: every finding again, with nothing it opened in the way.</summary>
+    public void ShowEverything()
+    {
+        ClearFilters();
+        IsFilterPanelOpen = false;
+        IsCoverageSheetOpen = false;
+    }
 
     [RelayCommand]
     private Task OpenFindingAsync(VulnerabilityFindingItem? item)

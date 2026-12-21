@@ -192,6 +192,7 @@ public partial class VulnerabilitiesPage : ContentPage, IDetailHost, ISearchHost
         {
             _filteredByCard = false;
             _viewModel.ShowEverything();
+            SetStatusSheetOpen(false);
         }
     }
 

@@ -81,9 +81,10 @@ public sealed partial class DashboardViewModel
     /// against the saved advisories happens on the phone, so this asks nobody
     /// for anything.
     /// </summary>
-    private void NoteAdvisoryDevices(Task<IReadOnlyList<Device>> fetch)
+    /// <param name="scope">The account the fetch started under: its devices are never matched for another.</param>
+    private void NoteAdvisoryDevices(Task<IReadOnlyList<Device>> fetch, string? scope)
     {
-        if (_advisories is null || !Shows(DashboardLayout.Vulnerabilities))
+        if (_advisories is null || !Shows(DashboardLayout.Vulnerabilities) || _advisories.ActiveScopeKey != scope)
         {
             return;
         }

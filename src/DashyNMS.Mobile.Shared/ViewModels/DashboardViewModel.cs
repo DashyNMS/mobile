@@ -634,6 +634,7 @@ public sealed partial class DashboardViewModel : ViewModelBase, IRefreshable
         ApplyLayout();
 
         // The saved copy (#130) when the server can't be reached.
+        var advisoryScope = _advisories?.ActiveScopeKey;
         Func<Task<IReadOnlyList<Device>>> fetchDevices = () => _client.Devices.ListAsync();
         Func<Task<IReadOnlyList<Alert>>> fetchAlerts = () => _client.Alerts.ListAsync(AlertQuery.Open);
         var devicesTask = _lastKnown?.DevicesAsync(fetchDevices) ?? fetchDevices();
@@ -645,7 +646,7 @@ public sealed partial class DashboardViewModel : ViewModelBase, IRefreshable
         catch
         {
             // The page says what failed; these cards have results of their own to stand by or withdraw.
-            NoteAdvisoryDevices(devicesTask);
+            NoteAdvisoryDevices(devicesTask, advisoryScope);
             throw;
         }
 
@@ -657,7 +658,7 @@ public sealed partial class DashboardViewModel : ViewModelBase, IRefreshable
 
         var byId = devices.ToDictionary(d => d.DeviceId);
         _devicesById = byId;
-        NoteAdvisoryDevices(devicesTask);
+        NoteAdvisoryDevices(devicesTask, advisoryScope);
 
         var alerts = alertsTask.Result;
         // Every open alert (#256): Alert checks' "Count alerts from" and

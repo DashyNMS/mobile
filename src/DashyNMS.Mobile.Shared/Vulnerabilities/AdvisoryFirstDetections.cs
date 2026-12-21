@@ -26,6 +26,9 @@ internal sealed class AdvisoryFirstDetections
     private readonly Dictionary<AdvisoryKey, DateTimeOffset> _detected = [];
     private AdvisorySnapshot? _synced;
 
+    /// <summary>Something recorded isn't on disk yet, so the next results try the save again.</summary>
+    private bool _unsaved;
+
     /// <summary>Whether a baseline exists, after which an unknown match was detected now rather than some time before.</summary>
     private bool _hasBaseline;
 
@@ -51,13 +54,13 @@ internal sealed class AdvisoryFirstDetections
     /// </summary>
     public void Record(AdvisorySnapshot snapshot, DateTimeOffset now)
     {
-        if (!snapshot.Enabled || ReferenceEquals(snapshot, _synced))
+        if (!snapshot.Enabled || (ReferenceEquals(snapshot, _synced) && !_unsaved))
         {
             return;
         }
 
         _synced = snapshot;
-        var changed = false;
+        var changed = _unsaved;
         foreach (var device in snapshot.Devices)
         {
             foreach (var advisory in device.Advisories)
@@ -94,18 +97,23 @@ internal sealed class AdvisoryFirstDetections
         _detected.Clear();
         _hasBaseline = false;
         _synced = null;
+        _unsaved = false;
         if (_path is null)
         {
             return;
         }
 
-        try
+        // The temporary copy too: an interrupted save can leave one behind.
+        foreach (var path in new[] { _path, TempPath(_path) })
         {
-            File.Delete(_path);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Core's own cache is cleared separately; the next save replaces this one.
+            try
+            {
+                File.Delete(path);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // Core's own cache is cleared separately; the next save replaces this one.
+            }
         }
     }
 
@@ -170,19 +178,23 @@ internal sealed class AdvisoryFirstDetections
             return;
         }
 
-        var temp = _path + ".tmp";
+        _unsaved = true;
+        var temp = TempPath(_path);
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
             var entries = _detected.Select(entry => new FirstDetection(entry.Key.DeviceId, entry.Key.CveId, entry.Value)).ToList();
             File.WriteAllBytes(temp, JsonSerializer.SerializeToUtf8Bytes(entries, FirstDetectionJson.Default.ListFirstDetection));
             File.Move(temp, _path, overwrite: true);
+            _unsaved = false;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // Kept in memory for this run, and tried again at the next new match.
+            // Kept in memory for this run, and tried again with the next results.
         }
     }
+
+    private static string TempPath(string path) => path + ".tmp";
 }
 
 internal sealed record FirstDetection(int DeviceId, string CveId, DateTimeOffset At);
