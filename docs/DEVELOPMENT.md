@@ -29,6 +29,7 @@ rather than rewritten.
   - one device graph you pick, with its time range
   - wireless controllers' access points and clients, found as desktop finds
     them (one device per OS first)
+  - firmware vulnerabilities in one of five views, counted from the last check
   - the newest event log entries or Graylog messages across the network,
     with desktop's type, stream, range and count; a tap opens the entry with
     its device, and See all opens Logs or Graylog on the card's filter

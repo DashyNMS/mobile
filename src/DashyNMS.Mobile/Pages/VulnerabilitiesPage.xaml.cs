@@ -11,13 +11,17 @@ namespace DashyNMS.Mobile.Pages;
 /// continuous scrolling under the Liquid Glass tab bar, 2x2 severity filter tiles,
 /// bottom-rising Sort &amp; filter and Coverage sheets, and split detail on wide screens.
 /// </summary>
-public partial class VulnerabilitiesPage : ContentPage, IDetailHost, ISearchHost, IActivePage
+public partial class VulnerabilitiesPage : ContentPage, IDetailHost, ISearchHost, IActivePage, IQueryAttributable
 {
     private const uint SearchSlide = 220;
     private const uint CardMotion = 250;
     private const double DimmedTo = 0.7;
 
     private readonly VulnerabilitiesViewModel _viewModel;
+    private readonly ShortcutReturn _shortcut = new();
+
+    /// <summary>A dashboard card chose the filters, so the next fresh visit clears them; the user's own are left alone.</summary>
+    private bool _filteredByCard;
     private bool _showing;
     private bool _isStatusSheetOpen;
     private VulnerabilityDetailView? _detail;
@@ -158,6 +162,37 @@ public partial class VulnerabilitiesPage : ContentPage, IDetailHost, ISearchHost
         {
             _viewModel.IsSearchOpen = true;
             Dispatcher.Dispatch(() => Search.Focus());
+        }
+    }
+
+    /// <summary>A dashboard card's count, row or See all (#768) opens what it stands for.</summary>
+    public void ApplyQueryAttributes(IDictionary<string, object> query)
+    {
+        if (query.TryGetValue(Routes.VulnerabilityFilterParameter, out var value) && value is VulnerabilityFilter filter)
+        {
+            _shortcut.Arrived();
+            _filteredByCard = true;
+            _viewModel.ShowOnly(filter);
+        }
+
+        // Applied once: coming back to the tab later shouldn't reapply it.
+        query.Clear();
+    }
+
+    protected override void OnNavigatedFrom(NavigatedFromEventArgs args)
+    {
+        base.OnNavigatedFrom(args);
+        _shortcut.Left(this, args);
+    }
+
+    protected override void OnNavigatedTo(NavigatedToEventArgs args)
+    {
+        base.OnNavigatedTo(args);
+        if (_shortcut.OpenedAfresh() && _filteredByCard)
+        {
+            _filteredByCard = false;
+            _viewModel.ShowEverything();
+            SetStatusSheetOpen(false);
         }
     }
 

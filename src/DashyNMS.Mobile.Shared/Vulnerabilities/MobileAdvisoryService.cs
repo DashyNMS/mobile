@@ -87,6 +87,9 @@ public interface IMobileAdvisoryService : IDisposable
 
     DeviceAdvisoryResult? GetDeviceResult(int deviceId);
 
+    /// <summary>When this match was first found on this phone (#768), which is not when the CVE was published.</summary>
+    DateTimeOffset? GetFirstDetectedAt(int deviceId, string cveId) => null;
+
     void UpdateVisibleDevices(IEnumerable<Device> devices, bool isComplete);
 }
 
@@ -436,10 +439,13 @@ public sealed class MobileAdvisoryService : IMobileAdvisoryService
     private readonly IAdvisoryBackendFactory _factory;
     private readonly VulnerabilityDefinitionStore? _definitionsStore;
     private readonly ILogger<MobileAdvisoryService> _logger;
+    private readonly string _dataDirectory;
+    private readonly TimeProvider _time;
     private readonly object _gate = new();
 
     private IAdvisoryBackend? _backend;
     private string? _activeScopeKey;
+    private AdvisoryFirstDetections? _firstDetections;
     private IReadOnlyList<Device> _latestDevices = [];
     private bool _hasInventory;
     private bool _inventoryComplete;
@@ -456,13 +462,16 @@ public sealed class MobileAdvisoryService : IMobileAdvisoryService
         VulnerabilityDefinitions? definitions = null,
         IAdvisoryBackendFactory? factory = null,
         string? dataDirectory = null,
-        ILogger<MobileAdvisoryService>? logger = null)
+        ILogger<MobileAdvisoryService>? logger = null,
+        TimeProvider? time = null)
     {
         _session = session;
         _polling = polling;
         _demo = demo;
         _definitionsStore = definitions?.Store;
-        _factory = factory ?? new DefaultAdvisoryBackendFactory(dataDirectory ?? AppPaths.DataDirectory, _definitionsStore);
+        _dataDirectory = dataDirectory ?? AppPaths.DataDirectory;
+        _time = time ?? TimeProvider.System;
+        _factory = factory ?? new DefaultAdvisoryBackendFactory(_dataDirectory, _definitionsStore);
         _logger = logger ?? NullLogger<MobileAdvisoryService>.Instance;
 
         _session.StateChanged += OnSessionStateChanged;
@@ -573,6 +582,26 @@ public sealed class MobileAdvisoryService : IMobileAdvisoryService
         return null;
     }
 
+    public DateTimeOffset? GetFirstDetectedAt(int deviceId, string cveId)
+    {
+        lock (_gate)
+        {
+            return _firstDetections?.Get(deviceId, cveId);
+        }
+    }
+
+    /// <summary>Dates any match the backend's latest results add, before anyone is told about them.</summary>
+    private void RecordFirstDetections(IAdvisoryBackend backend)
+    {
+        lock (_gate)
+        {
+            if (!_disposed && ReferenceEquals(_backend, backend))
+            {
+                _firstDetections?.Record(backend.Snapshot, _time.GetUtcNow());
+            }
+        }
+    }
+
     public void UpdateVisibleDevices(IEnumerable<Device> devices, bool isComplete)
     {
         var list = devices.ToList();
@@ -590,7 +619,12 @@ public sealed class MobileAdvisoryService : IMobileAdvisoryService
             backend = _backend;
         }
 
-        backend?.UpdateVisibleDevices(list, isComplete);
+        if (backend is not null)
+        {
+            backend.UpdateVisibleDevices(list, isComplete);
+            RecordFirstDetections(backend);
+        }
+
         RaiseChanged();
     }
 
@@ -727,6 +761,7 @@ public sealed class MobileAdvisoryService : IMobileAdvisoryService
             });
 
             newMatches = await backend.RefreshAsync(manual, progress, linkedToken).ConfigureAwait(false);
+            RecordFirstDetections(backend);
         }
         catch (OperationCanceledException)
         {
@@ -815,6 +850,11 @@ public sealed class MobileAdvisoryService : IMobileAdvisoryService
         }
 
         backend?.Disable();
+        lock (_gate)
+        {
+            _firstDetections?.Clear();
+        }
+
         RaiseChanged();
     }
 
@@ -872,6 +912,7 @@ public sealed class MobileAdvisoryService : IMobileAdvisoryService
             backend.UpdateVisibleDevices(devices, inventoryComplete);
         }
 
+        RecordFirstDetections(backend);
         RaiseChanged();
     }
 
@@ -893,6 +934,8 @@ public sealed class MobileAdvisoryService : IMobileAdvisoryService
                 previousToDispose = _backend;
                 shouldSignOut = previousToDispose is not null;
                 _backend = null;
+                _firstDetections?.Clear();
+                _firstDetections = null;
                 _activeScopeKey = null;
                 _latestDevices = [];
                 _hasInventory = false;
@@ -909,6 +952,7 @@ public sealed class MobileAdvisoryService : IMobileAdvisoryService
                     _refreshCts?.Cancel();
                     previousToDispose = _backend;
                     _backend = _factory.Create(accountId, connectionId, _demo.IsActive);
+                    _firstDetections = AdvisoryFirstDetections.Open(_dataDirectory, scopeKey, _demo.IsActive);
                     _activeScopeKey = scopeKey;
                     _latestDevices = [];
                     _hasInventory = false;
@@ -924,6 +968,7 @@ public sealed class MobileAdvisoryService : IMobileAdvisoryService
                         _hasInventory = true;
                         _inventoryComplete = true;
                         _backend.UpdateVisibleDevices(_latestDevices, isComplete: true);
+                        RecordFirstDetections(_backend);
                     }
                 }
             }
@@ -947,6 +992,7 @@ public sealed class MobileAdvisoryService : IMobileAdvisoryService
 
         var (accountId, connectionId, scopeKey) = BuildScope(_session, _demo.IsActive);
         _backend = _factory.Create(accountId, connectionId, _demo.IsActive);
+        _firstDetections = AdvisoryFirstDetections.Open(_dataDirectory, scopeKey, _demo.IsActive);
         _activeScopeKey = scopeKey;
     }
 

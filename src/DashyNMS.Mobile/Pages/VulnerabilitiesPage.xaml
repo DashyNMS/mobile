@@ -87,6 +87,7 @@
                 <VerticalStackLayout VerticalOptions="Center" SafeAreaEdges="None">
                     <Label Style="{StaticResource Caption}" Text="{Binding CountText}" LineBreakMode="WordWrap" />
                     <Label Style="{StaticResource Faint}" Text="{Binding CoverageSummaryText}" LineBreakMode="TailTruncation" />
+                    <Label Style="{StaticResource Faint}" Text="{Binding FiltersText}" IsVisible="{Binding HasFiltersText}" LineBreakMode="WordWrap" />
                 </VerticalStackLayout>
                 <Button Grid.Column="1" Style="{StaticResource LinkButton}" Text="Coverage"
                         Command="{Binding ToggleCoverageSheetCommand}"
@@ -237,6 +238,16 @@
                                 Command="{Binding ToggleUncertainOnlyCommand}" Margin="0,0,8,6" MinimumHeightRequest="44">
                             <Button.Triggers>
                                 <DataTrigger TargetType="Button" Binding="{Binding UncertainOnly}" Value="True">
+                                    <Setter Property="BackgroundColor" Value="{StaticResource PrimaryTint}" />
+                                    <Setter Property="BorderColor" Value="{StaticResource PrimaryStroke}" />
+                                    <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource PrimaryTextLight}, Dark={StaticResource PrimaryTextDark}}" />
+                                </DataTrigger>
+                            </Button.Triggers>
+                        </Button>
+                        <Button Style="{StaticResource Chip}" Text="New in 7 days"
+                                Command="{Binding ToggleNewOnlyCommand}" Margin="0,0,8,6" MinimumHeightRequest="44">
+                            <Button.Triggers>
+                                <DataTrigger TargetType="Button" Binding="{Binding NewOnly}" Value="True">
                                     <Setter Property="BackgroundColor" Value="{StaticResource PrimaryTint}" />
                                     <Setter Property="BorderColor" Value="{StaticResource PrimaryStroke}" />
                                     <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource PrimaryTextLight}, Dark={StaticResource PrimaryTextDark}}" />
