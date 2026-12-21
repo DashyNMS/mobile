@@ -621,10 +621,27 @@ public sealed class MobileAdvisoryService : IMobileAdvisoryService
             return;
         }
 
-        backend.EnableAfterDisclosure();
-        if (hasInventory)
+        // Enabling writes Core's advisory cache. Anything thrown here would reach the
+        // Enable button's command and close the app (#798), so it becomes an error
+        // on the consent card instead and checks stay off.
+        try
         {
-            backend.UpdateVisibleDevices(devices, inventoryComplete);
+            backend.EnableAfterDisclosure();
+            if (hasInventory)
+            {
+                backend.UpdateVisibleDevices(devices, inventoryComplete);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogError(ex, "Could not enable vulnerability checks");
+            lock (_gate)
+            {
+                _errorMessage = "Could not turn on vulnerability checks. Try again, or share diagnostics if it keeps happening.";
+            }
+
+            RaiseChanged();
+            return;
         }
 
         RaiseChanged();
@@ -723,6 +740,19 @@ public sealed class MobileAdvisoryService : IMobileAdvisoryService
                 if (ReferenceEquals(_refreshCts, localCts))
                 {
                     _errorMessage = "Could not reach NVD or CISA KEV right now. Showing last cached results if available.";
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            // Refreshes run from buttons and pull-to-refresh, so an unexpected error
+            // from Core (such as a serialiser failure, #798) is shown, not rethrown.
+            _logger.LogError(ex, "Vulnerability refresh failed unexpectedly");
+            lock (_gate)
+            {
+                if (ReferenceEquals(_refreshCts, localCts))
+                {
+                    _errorMessage = "Vulnerability checks hit an error. Showing last cached results if available.";
                 }
             }
         }

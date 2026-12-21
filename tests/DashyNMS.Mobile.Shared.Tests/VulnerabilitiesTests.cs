@@ -621,6 +621,85 @@ public sealed class VulnerabilitiesTests
         await cancelledRefresh;
     }
 
+    [Fact]
+    public async Task Enable_failure_shows_an_error_and_leaves_checks_off_instead_of_throwing()
+    {
+        var backend = new ThrowingBackend { ThrowOnEnable = true };
+        using var service = ConnectedService(backend);
+
+        await service.EnableAsync();
+
+        Assert.False(service.IsEnabled);
+        Assert.False(service.IsRefreshing);
+        Assert.Contains("Could not turn on vulnerability checks", service.ErrorMessage);
+        Assert.Equal(0, backend.RefreshCount);
+    }
+
+    [Fact]
+    public async Task Unexpected_refresh_failure_shows_an_error_instead_of_throwing()
+    {
+        var backend = new ThrowingBackend();
+        using var service = ConnectedService(backend);
+
+        await service.EnableAsync();
+
+        Assert.True(service.IsEnabled);
+        Assert.False(service.IsRefreshing);
+        Assert.Equal(1, backend.RefreshCount);
+        Assert.Contains("hit an error", service.ErrorMessage);
+    }
+
+    private static MobileAdvisoryService ConnectedService(IAdvisoryBackend backend)
+    {
+        var session = Fakes.Session();
+        session.IsConnected.Returns(true);
+        session.Connection.Returns(new DesktopNMS.Core.Api.LibreNmsConnection(
+            new Uri("https://nms.example.net"), "test-token"));
+        var polling = new CorePolling(Fakes.Client(), session, Fakes.Settings());
+        var service = new MobileAdvisoryService(session, polling, new DashyNMS.Mobile.Demo.DemoState(), factory: new SingleBackendFactory(backend));
+        service.UpdateVisibleDevices([MakeDevice(30, "sw-core.example.net", "iosxe", "17.6.5")], isComplete: true);
+        return service;
+    }
+
+    /// <summary>Throws as Core did on iOS (#798): NotSupportedException from the serialiser.</summary>
+    private sealed class ThrowingBackend : IAdvisoryBackend
+    {
+        private AdvisorySnapshot _snapshot = new(
+            false, false, null, null, null, null, false,
+            ImmutableArray<DeviceAdvisoryResult>.Empty,
+            new VulnerabilityDefinitionsMetadata("bundled", VulnerabilityDefinitionSource.Bundled, null, 18, false, null, "Bundled"));
+
+        public bool ThrowOnEnable { get; init; }
+
+        public int RefreshCount { get; private set; }
+
+        public AdvisorySnapshot Snapshot => _snapshot;
+
+        public void EnableAfterDisclosure()
+        {
+            if (ThrowOnEnable)
+            {
+                throw new NotSupportedException("Serialiser not supported");
+            }
+
+            _snapshot = _snapshot with { Enabled = true };
+        }
+
+        public void Disable() => _snapshot = _snapshot with { Enabled = false };
+
+        public void SignOut() => Disable();
+
+        public void UpdateVisibleDevices(IEnumerable<Device> devices, bool isComplete) { }
+
+        public Task<ImmutableArray<AdvisoryKey>> RefreshAsync(bool manual = false, CancellationToken cancellationToken = default)
+        {
+            RefreshCount++;
+            throw new NotSupportedException("Serialiser not supported");
+        }
+
+        public void Dispose() { }
+    }
+
     private sealed class SingleBackendFactory(IAdvisoryBackend backend) : IAdvisoryBackendFactory
     {
         public IAdvisoryBackend Create(string accountId, string connectionId, bool isDemoMode) => backend;
