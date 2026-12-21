@@ -362,6 +362,7 @@ public partial class VulnerabilitiesPage : ContentPage, IDetailHost, ISearchHost
         Notices.Padding = new Thickness(left, 0, right, 0);
         StatusFilters.Margin = new Thickness(left, 6, right, 0);
         CountLine.Margin = new Thickness(left + 4, 6, right, 2);
+        Busy.Margin = new Thickness(left, 0, right, 0);
         ListCard.Margin = new Thickness(left, 0, right, 0);
         ConsentBody.Padding = new Thickness(left, 12, right, 12);
         ConsentFoot.HeightRequest = 24 + clear.Bottom;

@@ -67,8 +67,8 @@
       },
       "DashyNMS.Core": {
         "type": "Transitive",
-        "resolved": "2.1.0-edge.33",
-        "contentHash": "IivvG0O2L23Ta76vOydVNCbJI0k3kI5+BeBMa9b1rRdNYnDt5WQPhJQtWQwEWitHmmuz4SC7Yh94Jjrcm0CFiQ==",
+        "resolved": "2.1.0-edge.34",
+        "contentHash": "Z5GZChHd5TUuAvDtBiHkKzW3QZdr/tuxZnnC/ssk0Nw7GIO/4oKktPR5bSaMTgBrZeywv8zqd/JKDJxzMMDh0Q==",
         "dependencies": {
           "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.16",
           "Microsoft.Extensions.Logging.Abstractions": "10.0.16"
@@ -163,7 +163,7 @@
         "dependencies": {
           "CommunityToolkit.Mvvm": "[8.4.2, )",
           "DashyNMS.Agent.Shared": "[2.0.0, )",
-          "DashyNMS.Core": "[2.1.0-edge.33, )",
+          "DashyNMS.Core": "[2.1.0-edge.34, )",
           "Microsoft.Extensions.DependencyInjection": "[10.0.16, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.16, )"
         }

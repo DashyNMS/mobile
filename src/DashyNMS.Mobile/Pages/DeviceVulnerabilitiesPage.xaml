@@ -36,7 +36,8 @@
         <Grid Grid.Row="1" RowDefinitions="Auto,Auto,*" IsVisible="{Binding ShowEnabledContent}" SafeAreaEdges="None">
             <VerticalStackLayout x:Name="Notices" Padding="16,0" Spacing="4" SafeAreaEdges="None">
                 <Label Style="{StaticResource Error}" Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}" />
-                <Label Style="{StaticResource Caption}" Text="{Binding ProgressText}" IsVisible="{Binding HasProgress}" />
+                <Label Style="{StaticResource Caption}" Text="{Binding ProgressText}" IsVisible="{Binding ShowRefreshProgress}"
+                       LineBreakMode="WordWrap" />
             </VerticalStackLayout>
 
             <Border x:Name="StatusCard" Grid.Row="1" Style="{StaticResource Card}" Margin="16,6,16,10">

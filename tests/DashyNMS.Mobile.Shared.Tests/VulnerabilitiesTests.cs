@@ -478,6 +478,214 @@ public sealed class VulnerabilitiesTests
         }
     }
 
+    [Fact]
+    public void Format_refresh_progress_formats_firmware_counter_and_kev_phase()
+    {
+        Assert.Equal(
+            "Checking firmware 1 of 16 (hpe/arubaos-switch 16.11.0032)…",
+            MobileAdvisoryService.FormatRefreshProgress(
+                new AdvisoryRefreshProgress(0, 16, AdvisoryRefreshPhase.FirmwareLookup, "hpe/arubaos-switch", "16.11.0032")));
+
+        Assert.Equal(
+            "Checking firmware 4 of 16 (cisco/ios)…",
+            MobileAdvisoryService.FormatRefreshProgress(
+                new AdvisoryRefreshProgress(3, 16, AdvisoryRefreshPhase.FirmwareLookup, "cisco/ios", null)));
+
+        Assert.Equal(
+            "Checking NVD firmware advisories…",
+            MobileAdvisoryService.FormatRefreshProgress(
+                new AdvisoryRefreshProgress(0, 0, AdvisoryRefreshPhase.FirmwareLookup)));
+
+        Assert.Equal(
+            "Checking CISA KEV catalogue (16 of 16 firmware checked)…",
+            MobileAdvisoryService.FormatRefreshProgress(
+                new AdvisoryRefreshProgress(16, 16, AdvisoryRefreshPhase.KevCatalogue)));
+
+        Assert.Equal(
+            "Checking CISA KEV catalogue…",
+            MobileAdvisoryService.FormatRefreshProgress(
+                new AdvisoryRefreshProgress(0, 0, AdvisoryRefreshPhase.KevCatalogue)));
+    }
+
+    [Fact]
+    public async Task Refresh_reports_live_progress_updates_to_fleet_and_device_view_models()
+    {
+        var session = Fakes.Session();
+        session.IsConnected.Returns(true);
+        session.Connection.Returns(new DesktopNMS.Core.Api.LibreNmsConnection(
+            new Uri("https://nms.example.net"), "test-token"));
+        var polling = new CorePolling(Fakes.Client(), session, Fakes.Settings());
+        var demo = new DashyNMS.Mobile.Demo.DemoState();
+        var backend = new ProgressReportingBackend();
+        var factory = new SingleBackendFactory(backend);
+
+        using var service = new MobileAdvisoryService(session, polling, demo, factory: factory);
+        var device = MakeDevice(30, "sw-core.example.net", "iosxe", "17.6.5");
+        service.UpdateVisibleDevices([device], isComplete: true);
+
+        using var fleetVm = new VulnerabilitiesViewModel(
+            service, polling, new RecordingNavigation(), Substitute.For<IDialogService>(), new RecordingShare(), new FixedTimeProvider(Now));
+        using var deviceVm = new DeviceVulnerabilitiesViewModel(
+            service, polling, new RecordingNavigation(), Substitute.For<IDialogService>(), new RecordingShare(), new FixedTimeProvider(Now));
+        deviceVm.Load(30);
+
+        var observedFleet = new List<string>();
+        var observedDevice = new List<string>();
+        var loadingFirstTimeNotified = false;
+        fleetVm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(VulnerabilitiesViewModel.IsLoadingFirstTime))
+            {
+                loadingFirstTimeNotified = true;
+            }
+            else if (e.PropertyName == nameof(VulnerabilitiesViewModel.ProgressText) && !string.IsNullOrWhiteSpace(fleetVm.ProgressText))
+            {
+                observedFleet.Add(fleetVm.ProgressText!);
+            }
+        };
+        deviceVm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(DeviceVulnerabilitiesViewModel.ProgressText) && !string.IsNullOrWhiteSpace(deviceVm.ProgressText))
+            {
+                observedDevice.Add(deviceVm.ProgressText!);
+            }
+        };
+
+        var enableTask = service.EnableAsync();
+        await backend.RefreshStarted.Task;
+
+        static async Task WaitUntilAsync(Func<bool> condition)
+        {
+            for (var i = 0; i < 100 && !condition(); i++)
+            {
+                await Task.Delay(5);
+            }
+        }
+
+        // Initial load: BusyCard / StatusDetail carry live progress; refresh-only notices stay hidden.
+        backend.Report(new AdvisoryRefreshProgress(2, 16, AdvisoryRefreshPhase.FirmwareLookup, "cisco/ios_xe", "17.6.5"));
+        await WaitUntilAsync(() => deviceVm.StatusDetail == "Checking firmware 3 of 16 (cisco/ios_xe 17.6.5)…");
+        Assert.True(fleetVm.IsLoadingFirstTime);
+        Assert.False(fleetVm.ShowRefreshProgress);
+        Assert.Equal("Checking firmware 3 of 16 (cisco/ios_xe 17.6.5)…", fleetVm.ProgressText);
+        Assert.Equal(string.Empty, fleetVm.EmptyText);
+        Assert.Equal(string.Empty, fleetVm.CountText);
+        Assert.False(deviceVm.ShowRefreshProgress);
+        Assert.Equal("Checking firmware 3 of 16 (cisco/ios_xe 17.6.5)…", deviceVm.StatusDetail);
+
+        backend.Report(new AdvisoryRefreshProgress(16, 16, AdvisoryRefreshPhase.KevCatalogue));
+        await WaitUntilAsync(() => deviceVm.StatusDetail == "Checking CISA KEV catalogue (16 of 16 firmware checked)…");
+        Assert.Equal("Checking CISA KEV catalogue (16 of 16 firmware checked)…", fleetVm.ProgressText);
+        Assert.Equal("Checking CISA KEV catalogue (16 of 16 firmware checked)…", deviceVm.StatusDetail);
+
+        backend.CompleteRefresh(Now, device.DeviceId);
+        await enableTask;
+        await WaitUntilAsync(() => !fleetVm.IsRefreshing && !deviceVm.IsRefreshing && !deviceVm.ShowRefreshProgress);
+
+        Assert.True(loadingFirstTimeNotified);
+        Assert.False(fleetVm.IsRefreshing);
+        Assert.Null(fleetVm.ProgressText);
+        Assert.Contains("Checking firmware 3 of 16 (cisco/ios_xe 17.6.5)…", observedFleet);
+        Assert.Contains("Checking CISA KEV catalogue (16 of 16 firmware checked)…", observedFleet);
+        Assert.Contains("Checking firmware 3 of 16 (cisco/ios_xe 17.6.5)…", observedDevice);
+        Assert.Contains("Checking CISA KEV catalogue (16 of 16 firmware checked)…", observedDevice);
+
+        // Subsequent refresh: existing results stay visible and refresh progress notices show live updates.
+        backend.ResetForNextRefresh();
+        var refreshTask = service.RefreshAsync(manual: true);
+        await backend.RefreshStarted.Task;
+
+        backend.Report(new AdvisoryRefreshProgress(0, 4, AdvisoryRefreshPhase.FirmwareLookup, "fortinet/fortios", "7.0.15"));
+        await WaitUntilAsync(() => fleetVm.ShowRefreshProgress && deviceVm.ShowRefreshProgress);
+        Assert.False(fleetVm.IsLoadingFirstTime);
+        Assert.True(fleetVm.ShowRefreshProgress);
+        Assert.Equal("Checking firmware 1 of 4 (fortinet/fortios 7.0.15)…", fleetVm.ProgressText);
+        Assert.True(deviceVm.ShowRefreshProgress);
+        Assert.Equal("Checking firmware 1 of 4 (fortinet/fortios 7.0.15)…", deviceVm.ProgressText);
+
+        backend.CompleteRefresh(Now.AddMinutes(5), device.DeviceId);
+        await refreshTask;
+        await WaitUntilAsync(() => !fleetVm.ShowRefreshProgress && !deviceVm.ShowRefreshProgress);
+
+        Assert.False(fleetVm.ShowRefreshProgress);
+        Assert.False(deviceVm.ShowRefreshProgress);
+
+        // Progress reports arriving after Disable() must be ignored so stale progress text is never published.
+        backend.ResetForNextRefresh();
+        var cancelledRefresh = service.RefreshAsync(manual: true);
+        await backend.RefreshStarted.Task;
+        service.Disable();
+        backend.Report(new AdvisoryRefreshProgress(1, 4, AdvisoryRefreshPhase.FirmwareLookup, "cisco/ios_xe", "17.6.5"));
+        Assert.Null(service.ProgressText);
+        Assert.False(service.IsRefreshing);
+        await cancelledRefresh;
+    }
+
+    private sealed class SingleBackendFactory(IAdvisoryBackend backend) : IAdvisoryBackendFactory
+    {
+        public IAdvisoryBackend Create(string accountId, string connectionId, bool isDemoMode) => backend;
+    }
+
+    private sealed class ProgressReportingBackend : IAdvisoryBackend
+    {
+        private AdvisorySnapshot _snapshot = new(
+            false, false, null, null, null, null, false,
+            ImmutableArray<DeviceAdvisoryResult>.Empty,
+            new VulnerabilityDefinitionsMetadata("bundled", VulnerabilityDefinitionSource.Bundled, null, 18, false, null, "Bundled"));
+
+        private IProgress<AdvisoryRefreshProgress>? _progress;
+        private TaskCompletionSource _complete = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource RefreshStarted { get; private set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public AdvisorySnapshot Snapshot => _snapshot;
+
+        public void EnableAfterDisclosure() => _snapshot = _snapshot with { Enabled = true };
+
+        public void Disable() => _snapshot = _snapshot with { Enabled = false, Devices = ImmutableArray<DeviceAdvisoryResult>.Empty };
+
+        public void SignOut() => Disable();
+
+        public void UpdateVisibleDevices(IEnumerable<Device> devices, bool isComplete) { }
+
+        public Task<ImmutableArray<AdvisoryKey>> RefreshAsync(bool manual = false, CancellationToken cancellationToken = default) =>
+            RefreshAsync(manual, null, cancellationToken);
+
+        public async Task<ImmutableArray<AdvisoryKey>> RefreshAsync(
+            bool manual,
+            IProgress<AdvisoryRefreshProgress>? progress,
+            CancellationToken cancellationToken = default)
+        {
+            _progress = progress;
+            RefreshStarted.TrySetResult();
+            await _complete.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+            return ImmutableArray<AdvisoryKey>.Empty;
+        }
+
+        public void Report(AdvisoryRefreshProgress progress) => _progress?.Report(progress);
+
+        public void CompleteRefresh(DateTimeOffset timestamp, int deviceId)
+        {
+            _snapshot = _snapshot with
+            {
+                LastAttempt = timestamp,
+                LastSuccess = timestamp,
+                IsKevCurrent = true,
+                Devices = ImmutableArray.Create(
+                    new DeviceAdvisoryResult(deviceId, DeviceAdvisoryStatus.NoKnownMatches, timestamp, true, ImmutableArray<DeviceAdvisory>.Empty, "iosxe", null)),
+            };
+            _complete.TrySetResult();
+        }
+
+        public void ResetForNextRefresh()
+        {
+            RefreshStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            _complete = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+
+        public void Dispose() { }
+    }
+
     private sealed class RecordingNavigation : INavigationService
     {
         public string? LastRoute { get; private set; }
