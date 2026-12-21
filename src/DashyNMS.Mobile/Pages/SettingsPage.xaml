@@ -38,6 +38,8 @@
       <controls:SettingsOverviewRow Title="Unimus" Summary="{Binding UnimusStatusText}" Command="{Binding OpenUnimusSettingsCommand}" />
       <BoxView Style="{StaticResource Divider}" InputTransparent="True" AutomationProperties.IsInAccessibleTree="False" />
       <controls:SettingsOverviewRow Title="Sensor definitions" Summary="{Binding SensorDefinitionsSummary}" Command="{Binding OpenSensorDefinitionsCommand}" />
+      <BoxView Style="{StaticResource Divider}" InputTransparent="True" AutomationProperties.IsInAccessibleTree="False" />
+      <controls:SettingsOverviewRow Title="Vulnerability definitions" Summary="{Binding VulnerabilityDefinitionsSummary}" Command="{Binding OpenVulnerabilityDefinitionsCommand}" />
      </VerticalStackLayout>
     <Label Style="{StaticResource Caption}" FontFamily="BodySemibold" Text="About" SemanticProperties.HeadingLevel="Level2" Margin="0,34,0,6" />
      <VerticalStackLayout>

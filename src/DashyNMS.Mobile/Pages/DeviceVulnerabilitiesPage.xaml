@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="DashyNMS.Mobile.Pages.DeviceVulnerabilitiesPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:DashyNMS.Mobile.Controls"
+    xmlns:v="clr-namespace:DashyNMS.Mobile.Vulnerabilities;assembly=DashyNMS.Mobile.Shared"
+    x:DataType="v:DeviceVulnerabilitiesViewModel"
+    Shell.NavBarIsVisible="False"
+    SafeAreaEdges="Container"
+    Title="Vulnerabilities">
+
+    <Grid RowDefinitions="Auto,*" SafeAreaEdges="None">
+        <controls:PageHeader x:Name="Header" Title="Vulnerabilities" Note="{Binding Subtitle}" Margin="16,0" />
+
+        <!-- Consent card if vulnerability checks are not enabled yet. -->
+        <ScrollView Grid.Row="1" IsVisible="{Binding ShowConsentCard}" SafeAreaEdges="None">
+            <VerticalStackLayout x:Name="ConsentBody" Padding="16,12,16,24" Spacing="12" SafeAreaEdges="None">
+                <Border Style="{StaticResource Card}">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Style="{StaticResource CardTitle}" Text="Enable firmware vulnerability checks" SemanticProperties.HeadingLevel="Level2" />
+                        <Label Text="{Binding ConsentDisclosureText}" LineBreakMode="WordWrap" />
+                        <Label Text="{Binding PublicIpDisclosureText}" LineBreakMode="WordWrap" />
+                        <Label Style="{StaticResource Caption}" Text="{Binding ScopeDisclosureText}" LineBreakMode="WordWrap" />
+                        <Button Text="Enable vulnerability checks" Command="{Binding EnableCommand}" Margin="0,4,0,0" />
+                        <Button Style="{StaticResource SecondaryButton}" Text="Not now" Command="{Binding DeclineCommand}" />
+                        <Label Style="{StaticResource Caption}" IsVisible="{Binding WasDeclined}"
+                               Text="Vulnerability checks remain off. No requests have been sent to NVD or CISA." LineBreakMode="WordWrap" />
+                    </VerticalStackLayout>
+                </Border>
+                <BoxView x:Name="ConsentFoot" HeightRequest="24" Color="Transparent" />
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <!-- Enabled per-device workspace. -->
+        <Grid Grid.Row="1" RowDefinitions="Auto,Auto,*" IsVisible="{Binding ShowEnabledContent}" SafeAreaEdges="None">
+            <VerticalStackLayout x:Name="Notices" Padding="16,0" Spacing="4" SafeAreaEdges="None">
+                <Label Style="{StaticResource Error}" Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}" />
+                <Label Style="{StaticResource Caption}" Text="{Binding ProgressText}" IsVisible="{Binding HasProgress}" />
+            </VerticalStackLayout>
+
+            <Border x:Name="StatusCard" Grid.Row="1" Style="{StaticResource Card}" Margin="16,6,16,10">
+                <VerticalStackLayout Spacing="6">
+                    <Label Style="{StaticResource CardTitle}" Text="{Binding StatusHeadline}" LineBreakMode="WordWrap" />
+                    <Label Style="{StaticResource Caption}" Text="{Binding StatusDetail}" LineBreakMode="WordWrap" />
+                    <HorizontalStackLayout Spacing="8" Margin="0,4,0,0">
+                        <Button Style="{StaticResource SecondaryButton}" Text="Export CSV"
+                                Command="{Binding ExportCsvCommand}" IsVisible="{Binding CanExportCsv}" />
+                        <Button Style="{StaticResource SecondaryButton}" Text="Vulnerability definitions"
+                                Command="{Binding OpenDefinitionsSettingsCommand}" IsVisible="{Binding IsUnsupported}" />
+                    </HorizontalStackLayout>
+                </VerticalStackLayout>
+            </Border>
+
+            <Border x:Name="ListCard" Grid.Row="2"
+                    Style="{OnPlatform iOS={StaticResource OpenListCard}, Default={StaticResource ListCard}}"
+                    Margin="16,0,16,12" SafeAreaEdges="None">
+                <RefreshView x:Name="PullRefresh" Command="{Binding RefreshCommand}" IsRefreshing="{Binding IsRefreshing}" SafeAreaEdges="None">
+                    <CollectionView x:Name="List" ItemsSource="{Binding Findings}" SelectionMode="None" Margin="0,-1,0,0">
+                        <CollectionView.EmptyView>
+                            <Label Style="{StaticResource Caption}" Text="Pull down to refresh vulnerability matches."
+                                   HorizontalOptions="Center" HorizontalTextAlignment="Center" Margin="16,32" />
+                        </CollectionView.EmptyView>
+                        <CollectionView.Footer>
+                            <BoxView x:Name="ListFoot" HeightRequest="24" Color="Transparent" />
+                        </CollectionView.Footer>
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate x:DataType="v:VulnerabilityFindingItem">
+                                <Grid Style="{StaticResource ListRow}" ColumnDefinitions="Auto,*,Auto" RowDefinitions="*,Auto" ColumnSpacing="12">
+                                    <Grid.Triggers>
+                                        <DataTrigger TargetType="Grid" Binding="{Binding IsSelected}" Value="True">
+                                            <Setter Property="BackgroundColor" Value="{StaticResource PrimaryTint}" />
+                                        </DataTrigger>
+                                    </Grid.Triggers>
+
+                                    <Ellipse Style="{StaticResource Dot}" Fill="{StaticResource InactiveColor}" InputTransparent="True" AutomationProperties.IsInAccessibleTree="False">
+                                        <Ellipse.Triggers>
+                                            <DataTrigger TargetType="Ellipse" Binding="{Binding Severity.Level}" Value="{x:Static v:AdvisorySeverityLevel.Critical}">
+                                                <Setter Property="Fill" Value="{StaticResource CriticalColor}" />
+                                            </DataTrigger>
+                                            <DataTrigger TargetType="Ellipse" Binding="{Binding Severity.Level}" Value="{x:Static v:AdvisorySeverityLevel.High}">
+                                                <Setter Property="Fill" Value="{StaticResource WarningColor}" />
+                                            </DataTrigger>
+                                            <DataTrigger TargetType="Ellipse" Binding="{Binding Severity.Level}" Value="{x:Static v:AdvisorySeverityLevel.Medium}">
+                                                <Setter Property="Fill" Value="{StaticResource MaintenanceColor}" />
+                                            </DataTrigger>
+                                        </Ellipse.Triggers>
+                                    </Ellipse>
+
+                                    <VerticalStackLayout Grid.Column="1" InputTransparent="True" AutomationProperties.ExcludedWithChildren="True">
+                                        <Label FontFamily="Mono" FontSize="14" FontAttributes="Bold" Text="{Binding CveId}" LineBreakMode="CharacterWrap" />
+                                        <Label Style="{StaticResource Caption}" Text="{Binding ApplicableRange}" LineBreakMode="WordWrap" MaxLines="2" />
+                                    </VerticalStackLayout>
+
+                                    <VerticalStackLayout Grid.Column="2" VerticalOptions="Center" InputTransparent="True" AutomationProperties.ExcludedWithChildren="True">
+                                        <Label Text="{Binding SeverityLabel}" HorizontalOptions="End" FontFamily="BodySemibold" FontSize="13"
+                                               TextColor="{AppThemeBinding Light={StaticResource InactiveTextLight}, Dark={StaticResource InactiveTextDark}}">
+                                            <Label.Triggers>
+                                                <DataTrigger TargetType="Label" Binding="{Binding Severity.Level}" Value="{x:Static v:AdvisorySeverityLevel.Critical}">
+                                                    <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource CriticalTextLight}, Dark={StaticResource CriticalTextDark}}" />
+                                                </DataTrigger>
+                                                <DataTrigger TargetType="Label" Binding="{Binding Severity.Level}" Value="{x:Static v:AdvisorySeverityLevel.High}">
+                                                    <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource WarningTextLight}, Dark={StaticResource WarningTextDark}}" />
+                                                </DataTrigger>
+                                                <DataTrigger TargetType="Label" Binding="{Binding Severity.Level}" Value="{x:Static v:AdvisorySeverityLevel.Medium}">
+                                                    <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource MaintenanceTextLight}, Dark={StaticResource MaintenanceTextDark}}" />
+                                                </DataTrigger>
+                                            </Label.Triggers>
+                                        </Label>
+                                        <Label Style="{StaticResource Faint}" Text="{Binding TrailingSecondaryText}" HorizontalOptions="End" />
+                                    </VerticalStackLayout>
+
+                                    <BoxView Grid.Row="1" Grid.ColumnSpan="3" HeightRequest="1" Margin="0,11,0,0" Color="Transparent" InputTransparent="True" />
+                                    <BoxView Grid.ColumnSpan="3" Style="{StaticResource RowLine}" InputTransparent="True" />
+
+                                    <Button Grid.RowSpan="2" Grid.ColumnSpan="3" Margin="-14,-11,-14,0" Padding="0" Text=""
+                                            BackgroundColor="Transparent" BorderWidth="0" MinimumHeightRequest="56"
+                                            SemanticProperties.Description="{Binding AccessibleDescription}"
+                                            SemanticProperties.Hint="Opens vulnerability details"
+                                            Clicked="OnFindingClicked">
+                                        <Button.Style><Style TargetType="Button" /></Button.Style>
+                                    </Button>
+                                </Grid>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+                </RefreshView>
+            </Border>
+
+            <controls:FootFade x:Name="BottomFade" Grid.Row="2" />
+        </Grid>
+    </Grid>
+</ContentPage>

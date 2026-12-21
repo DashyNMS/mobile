@@ -19,6 +19,8 @@ public sealed class AndroidAlertNotifier : IAlertNotifier
     internal const string ExtraAlertId = "net.pckp.dashynms.alertId"; // Previous app versions only.
     internal const string ExtraAlertKey = "net.pckp.dashynms.alertKey";
     internal const string ExtraAlertGroupKey = "net.pckp.dashynms.alertGroupKey";
+    internal const string ExtraAdvisoryScopeKey = "net.pckp.dashynms.advisoryScopeKey";
+    internal const string ExtraAdvisoryCveId = "net.pckp.dashynms.advisoryCveId";
 
     private const string CriticalChannel = "alerts-critical";
     private const string WarningChannel = "alerts-warning";
@@ -111,6 +113,8 @@ public sealed class AndroidAlertNotifier : IAlertNotifier
         intent.SetData(global::Android.Net.Uri.Parse("dashynms://notification/" + Uri.EscapeDataString(notification.Tag)));
         if (notification.Key is { } key) intent.PutExtra(ExtraAlertKey, key.ToString());
         if (notification.Group is { } group) intent.PutExtra(ExtraAlertGroupKey, group.ToString());
+        if (!string.IsNullOrWhiteSpace(notification.AdvisoryScopeKey)) intent.PutExtra(ExtraAdvisoryScopeKey, notification.AdvisoryScopeKey);
+        if (!string.IsNullOrWhiteSpace(notification.AdvisoryCveId)) intent.PutExtra(ExtraAdvisoryCveId, notification.AdvisoryCveId);
         if (notification.DeviceId is { } deviceId)
         {
             intent.PutExtra(ExtraDeviceId, deviceId);

@@ -64,8 +64,12 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<CorePolling>();
         services.AddSingleton<DesktopNMS.Core.Services.IAppActivity>(sp => sp.GetRequiredService<CorePolling>());
 
-        // Beside Core's data, which sign-out keeps and "forget everything" wipes (#209).
+        // Beside Core's data, which sign-out keeps and "forget everything" wipes (#209, #776).
         services.AddSingleton(_ => new SensorDefinitions(AppPaths.DataDirectory));
+        services.AddSingleton(_ => new Vulnerabilities.VulnerabilityDefinitions(AppPaths.DataDirectory));
+        services.AddSingleton<Vulnerabilities.IMobileAdvisoryService, Vulnerabilities.MobileAdvisoryService>();
+        services.AddSingleton<Vulnerabilities.AdvisoryNotificationPreferences>();
+        services.AddSingleton<Vulnerabilities.AdvisoryNotificationService>();
         services.AddSingleton<DesktopNMS.Core.Services.IAlertRuleCache>(sp => sp.GetRequiredService<CorePolling>().Rules);
         services.AddSingleton<DesktopNMS.Core.Services.IDashboardLayoutService>(sp => sp.GetRequiredService<CorePolling>().Layout);
         services.AddSingleton<DeviceBookmarks>();
@@ -116,6 +120,10 @@ public static class ServiceCollectionExtensions
         services.AddTransient<AlertsViewModel>();
         services.AddTransient<AlertDetailViewModel>();
         services.AddTransient<HealthViewModel>();
+        services.AddTransient<Vulnerabilities.VulnerabilitiesViewModel>();
+        services.AddTransient<Vulnerabilities.VulnerabilityDetailViewModel>();
+        services.AddTransient<Vulnerabilities.DeviceVulnerabilitiesViewModel>();
+        services.AddTransient<Vulnerabilities.VulnerabilityDefinitionsSettingsViewModel>();
         services.AddTransient<GroupsLocationsViewModel>();
         services.AddTransient<Rules.AlertRulesViewModel>();
         services.AddTransient<Rules.AlertRuleViewModel>();

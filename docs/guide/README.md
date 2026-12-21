@@ -23,6 +23,7 @@ These pages cover DashyNMS Mobile 2.0. What you see depends on your LibreNMS per
 - [Investigate and acknowledge alerts](how-to/alerts.md): find out why one fired and say you're on it.
 - [Choose which alerts notify you](how-to/notifications.md): severities, rules and quiet hours.
 - [Find and investigate a device](how-to/devices.md): search, pin and open every section of a device.
+- [Review firmware vulnerabilities](how-to/vulnerabilities.md): match device firmware against NVD and CISA KEV, inspect coverage and opt into advisory alerts.
 - [Check ports and graphs](how-to/ports-and-graphs.md): errors, traffic and changes over time.
 - [Schedule maintenance and rediscover devices](how-to/maintenance.md): before and after planned work.
 - [Read logs](how-to/logs.md): the event log, the alert log and Graylog.

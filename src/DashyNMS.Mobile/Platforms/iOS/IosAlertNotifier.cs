@@ -13,6 +13,8 @@ public sealed class IosAlertNotifier : IAlertNotifier
     internal const string AlertIdKey = "alertId"; // Previous app versions only.
     internal const string AlertKeyKey = "alertKey";
     internal const string AlertGroupKey = "alertGroupKey";
+    internal const string AdvisoryScopeKey = "advisoryScopeKey";
+    internal const string AdvisoryCveKey = "advisoryCveId";
 
     public async Task<bool> RequestPermissionAsync()
     {
@@ -58,6 +60,8 @@ public sealed class IosAlertNotifier : IAlertNotifier
 
         if (notification.Key is { } key) userInfo[new NSString(AlertKeyKey)] = new NSString(key.ToString());
         if (notification.Group is { } group) userInfo[new NSString(AlertGroupKey)] = new NSString(group.ToString());
+        if (!string.IsNullOrWhiteSpace(notification.AdvisoryScopeKey)) userInfo[new NSString(AdvisoryScopeKey)] = new NSString(notification.AdvisoryScopeKey);
+        if (!string.IsNullOrWhiteSpace(notification.AdvisoryCveId)) userInfo[new NSString(AdvisoryCveKey)] = new NSString(notification.AdvisoryCveId);
         content.UserInfo = userInfo;
 
         // Same identifier as an earlier notification for this alert: iOS replaces it.
@@ -109,7 +113,9 @@ internal sealed class NotificationCenterDelegate : UNUserNotificationCenterDeleg
         var router = IPlatformApplication.Current?.Services.GetService<NotificationRouter>();
         _ = router?.OpenAsync(NotificationTarget.FromPayload(deviceId, alertId,
             userInfo?.ObjectForKey(new NSString(IosAlertNotifier.AlertKeyKey))?.ToString(),
-            userInfo?.ObjectForKey(new NSString(IosAlertNotifier.AlertGroupKey))?.ToString()));
+            userInfo?.ObjectForKey(new NSString(IosAlertNotifier.AlertGroupKey))?.ToString(),
+            userInfo?.ObjectForKey(new NSString(IosAlertNotifier.AdvisoryScopeKey))?.ToString(),
+            userInfo?.ObjectForKey(new NSString(IosAlertNotifier.AdvisoryCveKey))?.ToString()));
 
         completionHandler();
     }

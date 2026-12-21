@@ -24,23 +24,41 @@ public sealed record AlertNotification(
     public DesktopNMS.Core.Alerting.AlertGroupKey? Group { get; init; }
     public bool IsUpdate { get; init; }
 
+    /// <summary>Account/connection scope for advisory notifications (#767), checked before opening a device.</summary>
+    public string? AdvisoryScopeKey { get; init; }
+
+    /// <summary>CVE identifier for a single-finding advisory notification (#767).</summary>
+    public string? AdvisoryCveId { get; init; }
+
+    /// <summary>True when this notification summarises more than five new advisory matches (#767).</summary>
+    public bool IsAdvisorySummary { get; init; }
+
     public const string SummaryTag = "summary";
 
     /// <summary>
-    /// What a locked phone shows instead, when details are hidden there (#8):
-    /// how serious, but no device, rule or note - those can be sensitive
+    /// What a locked phone shows instead, when details are hidden there (#8, #767):
+    /// how serious, but no device, CVE, rule or note - those can be sensitive
     /// detail about the network for anyone who picks the phone up.
     /// </summary>
-    public string LockScreenText => Tag == SummaryTag
-        ? "New alerts - unlock to see them"
-        : !IsProblem
-            ? "An alert has changed - unlock to see it"
+    public string LockScreenText => !string.IsNullOrEmpty(AdvisoryScopeKey)
+        ? IsAdvisorySummary
+            ? "New vulnerability advisories - unlock to see them"
             : Severity switch
             {
-                AlertSeverity.Critical => "Critical alert - unlock to see it",
-                AlertSeverity.Warning => "Warning - unlock to see it",
-                _ => "New alert - unlock to see it",
-            };
+                AlertSeverity.Critical => "Critical vulnerability advisory - unlock to see it",
+                AlertSeverity.Warning => "Vulnerability advisory - unlock to see it",
+                _ => "New vulnerability advisory - unlock to see it",
+            }
+        : Tag == SummaryTag
+            ? "New alerts - unlock to see them"
+            : !IsProblem
+                ? "An alert has changed - unlock to see it"
+                : Severity switch
+                {
+                    AlertSeverity.Critical => "Critical alert - unlock to see it",
+                    AlertSeverity.Warning => "Warning - unlock to see it",
+                    _ => "New alert - unlock to see it",
+                };
 }
 
 /// <summary>

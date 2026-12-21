@@ -264,6 +264,39 @@
                                     <Label Style="{StaticResource Caption}" IsVisible="{Binding CanHideNotificationDetails, Converter={StaticResource Invert}}" Text="A locked iPhone hides alert details while Show Previews is set to When Unlocked (Settings → Notifications)." />
                                 </VerticalStackLayout>
                             </Border>
+                            <Label Style="{StaticResource SectionHeader}" Text="Vulnerability advisories" Margin="4,8,0,-4" />
+                            <Border Style="{StaticResource Card}">
+                                <VerticalStackLayout Spacing="10">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                        <VerticalStackLayout Spacing="2">
+                                            <Label Text="Notify on new advisories" FontFamily="BodySemibold" />
+                                            <Label Style="{StaticResource Caption}" Text="Opt-in local notifications when a refresh finds a newly matched CVE. Initial enable and repeated refreshes stay quiet. Background timing depends on the OS." LineBreakMode="WordWrap" />
+                                        </VerticalStackLayout>
+                                        <Switch Grid.Column="1" IsToggled="{Binding AdvisoryNotificationsEnabled}" VerticalOptions="Center"
+                                                SemanticProperties.Description="Notify on newly matched vulnerability advisories" />
+                                    </Grid>
+                                    <VerticalStackLayout Spacing="8" IsVisible="{Binding AdvisoryNotificationsEnabled}">
+                                        <BoxView Style="{StaticResource Divider}" />
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                            <Label Text="Minimum severity" VerticalOptions="Center" />
+                                            <Picker Grid.Column="1" Title="Minimum severity"
+                                                    ItemsSource="{Binding AdvisorySeverityLabels}"
+                                                    SelectedIndex="{Binding AdvisorySeverityIndex}"
+                                                    SemanticProperties.Description="Minimum advisory severity to notify" />
+                                        </Grid>
+                                        <BoxView Style="{StaticResource Divider}" />
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                            <VerticalStackLayout Spacing="2">
+                                                <Label Text="CISA KEV only" />
+                                                <Label Style="{StaticResource Caption}" Text="Only notify for advisories listed in CISA's Known Exploited Vulnerabilities catalogue." LineBreakMode="WordWrap" />
+                                            </VerticalStackLayout>
+                                            <Switch Grid.Column="1" IsToggled="{Binding AdvisoryNotificationsKevOnly}" VerticalOptions="Center"
+                                                    SemanticProperties.Description="Only notify for CISA KEV advisories" />
+                                        </Grid>
+                                        <Label Style="{StaticResource Faint}" Text="Respects quiet hours, system notification permissions and lock-screen privacy." LineBreakMode="WordWrap" />
+                                    </VerticalStackLayout>
+                                </VerticalStackLayout>
+                            </Border>
                             <Label Style="{StaticResource Faint}" Margin="4,0" Text="Sounds and how each kind of alert appears are set in your phone's notification settings for DashyNMS." />
                         </VerticalStackLayout>
                         <!-- ==================== Lock screen ==================== -->

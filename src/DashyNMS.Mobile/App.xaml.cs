@@ -10,6 +10,8 @@ public partial class App : Application
 	private readonly MauiAppearance _appearance;
 	private readonly Services.DiagnosticsLog _diagnostics;
 	private readonly Services.SensorDefinitions _definitions;
+	private readonly Vulnerabilities.VulnerabilityDefinitions _vulnerabilityDefinitions;
+	private readonly Vulnerabilities.AdvisoryNotificationService _advisoryNotifications;
 	private readonly Diagnostics.DiagnosticsReporter _errors;
 	private readonly Diagnostics.AppMetrics _metrics;
 	private readonly Diagnostics.StartupTiming _startup;
@@ -26,12 +28,16 @@ public partial class App : Application
 		Diagnostics.StartupTiming startup, DesktopNMS.Core.Api.LibreNmsTransport transport,
 		Diagnostics.UiStallMonitor stalls, Diagnostics.MemoryMonitor memory, Diagnostics.SessionHealth sessions,
 		Intelligence.IntelligenceConversationViewModel intelligence, Intelligence.IntelligenceChatListViewModel chats,
-		Intelligence.IntelligenceSnapshotShield snapshots, Demo.DemoSession demo)
+		Intelligence.IntelligenceSnapshotShield snapshots, Demo.DemoSession demo,
+		Vulnerabilities.VulnerabilityDefinitions vulnerabilityDefinitions,
+		Vulnerabilities.AdvisoryNotificationService advisoryNotifications)
 	{
 		InitializeComponent();
 
 		// Closed during a demo (#160): nothing of it is left at the next launch.
 		demo.ClearLeftovers();
+		_vulnerabilityDefinitions = vulnerabilityDefinitions;
+		_advisoryNotifications = advisoryNotifications;
 		_intelligence = intelligence;
 		_chats = chats;
 		_snapshots = snapshots;
@@ -263,12 +269,12 @@ public partial class App : Application
 	}
 
 	private Task? _definitionsStarted;
+	private Task? _vulnerabilityDefinitionsStarted;
 
 	/// <summary>
-	/// The sensor-definitions catalogue (#209): started, then checked, only once
-	/// the app is on screen - iOS can launch it in the background for an alert
-	/// check, which must never reach GitHub. Core fetches only if its last
-	/// check is a day old.
+	/// The sensor-definitions catalogue (#209) and vulnerability-definitions feed (#776):
+	/// started, then checked, only once the app is on screen - iOS can launch it in the
+	/// background for an alert check, which must never reach GitHub.
 	/// </summary>
 	private void CheckSensorDefinitions()
 	{
@@ -279,6 +285,15 @@ public partial class App : Application
 		else if (_definitionsStarted.IsCompleted)
 		{
 			_ = Task.Run(() => _definitions.CheckAsync());
+		}
+
+		if (_vulnerabilityDefinitionsStarted is null)
+		{
+			_vulnerabilityDefinitionsStarted = Task.Run(() => _vulnerabilityDefinitions.StartAsync());
+		}
+		else if (_vulnerabilityDefinitionsStarted.IsCompleted)
+		{
+			_ = Task.Run(() => _vulnerabilityDefinitions.CheckAsync());
 		}
 	}
 }

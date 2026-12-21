@@ -1,4 +1,5 @@
 using DashyNMS.Mobile.Services;
+using DashyNMS.Mobile.Vulnerabilities;
 using DesktopNMS.Core.Models;
 using DesktopNMS.Core.Alerting;
 using DesktopNMS.Services;
@@ -8,14 +9,33 @@ using Microsoft.Extensions.Logging.Abstractions;
 namespace DashyNMS.Mobile.Alerts;
 
 /// <summary>
-/// Where a tapped notification leads: a qualified alert or group, a device,
-/// or the alert list. Bare numeric alert ids are obsolete payloads.
+/// Where a tapped notification leads: a qualified alert or group, an advisory
+/// finding (guarded by its account/connection scope), a device, or the alert list.
+/// Bare numeric alert ids are obsolete payloads.
 /// </summary>
-public sealed record NotificationTarget(int? DeviceId, int? AlertId = null, AlertKey? Key = null, AlertGroupKey? Group = null)
+public sealed record NotificationTarget(
+    int? DeviceId,
+    int? AlertId = null,
+    AlertKey? Key = null,
+    AlertGroupKey? Group = null,
+    string? AdvisoryScopeKey = null,
+    string? AdvisoryCveId = null)
 {
     /// <summary>Unqualified or malformed alert payloads must never fall through to another resource.</summary>
-    public static NotificationTarget FromPayload(int? deviceId, int? legacyId, string? key, string? group) =>
-        new(deviceId, legacyId ?? (key is not null || group is not null ? 0 : null), AlertTargets.ParseKey(key), AlertTargets.ParseGroup(group));
+    public static NotificationTarget FromPayload(
+        int? deviceId,
+        int? legacyId,
+        string? key,
+        string? group,
+        string? advisoryScopeKey = null,
+        string? advisoryCveId = null) =>
+        new(
+            deviceId,
+            legacyId ?? (key is not null || group is not null ? 0 : null),
+            AlertTargets.ParseKey(key),
+            AlertTargets.ParseGroup(group),
+            string.IsNullOrWhiteSpace(advisoryScopeKey) ? null : advisoryScopeKey,
+            string.IsNullOrWhiteSpace(advisoryCveId) ? null : advisoryCveId);
 }
 
 /// <summary>
@@ -27,15 +47,21 @@ public sealed class NotificationRouter
 {
     private readonly ISessionService _session;
     private readonly INavigationService _navigation;
+    private readonly IMobileAdvisoryService? _advisories;
     private readonly ILogger _logger;
     private readonly object _gate = new();
     private NotificationTarget? _pending;
     private bool _mainShown;
 
-    public NotificationRouter(ISessionService session, INavigationService navigation, ILogger<NotificationRouter>? logger = null)
+    public NotificationRouter(
+        ISessionService session,
+        INavigationService navigation,
+        ILogger<NotificationRouter>? logger = null,
+        IMobileAdvisoryService? advisories = null)
     {
         _session = session;
         _navigation = navigation;
+        _advisories = advisories;
         _logger = logger ?? NullLogger<NotificationRouter>.Instance;
         _session.StateChanged += (_, _) =>
         {
@@ -81,6 +107,8 @@ public sealed class NotificationRouter
     /// <summary>"alert #4821 on device 7" - ids only, for the diagnostics (#126).</summary>
     private static string Describe(NotificationTarget target) => target switch
     {
+        { AdvisoryScopeKey: not null, AdvisoryCveId: { } cve, DeviceId: { } device } => $"advisory {cve} on device {device}",
+        { AdvisoryScopeKey: not null } => "vulnerabilities",
         { Group: { } group } => group.ToString(),
         { Key: { } key } => key.ToString(),
         { AlertId: { } alert, DeviceId: { } device } => $"alert #{alert} on device {device}",
@@ -92,6 +120,35 @@ public sealed class NotificationRouter
     private Task NavigateAsync(NotificationTarget target)
     {
         _logger.LogInformation("Notification tapped: opening {Target}", Describe(target));
+
+        if (!string.IsNullOrWhiteSpace(target.AdvisoryScopeKey))
+        {
+            // Switching accounts or servers must never open another account's device (#767).
+            var activeScope = _advisories?.ActiveScopeKey;
+            if (string.IsNullOrWhiteSpace(activeScope)
+                || !string.Equals(activeScope, target.AdvisoryScopeKey, StringComparison.Ordinal))
+            {
+                _logger.LogInformation("Advisory notification ignored for mismatched account scope");
+                return _navigation.GoToAsync(Routes.Vulnerabilities);
+            }
+
+            if (target.DeviceId is > 0 and var advisoryDeviceId)
+            {
+                var parameters = new Dictionary<string, object>
+                {
+                    [Routes.DeviceIdParameter] = advisoryDeviceId,
+                };
+                if (!string.IsNullOrWhiteSpace(target.AdvisoryCveId))
+                {
+                    parameters[Routes.AdvisoryCveParameter] = target.AdvisoryCveId;
+                }
+
+                return _navigation.GoToAsync(Routes.DeviceVulnerabilities, parameters);
+            }
+
+            return _navigation.GoToAsync(Routes.Vulnerabilities);
+        }
+
         if (target.Group is { DeviceId: > 0, RuleId: > 0 } group)
             return _navigation.GoToAsync(Routes.Alerts, new Dictionary<string, object> { [Routes.AlertGroupKeyParameter] = group.ToString() });
 
