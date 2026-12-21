@@ -400,8 +400,18 @@ public sealed partial class SettingsViewModel : ViewModelBase
             _coordinator.SettingsChanged();
             if (value)
             {
-                _ = _notifier.RequestPermissionAsync();
+                _ = RequestAdvisoryNotificationPermissionAsync();
             }
+        }
+    }
+
+    private async Task RequestAdvisoryNotificationPermissionAsync()
+    {
+        if (!await _notifier.RequestPermissionAsync())
+        {
+            await _dialogs.AlertAsync(
+                "Notifications are off",
+                "Allow notifications for DashyNMS in your phone's settings to receive advisory alerts.");
         }
     }
 

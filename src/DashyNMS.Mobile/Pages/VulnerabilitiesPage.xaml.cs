@@ -82,6 +82,12 @@ public partial class VulnerabilitiesPage : ContentPage, IDetailHost, ISearchHost
                     });
                     break;
                 case nameof(VulnerabilitiesViewModel.IsEnabled):
+                case nameof(VulnerabilitiesViewModel.SelectedFinding):
+                    Dispatcher.Dispatch(SyncSplitDetail);
+#if IOS
+                    Dispatcher.Dispatch(UpdateGlass);
+#endif
+                    break;
                 case nameof(VulnerabilitiesViewModel.HasPanelFilters):
 #if IOS
                     Dispatcher.Dispatch(UpdateGlass);
@@ -158,6 +164,7 @@ public partial class VulnerabilitiesPage : ContentPage, IDetailHost, ISearchHost
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        _viewModel.Attach();
         Activate();
         _ = _viewModel.LoadAsync();
     }
@@ -182,11 +189,34 @@ public partial class VulnerabilitiesPage : ContentPage, IDetailHost, ISearchHost
     {
         base.OnDisappearing();
         _showing = false;
+        _viewModel.Detach();
         _viewModel.DismissSearch();
 #if IOS
         TabBarButtons.Moved -= OnTabBarButtonsMoved;
         TabBarButtons.Hide(this);
 #endif
+    }
+
+    private void SyncSplitDetail()
+    {
+        if (!_viewModel.IsEnabled || _viewModel.SelectedFinding is null)
+        {
+            _shown = null;
+            if (_detail is not null)
+            {
+                _detail.ViewModel.Load(null);
+                Split.Detail = null;
+                _detail = null;
+            }
+
+            return;
+        }
+
+        _shown = _viewModel.SelectedFinding;
+        if (Split.IsSplit && _detail is not null)
+        {
+            _detail.ViewModel.Load(_shown);
+        }
     }
 
     private bool IsPushed() => Navigation?.NavigationStack.Count > 1;

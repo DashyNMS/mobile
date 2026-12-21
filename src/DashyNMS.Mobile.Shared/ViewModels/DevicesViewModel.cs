@@ -561,6 +561,8 @@ public sealed partial class DevicesViewModel : ViewModelBase, IRefreshable
         SelectedType = AllTypes;
         SelectedGroup = AllGroups;
         SelectedLocation = AllLocations;
+        _deviceIdFilter = null;
+        _deviceIdFilterLabel = null;
         SearchText = string.Empty;
         _resetting = false;
         ApplyFilter();

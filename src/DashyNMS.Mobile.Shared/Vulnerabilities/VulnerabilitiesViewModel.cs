@@ -79,9 +79,18 @@ public sealed partial class VulnerabilitiesViewModel : ViewModelBase, IRefreshab
         LocationOptions = [new(null, "All locations")];
         _selectedLocation = LocationOptions[0];
 
-        _advisories.Changed += OnAdvisoriesChanged;
+        Attach();
         Rebuild();
     }
+
+    public void Attach()
+    {
+        if (_disposed) return;
+        _advisories.Changed -= OnAdvisoriesChanged;
+        _advisories.Changed += OnAdvisoriesChanged;
+    }
+
+    public void Detach() => _advisories.Changed -= OnAdvisoriesChanged;
 
     public BulkObservableCollection<VulnerabilityFindingItem> Findings { get; } = new();
 
@@ -280,11 +289,6 @@ public sealed partial class VulnerabilitiesViewModel : ViewModelBase, IRefreshab
             if (MissingFirmwareCount > 0)
             {
                 parts.Add($"{MissingFirmwareCount} missing firmware");
-            }
-
-            if (HasFiltersText)
-            {
-                parts.Add(FiltersText);
             }
 
             return string.Join(" · ", parts);
@@ -565,35 +569,38 @@ public sealed partial class VulnerabilitiesViewModel : ViewModelBase, IRefreshab
     }
 
     [RelayCommand]
-    private async Task ExportCsvAsync()
+    private Task ExportCsvAsync()
     {
         if (!CanExportCsv)
         {
-            return;
+            return Task.CompletedTask;
         }
 
-        var rows = Findings.Select(f => (IReadOnlyList<string?>)
-        [
-            f.DeviceName,
-            f.Manufacturer,
-            f.OsDisplayName,
-            f.Location,
-            f.InstalledFirmware,
-            f.CveId,
-            f.SeverityLabel,
-            f.CvssDisplay,
-            f.IsKev ? (f.KevDateAdded is { } d ? $"Yes ({d:yyyy-MM-dd})" : "Yes") : "No",
-            f.ApplicabilityLabel,
-            f.ApplicableRange,
-            f.PublishedDisplay,
-            f.DataFreshnessLabel,
-            f.Summary,
-            f.PrimarySourceLink ?? string.Empty,
-        ]);
+        return RunAsync(async () =>
+        {
+            var rows = Findings.Select(f => (IReadOnlyList<string?>)
+            [
+                f.DeviceName,
+                f.Manufacturer,
+                f.OsDisplayName,
+                f.Location,
+                f.InstalledFirmware,
+                f.CveId,
+                f.SeverityLabel,
+                f.CvssDisplay,
+                f.IsKev ? (f.KevDateAdded is { } d ? $"Yes ({d:yyyy-MM-dd})" : "Yes") : "No",
+                f.ApplicabilityLabel,
+                f.ApplicableRange,
+                f.PublishedDisplay,
+                f.DataFreshnessLabel,
+                f.Summary,
+                f.PrimarySourceLink ?? string.Empty,
+            ]);
 
-        var csv = AdvisoryPresentation.BuildSafeCsv(CsvHeaders, rows);
-        _share.ClearExports();
-        await _share.ShareTextFileAsync("vulnerabilities.csv", csv, "text/csv", "Export vulnerabilities CSV");
+            var csv = AdvisoryPresentation.BuildSafeCsv(CsvHeaders, rows);
+            _share.ClearExports();
+            await _share.ShareTextFileAsync("vulnerabilities.csv", csv, "text/csv", "Export vulnerabilities CSV");
+        }, isRead: false);
     }
 
     [RelayCommand]
@@ -842,8 +849,16 @@ public sealed partial class VulnerabilitiesViewModel : ViewModelBase, IRefreshab
                 .ThenBy(f => f.DeviceName, NaturalOrder.Instance),
         };
 
+        var previousKey = SelectedFinding is { } sel ? (sel.DeviceId, sel.CveId) : ((int, string)?)null;
         var visible = sorted.ToList();
         Findings.ReplaceAll(visible);
+
+        if (previousKey is { } key)
+        {
+            var match = visible.FirstOrDefault(f =>
+                f.DeviceId == key.Item1 && string.Equals(f.CveId, key.Item2, StringComparison.OrdinalIgnoreCase));
+            Select(match);
+        }
 
         AffectedDeviceCount = visible.Select(f => f.DeviceId).Distinct().Count();
         DistinctCveCount = visible.Select(f => f.CveId).Distinct(StringComparer.OrdinalIgnoreCase).Count();

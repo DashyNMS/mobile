@@ -57,8 +57,17 @@ public sealed partial class DeviceVulnerabilitiesViewModel : ViewModelBase, IDis
         _share = share;
         _time = time ?? TimeProvider.System;
         _context = SynchronizationContext.Current;
+        Attach();
+    }
+
+    public void Attach()
+    {
+        if (_disposed) return;
+        _advisories.Changed -= OnAdvisoriesChanged;
         _advisories.Changed += OnAdvisoriesChanged;
     }
+
+    public void Detach() => _advisories.Changed -= OnAdvisoriesChanged;
 
     public BulkObservableCollection<VulnerabilityFindingItem> Findings { get; } = new();
 
@@ -183,38 +192,41 @@ public sealed partial class DeviceVulnerabilitiesViewModel : ViewModelBase, IDis
         _navigation.GoToAsync(Routes.VulnerabilityDefinitionsSettings);
 
     [RelayCommand]
-    private async Task ExportCsvAsync()
+    private Task ExportCsvAsync()
     {
         if (!CanExportCsv)
         {
-            return;
+            return Task.CompletedTask;
         }
 
-        var rows = Findings.Select(f => (IReadOnlyList<string?>)
-        [
-            f.DeviceName,
-            f.InstalledFirmware,
-            f.CveId,
-            f.SeverityLabel,
-            f.CvssDisplay,
-            f.IsKev ? (f.KevDateAdded is { } d ? $"Yes ({d:yyyy-MM-dd})" : "Yes") : "No",
-            f.ApplicabilityLabel,
-            f.ApplicableRange,
-            f.PublishedDisplay,
-            f.DataFreshnessLabel,
-            f.Summary,
-            f.PrimarySourceLink ?? string.Empty,
-        ]);
-
-        var safeFilePrefix = string.Concat(DeviceName.Where(c => char.IsLetterOrDigit(c) || c is '-' or '_'));
-        if (string.IsNullOrWhiteSpace(safeFilePrefix))
+        return RunAsync(async () =>
         {
-            safeFilePrefix = $"device-{_deviceId}";
-        }
+            var rows = Findings.Select(f => (IReadOnlyList<string?>)
+            [
+                f.DeviceName,
+                f.InstalledFirmware,
+                f.CveId,
+                f.SeverityLabel,
+                f.CvssDisplay,
+                f.IsKev ? (f.KevDateAdded is { } d ? $"Yes ({d:yyyy-MM-dd})" : "Yes") : "No",
+                f.ApplicabilityLabel,
+                f.ApplicableRange,
+                f.PublishedDisplay,
+                f.DataFreshnessLabel,
+                f.Summary,
+                f.PrimarySourceLink ?? string.Empty,
+            ]);
 
-        var csv = AdvisoryPresentation.BuildSafeCsv(CsvHeaders, rows);
-        _share.ClearExports();
-        await _share.ShareTextFileAsync($"{safeFilePrefix}-vulnerabilities.csv", csv, "text/csv", "Export device vulnerabilities CSV");
+            var safeFilePrefix = string.Concat(DeviceName.Where(c => char.IsLetterOrDigit(c) || c is '-' or '_'));
+            if (string.IsNullOrWhiteSpace(safeFilePrefix))
+            {
+                safeFilePrefix = $"device-{_deviceId}";
+            }
+
+            var csv = AdvisoryPresentation.BuildSafeCsv(CsvHeaders, rows);
+            _share.ClearExports();
+            await _share.ShareTextFileAsync($"{safeFilePrefix}-vulnerabilities.csv", csv, "text/csv", "Export device vulnerabilities CSV");
+        }, isRead: false);
     }
 
     private void OnAdvisoriesChanged(object? sender, EventArgs e)

@@ -50,6 +50,10 @@ public sealed class AlertWatchCoordinator : IDisposable
         _demo = demo;
         _advisories = advisories;
         _advisoryNotifications = advisoryNotifications;
+        if (_advisories is not null)
+        {
+            _advisories.Changed += OnAdvisoriesChanged;
+        }
         _polling = polling;
         _tabDot = tabDot;
         _session = session;
@@ -132,8 +136,21 @@ public sealed class AlertWatchCoordinator : IDisposable
 
     public void Dispose()
     {
+        if (_advisories is not null)
+        {
+            _advisories.Changed -= OnAdvisoriesChanged;
+        }
+
         _session.StateChanged -= OnSessionChanged;
         StopLoop();
+    }
+
+    private void OnAdvisoriesChanged(object? sender, EventArgs e)
+    {
+        if (_started)
+        {
+            Apply();
+        }
     }
 
     private void OnSessionChanged(object? sender, EventArgs e)

@@ -54,9 +54,13 @@
 
             <Border x:Name="ListCard" Grid.Row="2"
                     Style="{OnPlatform iOS={StaticResource OpenListCard}, Default={StaticResource ListCard}}"
-                    Margin="16,0,16,12" IsVisible="{Binding HasFindings}" SafeAreaEdges="None">
-                <RefreshView x:Name="PullRefresh" Command="{Binding RefreshCommand}" SafeAreaEdges="None">
+                    Margin="16,0,16,12" SafeAreaEdges="None">
+                <RefreshView x:Name="PullRefresh" Command="{Binding RefreshCommand}" IsRefreshing="{Binding IsRefreshing}" SafeAreaEdges="None">
                     <CollectionView x:Name="List" ItemsSource="{Binding Findings}" SelectionMode="None" Margin="0,-1,0,0">
+                        <CollectionView.EmptyView>
+                            <Label Style="{StaticResource Caption}" Text="Pull down to refresh vulnerability matches."
+                                   HorizontalOptions="Center" HorizontalTextAlignment="Center" Margin="16,32" />
+                        </CollectionView.EmptyView>
                         <CollectionView.Footer>
                             <BoxView x:Name="ListFoot" HeightRequest="24" Color="Transparent" />
                         </CollectionView.Footer>

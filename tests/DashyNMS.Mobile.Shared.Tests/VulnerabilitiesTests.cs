@@ -362,6 +362,30 @@ public sealed class VulnerabilitiesTests
     }
 
     [Fact]
+    public async Task Advisory_notification_delivery_drops_stale_scope_after_sign_out()
+    {
+        var devices = new[] { MakeDevice(7, "core-sw-01.example.net", "iosxe", "17.9.4a") };
+        var advisories = new FakeAdvisoryService { LatestDevices = devices, ActiveScopeKey = "acct-b|conn-2" };
+        advisories.SetSnapshot(new AdvisorySnapshot(
+            true, false, Now, Now, Now, Now, true,
+            ImmutableArray.Create(new DeviceAdvisoryResult(7, DeviceAdvisoryStatus.PotentialMatches, Now, true,
+                ImmutableArray.Create(MakeAdvisory("CVE-2025-20188", 9.8, "CRITICAL", isKev: true)), "iosxe", null)),
+            new VulnerabilityDefinitionsMetadata("2026.12", VulnerabilityDefinitionSource.Bundled, Now, 18, false, Now, "Bundled")));
+
+        var prefs = new AdvisoryNotificationPreferences(new InMemoryPreferences()) { Enabled = true, MinimumSeverity = AdvisorySeverityLevel.High };
+        var notifier = new RecordingNotifier();
+        using var service = new AdvisoryNotificationService(advisories, prefs, Fakes.Settings(), notifier, new FixedTimeProvider(Now));
+
+        // Batch captured for acct-a must NOT be delivered once active scope has switched to acct-b.
+        await service.DeliverAsync(new NewAdvisoryMatchesEventArgs(
+            "acct-a|conn-1",
+            ImmutableArray.Create(new AdvisoryKey(7, "CVE-2025-20188")),
+            advisories.Snapshot,
+            devices.ToDictionary(d => d.DeviceId)));
+        Assert.Empty(notifier.Shown);
+    }
+
+    [Fact]
     public async Task Notification_router_blocks_cross_account_advisory_tap()
     {
         var session = Fakes.Session();

@@ -580,21 +580,31 @@ public sealed class MobileAdvisoryService : IMobileAdvisoryService
         ImmutableArray<AdvisoryKey> newMatches = ImmutableArray<AdvisoryKey>.Empty;
         try
         {
-            if (!_hasInventory)
+            var cached = _polling.CachedDeviceNames.Values.ToList();
+            if (cached.Count == 0 && _session.IsConnected)
             {
-                var cached = _polling.CachedDeviceNames.Values.ToList();
-                if (cached.Count == 0 && _session.IsConnected)
+                var fetched = await _polling.CachedDevicesAsync(linkedToken).ConfigureAwait(false);
+                if (fetched is { Count: > 0 })
                 {
-                    var fetched = await _polling.CachedDevicesAsync(linkedToken).ConfigureAwait(false);
-                    if (fetched is { Count: > 0 })
+                    cached = fetched.ToList();
+                }
+            }
+
+            if (cached.Count > 0)
+            {
+                lock (_gate)
+                {
+                    if (!_disposed && string.Equals(_activeScopeKey, scopeKey, StringComparison.Ordinal))
                     {
-                        cached = fetched.ToList();
+                        _latestDevices = cached;
+                        _hasInventory = true;
+                        _inventoryComplete = true;
                     }
                 }
 
-                if (cached.Count > 0)
+                if (string.Equals(ActiveScopeKey, scopeKey, StringComparison.Ordinal))
                 {
-                    UpdateVisibleDevices(cached, isComplete: true);
+                    backend.UpdateVisibleDevices(cached, isComplete: true);
                 }
             }
 
@@ -609,7 +619,10 @@ public sealed class MobileAdvisoryService : IMobileAdvisoryService
             _logger.LogWarning(ex, "Vulnerability refresh failed");
             lock (_gate)
             {
-                _errorMessage = "Could not reach NVD or CISA KEV right now. Showing last cached results if available.";
+                if (ReferenceEquals(_refreshCts, localCts))
+                {
+                    _errorMessage = "Could not reach NVD or CISA KEV right now. Showing last cached results if available.";
+                }
             }
         }
         finally
@@ -619,10 +632,9 @@ public sealed class MobileAdvisoryService : IMobileAdvisoryService
                 if (ReferenceEquals(_refreshCts, localCts))
                 {
                     _refreshCts = null;
+                    _isRefreshing = false;
+                    _progressText = null;
                 }
-
-                _isRefreshing = false;
-                _progressText = null;
             }
 
             localCts.Dispose();
@@ -631,15 +643,24 @@ public sealed class MobileAdvisoryService : IMobileAdvisoryService
 
         if (!newMatches.IsDefaultOrEmpty && !string.IsNullOrWhiteSpace(scopeKey))
         {
-            IReadOnlyDictionary<int, Device> deviceMap;
-            AdvisorySnapshot snapshot;
+            IReadOnlyDictionary<int, Device>? deviceMap = null;
+            AdvisorySnapshot? snapshot = null;
             lock (_gate)
             {
-                deviceMap = _latestDevices.ToDictionary(d => d.DeviceId);
-                snapshot = backend.Snapshot;
+                if (!_disposed
+                    && ReferenceEquals(_backend, backend)
+                    && string.Equals(_activeScopeKey, scopeKey, StringComparison.Ordinal)
+                    && backend.Snapshot.Enabled)
+                {
+                    deviceMap = _latestDevices.ToDictionary(d => d.DeviceId);
+                    snapshot = backend.Snapshot;
+                }
             }
 
-            NewMatchesDetected?.Invoke(this, new NewAdvisoryMatchesEventArgs(scopeKey, newMatches, snapshot, deviceMap));
+            if (deviceMap is not null && snapshot is not null)
+            {
+                NewMatchesDetected?.Invoke(this, new NewAdvisoryMatchesEventArgs(scopeKey, newMatches, snapshot, deviceMap));
+            }
         }
 
         return newMatches;
@@ -758,6 +779,9 @@ public sealed class MobileAdvisoryService : IMobileAdvisoryService
                     previousToDispose = _backend;
                     _backend = _factory.Create(accountId, connectionId, _demo.IsActive);
                     _activeScopeKey = scopeKey;
+                    _latestDevices = [];
+                    _hasInventory = false;
+                    _inventoryComplete = false;
                     _errorMessage = null;
                     _progressText = null;
                     _isRefreshing = false;

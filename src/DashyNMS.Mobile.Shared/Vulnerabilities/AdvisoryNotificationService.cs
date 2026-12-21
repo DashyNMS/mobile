@@ -162,6 +162,11 @@ public sealed class AdvisoryNotificationService : IDisposable
 
     public async Task DeliverAsync(NewAdvisoryMatchesEventArgs args)
     {
+        if (!IsScopeActive(args.ScopeKey))
+        {
+            return;
+        }
+
         var notifications = Plan(args);
         if (notifications.Count == 0)
         {
@@ -170,9 +175,20 @@ public sealed class AdvisoryNotificationService : IDisposable
 
         foreach (var notification in notifications)
         {
+            if (!_preferences.Enabled || !IsScopeActive(args.ScopeKey))
+            {
+                break;
+            }
+
             try
             {
                 await _notifier.ShowAsync(notification).ConfigureAwait(false);
+                if (!_preferences.Enabled || !IsScopeActive(args.ScopeKey))
+                {
+                    _notifier.Remove(notification.Tag);
+                    break;
+                }
+
                 lock (_deliveredTags)
                 {
                     _deliveredTags.Add(notification.Tag);
@@ -184,6 +200,11 @@ public sealed class AdvisoryNotificationService : IDisposable
             }
         }
     }
+
+    private bool IsScopeActive(string scopeKey) =>
+        !string.IsNullOrWhiteSpace(scopeKey)
+        && _advisories.IsEnabled
+        && string.Equals(_advisories.ActiveScopeKey, scopeKey, StringComparison.Ordinal);
 
     /// <summary>Withdraws delivered advisory notifications when the user disables them.</summary>
     public void ClearDelivered()

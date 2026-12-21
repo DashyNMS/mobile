@@ -50,6 +50,7 @@ public partial class DeviceVulnerabilitiesPage : ContentPage, IQueryAttributable
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        _viewModel.Attach();
         Activate();
     }
 
@@ -73,6 +74,7 @@ public partial class DeviceVulnerabilitiesPage : ContentPage, IQueryAttributable
     {
         base.OnDisappearing();
         _showing = false;
+        _viewModel.Detach();
 #if IOS
         TabBarButtons.Moved -= OnTabBarButtonsMoved;
         TabBarButtons.Hide(this);
