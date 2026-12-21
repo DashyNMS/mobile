@@ -148,6 +148,19 @@ public sealed partial class VulnerabilitiesViewModel : ViewModelBase, IRefreshab
     [NotifyPropertyChangedFor(nameof(HasActiveFilters), nameof(HasPanelFilters))]
     private bool _uncertainOnly;
 
+    /// <summary>
+    /// Only this CVE, chosen on a dashboard card (#768). Not a search, which
+    /// also finds longer IDs and summaries that mention it.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasActiveFilters), nameof(HasPanelFilters))]
+    private string? _onlyCveId;
+
+    /// <summary>Only matches first detected in the last seven days (#768).</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasActiveFilters), nameof(HasPanelFilters))]
+    private bool _newOnly;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasActiveFilters))]
     private string _searchText = string.Empty;
@@ -248,6 +261,8 @@ public sealed partial class VulnerabilitiesViewModel : ViewModelBase, IRefreshab
     public bool HasPanelFilters =>
         KevOnly
         || UncertainOnly
+        || NewOnly
+        || OnlyCveId is not null
         || SelectedManufacturer.Value is not null
         || SelectedOs.Value is not null
         || SelectedLocation.Value is not null
@@ -303,8 +318,10 @@ public sealed partial class VulnerabilitiesViewModel : ViewModelBase, IRefreshab
         {
             var parts = new List<string>();
             if (!string.IsNullOrWhiteSpace(SearchText)) parts.Add($"“{SearchText.Trim()}”");
+            if (OnlyCveId is not null) parts.Add(OnlyCveId);
             if (KevOnly) parts.Add("KEV only");
             if (UncertainOnly) parts.Add("Uncertain only");
+            if (NewOnly) parts.Add("New in 7 days");
             if (SelectedManufacturer.Value is not null) parts.Add(SelectedManufacturer.Label);
             if (SelectedOs.Value is not null) parts.Add(SelectedOs.Label);
             if (SelectedLocation.Value is not null) parts.Add(SelectedLocation.Label);
@@ -373,6 +390,8 @@ public sealed partial class VulnerabilitiesViewModel : ViewModelBase, IRefreshab
     partial void OnShowLowChanged(bool value) => ApplyFilters();
     partial void OnKevOnlyChanged(bool value) => ApplyFilters();
     partial void OnUncertainOnlyChanged(bool value) => ApplyFilters();
+    partial void OnNewOnlyChanged(bool value) => ApplyFilters();
+    partial void OnOnlyCveIdChanged(string? value) => ApplyFilters();
     partial void OnSearchTextChanged(string value) => ApplyFilters();
 
     partial void OnSelectedSortChanged(VulnerabilitySortOption value)
@@ -500,6 +519,9 @@ public sealed partial class VulnerabilitiesViewModel : ViewModelBase, IRefreshab
     private void ToggleUncertainOnly() => UncertainOnly = !UncertainOnly;
 
     [RelayCommand]
+    private void ToggleNewOnly() => NewOnly = !NewOnly;
+
+    [RelayCommand]
     private void ToggleSearch() => IsSearchOpen = !IsSearchOpen;
 
     public void DismissSearch() => IsSearchOpen = false;
@@ -536,6 +558,8 @@ public sealed partial class VulnerabilitiesViewModel : ViewModelBase, IRefreshab
         ShowLow = true;
         KevOnly = false;
         UncertainOnly = false;
+        NewOnly = false;
+        OnlyCveId = null;
         SearchText = string.Empty;
         SelectedSort = SortOptions[0];
         SelectedManufacturer = ManufacturerOptions[0];
@@ -544,6 +568,31 @@ public sealed partial class VulnerabilitiesViewModel : ViewModelBase, IRefreshab
         _updatingFacets = false;
         ApplyFilters();
     }
+
+    /// <summary>
+    /// Shows what a dashboard Vulnerabilities card's count or row stands for
+    /// (#768), in place of whatever was filtered before, so the two agree.
+    /// </summary>
+    public void ShowOnly(VulnerabilityFilter filter)
+    {
+        ClearFilters();
+        if (filter.Severity is { } severity)
+        {
+            ShowCritical = severity == AdvisorySeverityLevel.Critical;
+            ShowHigh = severity == AdvisorySeverityLevel.High;
+            ShowMedium = severity == AdvisorySeverityLevel.Medium;
+            ShowLow = severity is AdvisorySeverityLevel.Low or AdvisorySeverityLevel.Unknown;
+        }
+
+        NewOnly = filter.NewOnly;
+        OnlyCveId = filter.CveId;
+        SelectedSort = SortOptions.First(o => o.Value == filter.Sort);
+        IsFilterPanelOpen = false;
+        IsCoverageSheetOpen = filter.OpenCoverage;
+    }
+
+    /// <summary>A fresh visit after a dashboard card's filter: every finding again.</summary>
+    public void ShowEverything() => ClearFilters();
 
     [RelayCommand]
     private Task OpenFindingAsync(VulnerabilityFindingItem? item)
@@ -701,7 +750,8 @@ public sealed partial class VulnerabilitiesViewModel : ViewModelBase, IRefreshab
 
             foreach (var advisory in deviceResult.Advisories)
             {
-                _allFindings.Add(VulnerabilityFindingItem.From(device, deviceResult, advisory));
+                _allFindings.Add(VulnerabilityFindingItem.From(
+                    device, deviceResult, advisory, _advisories.GetFirstDetectedAt(deviceResult.DeviceId, advisory.CveId)));
             }
         }
 
@@ -756,10 +806,7 @@ public sealed partial class VulnerabilitiesViewModel : ViewModelBase, IRefreshab
         }
 
         TotalScopedDeviceCount = scopedDevices.Count;
-        AssessedDeviceCount = scopedDevices.Count(x =>
-            x.Result.Status is DeviceAdvisoryStatus.PotentialMatches
-                or DeviceAdvisoryStatus.NoKnownMatches
-                or DeviceAdvisoryStatus.Unresolved);
+        AssessedDeviceCount = scopedDevices.Count(x => AdvisoryPresentation.IsAssessed(x.Result.Status));
 
         var unsupportedGroups = new Dictionary<string, List<int>>(StringComparer.OrdinalIgnoreCase);
         _missingFirmwareDeviceIds.Clear();
@@ -805,6 +852,8 @@ public sealed partial class VulnerabilitiesViewModel : ViewModelBase, IRefreshab
             .ToList();
         UnsupportedDeviceTypes.ReplaceAll(breakdown);
 
+        var now = _time.GetUtcNow();
+
         // 2. Filter findings by non-severity filters first so severity tile counts reflect the scoped pool.
         var preSeverity = _allFindings.Where(f =>
             (manufacturerFilter is null || string.Equals(f.Manufacturer, manufacturerFilter, StringComparison.OrdinalIgnoreCase))
@@ -812,6 +861,8 @@ public sealed partial class VulnerabilitiesViewModel : ViewModelBase, IRefreshab
             && (locationFilter is null || string.Equals(f.Location, locationFilter, StringComparison.OrdinalIgnoreCase))
             && (!KevOnly || f.IsKev)
             && (!UncertainOnly || f.IsUncertain)
+            && (OnlyCveId is null || string.Equals(f.CveId, OnlyCveId, StringComparison.OrdinalIgnoreCase))
+            && (!NewOnly || AdvisoryPresentation.IsNew(f.FirstDetectedAt, now))
             && (query.Length == 0 || MatchesQuery(f, query)))
             .ToList();
 

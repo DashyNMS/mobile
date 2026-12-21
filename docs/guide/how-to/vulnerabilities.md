@@ -19,8 +19,10 @@ While a scan or manual refresh is running, both **Vulnerabilities** and **Device
 ## Filter, inspect and export
 
 - **Severity tiles:** Tap **Critical**, **High**, **Medium** or **Low** at the top to include or exclude each severity.
-- **Sort & filter:** Open the filter sheet to filter by **KEV only**, **Uncertain only**, **Manufacturer**, **OS** or **Location**, change the sort order, export the currently filtered rows as a safe CSV via the system share sheet, or disable checks.
+- **Sort & filter:** Open the filter sheet to filter by **KEV only**, **Uncertain only**, **New in 7 days** (first matched on this phone in the last seven days), **Manufacturer**, **OS** or **Location**, change the sort order, export the currently filtered rows as a safe CSV via the system share sheet, or disable checks.
 - **Finding details:** Tap any row to view the installed firmware, applicable version range, CVSS score, publication date, match confidence, data freshness, CVE summary and a link to the NVD advisory. Uncertain matches and stale offline data are labelled clearly so they are never confused with confirmed current matches.
+
+To keep an eye on the results, add a [Vulnerabilities card](dashboard.md#choose-what-a-vulnerabilities-card-shows) to your dashboard. Filters set by the card are named under the severity tiles; **Clear** shows everything again.
 
 ## Unsupported device types and custom definitions
 

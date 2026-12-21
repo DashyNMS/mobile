@@ -72,6 +72,7 @@ public partial class DashboardPage : ContentPage, IActivePage, ISearchHost
 
 		// Also picks up Edit dashboard's changes, and the phone's theme for the graph.
 		UpdateTheme();
+		_viewModel.AttachAdvisories();
 		_viewModel.RefreshCommand.Execute(null);
 
 		// A card just added lands at the bottom: brought into view, outlined (#140).
@@ -146,6 +147,7 @@ public partial class DashboardPage : ContentPage, IActivePage, ISearchHost
 			_themeOwner = null;
 		}
 		base.OnDisappearing();
+		_viewModel.DetachAdvisories();
 #if IOS
 		TabBarButtons.Moved -= OnTabBarButtonsMoved;
 		TabBarButtons.Hide(this);

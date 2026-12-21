@@ -25,9 +25,26 @@ Some cards need setting up. Choose **Set up** on a card to pick its sensors, its
 | **Top interfaces**, **Top errors** and **Top devices** | The busiest or most troubled items |
 | **Wireless** | Access points and clients on each controller |
 | **PoE budgets** | Switch Power over Ethernet budget use (fullest first, including multi-supply switches and unknown totals), reusing the shared sensor poll |
+| **Vulnerabilities** | Firmware CVE matches in one of [five views](#choose-what-a-vulnerabilities-card-shows) |
 | **Event log** and **Graylog** | The newest entries; tap one to open it |
 
-You can add several **Sensors**, **At-risk optics**, **Graph**, **Top interfaces**, **Top errors**, **Top devices**, **Event log** and **Graylog** cards. Open **More** (⋯) on a card and choose **Duplicate** to copy it with its set-up.
+You can add several **Sensors**, **At-risk optics**, **Graph**, **Top interfaces**, **Top errors**, **Top devices**, **Vulnerabilities**, **Event log** and **Graylog** cards. Open **More** (⋯) on a card and choose **Duplicate** to copy it with its set-up.
+
+## Choose what a Vulnerabilities card shows
+
+Tap the button beside the card's title, such as **Severity totals ▾**, and pick a view:
+
+| View | What it counts | What a tap opens |
+| --- | --- | --- |
+| **Severity totals** | CVEs of each severity | Findings of that severity |
+| **Critical CVEs** | Critical CVEs, with how many devices each matches | That CVE's findings |
+| **Newly detected** | CVEs this phone first matched to a device in the last seven days, whenever the CVE was published | The new matches for that CVE |
+| **Affected devices** | Devices with at least one CVE, worst first | That device's vulnerabilities |
+| **Firmware coverage** | Devices assessed, unsupported, missing a firmware version or uncertain | Those devices |
+
+A CVE counts once, however many devices it matches. Lists show the first five, and **See all** opens **Vulnerabilities** with a matching filter or sort order. To watch several views at once, add the card more than once.
+
+The card uses the results of your [firmware vulnerability checks](vulnerabilities.md) and never starts a check of its own. It covers only the devices your LibreNMS account can see, and says when results are stale or some devices couldn't be assessed. If checks are off, choose **Set up vulnerability checks**.
 
 ## Change the order
 

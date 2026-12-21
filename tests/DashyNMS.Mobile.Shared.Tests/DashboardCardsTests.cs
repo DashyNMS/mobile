@@ -426,15 +426,15 @@ public sealed class AddCardViewModelTests
             if (e.PropertyName == nameof(CardCategory.SelectionDescription)) notifications.Add(traffic.SelectionDescription);
         };
 
-        Assert.Equal("All 15, selected", all.SelectionDescription);
+        Assert.Equal("All 16, selected", all.SelectionDescription);
         Assert.Equal("Traffic 3, not selected", traffic.SelectionDescription);
         vm.ChooseCategoryCommand.Execute(traffic);
-        Assert.Equal(["All 15, not selected", "Traffic 3, selected"], notifications);
+        Assert.Equal(["All 16, not selected", "Traffic 3, selected"], notifications);
         notifications.Clear();
         vm.SearchText = "errors";
         Assert.Empty(notifications); // Filtering does not announce a spurious selection change.
         vm.ChooseCategoryCommand.Execute(all);
-        Assert.Equal(["All 15, selected", "Traffic 3, not selected"], notifications);
+        Assert.Equal(["All 16, selected", "Traffic 3, not selected"], notifications);
     }
 
     [Fact]
@@ -480,8 +480,8 @@ public sealed class AddCardViewModelTests
     {
         var vm = NewViewModel();
 
-        Assert.Equal(["All 15", "Alerts 2", "Devices 5", "Traffic 3", "Logs 2", "Sensors and graphs 3"], vm.Categories.Select(c => c.Label));
-        Assert.Equal(15, vm.Cards.Count);
+        Assert.Equal(["All 16", "Alerts 2", "Devices 6", "Traffic 3", "Logs 2", "Sensors and graphs 3"], vm.Categories.Select(c => c.Label));
+        Assert.Equal(16, vm.Cards.Count);
         Assert.Empty(vm.Ticked);
         Assert.Equal("Choose cards", vm.AddText);
         Assert.False(vm.AddCommand.CanExecute(null));
@@ -585,7 +585,7 @@ public sealed class AddCardViewModelTests
 
         var vm = NewViewModel();
 
-        Assert.Equal(["All 15", "Suggested 2"], vm.Categories.Take(2).Select(c => c.Label));
+        Assert.Equal(["All 16", "Suggested 2"], vm.Categories.Take(2).Select(c => c.Label));
         Assert.True(vm.Categories[1].IsSelected);
         Assert.Equal(["Pinned devices", "Graylog"], vm.Cards.Select(c => c.Name));
         Assert.Equal("You've pinned 2 devices", vm.Cards[0].Subtitle);

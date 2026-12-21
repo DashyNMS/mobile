@@ -12,9 +12,20 @@ namespace DashyNMS.Mobile.Tests;
 /// #767 (opt-in advisory notifications) and #776 (unsupported device types,
 /// VulnerabilityDefinitionStore &amp; IOS XE / FortiOS / ProCurve fixtures).
 /// </summary>
-public sealed class VulnerabilitiesTests
+public sealed class VulnerabilitiesTests : IDisposable
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 21, 10, 0, 0, TimeSpan.Zero);
+
+    // The service keeps first detections on disk (#768); each run has its own folder.
+    private static readonly string _dataDirectory = Path.Combine(Path.GetTempPath(), $"dashynms-advisories-{Guid.NewGuid():N}");
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_dataDirectory))
+        {
+            Directory.Delete(_dataDirectory, recursive: true);
+        }
+    }
 
     private static Device MakeDevice(int id, string hostname, string os, string? version, string location = "DC1, London", string hardware = "") =>
         new()
@@ -519,7 +530,7 @@ public sealed class VulnerabilitiesTests
         var backend = new ProgressReportingBackend();
         var factory = new SingleBackendFactory(backend);
 
-        using var service = new MobileAdvisoryService(session, polling, demo, factory: factory);
+        using var service = new MobileAdvisoryService(session, polling, demo, factory: factory, dataDirectory: _dataDirectory);
         var device = MakeDevice(30, "sw-core.example.net", "iosxe", "17.6.5");
         service.UpdateVisibleDevices([device], isComplete: true);
 
@@ -656,7 +667,7 @@ public sealed class VulnerabilitiesTests
         session.Connection.Returns(new DesktopNMS.Core.Api.LibreNmsConnection(
             new Uri("https://nms.example.net"), "test-token"));
         var polling = new CorePolling(Fakes.Client(), session, Fakes.Settings());
-        var service = new MobileAdvisoryService(session, polling, new DashyNMS.Mobile.Demo.DemoState(), factory: new SingleBackendFactory(backend));
+        var service = new MobileAdvisoryService(session, polling, new DashyNMS.Mobile.Demo.DemoState(), factory: new SingleBackendFactory(backend), dataDirectory: _dataDirectory);
         service.UpdateVisibleDevices([MakeDevice(30, "sw-core.example.net", "iosxe", "17.6.5")], isComplete: true);
         return service;
     }
