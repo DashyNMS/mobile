@@ -214,5 +214,51 @@
         "ipv4_address": "192.0.2.50"
       }
     ]
+  },
+  "ports/101": {
+    "status": "ok",
+    "port": [
+      {
+        "port_id": 101,
+        "device_id": 1,
+        "ifName": "1/1/1",
+        "ifDescr": "1/1/1",
+        "ifAlias": "Uplink to edge-sw3",
+        "ifAdminStatus": "up",
+        "ifOperStatus": "up",
+        "ifSpeed": 10000000000,
+        "ifDuplex": "fullDuplex",
+        "ifMtu": 9198,
+        "ifVlan": 1,
+        "vlans": [
+          {
+            "vlan": 1,
+            "untagged": true
+          },
+          {
+            "vlan": 120,
+            "untagged": false
+          }
+        ],
+        "ifInOctets_rate": 12500000,
+        "ifOutOctets_rate": 2500000,
+        "ifInErrors_rate": 0,
+        "ifOutErrors_rate": 0,
+        "poll_period": 300,
+        "statistics": [
+          {
+            "port_id": 101,
+            "ifInDiscards": 48213,
+            "ifInDiscards_prev": 47913,
+            "ifInDiscards_delta": 300,
+            "ifInDiscards_rate": 1,
+            "ifOutDiscards": 0,
+            "ifOutDiscards_prev": 0,
+            "ifOutDiscards_delta": 0,
+            "ifOutDiscards_rate": 0
+          }
+        ]
+      }
+    ]
   }
 }

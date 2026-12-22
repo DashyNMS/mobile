@@ -55,7 +55,7 @@ public static partial class IntelligenceToolChoice
     private static readonly IReadOnlyDictionary<string, string[]> Cues = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
         ["network_overview"] = ["network", "overview", "how is", "how's", "status", "summary", "summarise", "summarize", "everything", "overall", "how many", "dashboard", "doing", "brief"],
-        ["graph"] = ["graph", "chart", "plot", "show me", "traffic today"],
+        ["graph"] = ["graph", "chart", "plot", "show me", "traffic today", "poe history", "power history"],
         ["config_backup"] = ["config", "backup", "configuration"],
         ["config_diff"] = ["config diff", "compare config", "config changed", "device's config", "device config"],
         ["recent_config_changes"] = ["config changes", "changed config", "configs", "configuration changes"],
@@ -66,10 +66,10 @@ public static partial class IntelligenceToolChoice
         ["top_interfaces"] = ["busiest", "traffic", "utilisation", "bandwidth", "capacity", "top interfaces"],
         ["top_errors"] = ["errors", "error rates", "top errors"],
         ["top_devices"] = ["devices", "busiest devices", "devices carry", "devices carrying", "device traffic", "most traffic", "top devices", "most port problems"],
-        ["health_overview"] = ["health overview", "hot", "temperature", "sensor problems", "temperature or fan", "fan problems", "sensors across", "overheating"],
+        ["health_overview"] = ["health overview", "hot", "temperature", "sensor problems", "temperature or fan", "fan problems", "sensors across", "overheating", "optic", "dbm", "light level"],
         ["firmware_vulnerabilities"] = ["vulnerab", "cve", "exploit", "kev", "advisor", "security", "firmware", "patching", "unpatched", "assess", "be assessed", "unassessed"],
-        ["device_details"] = ["inventory", "serial", "manufacturer", "vlans", "vlan", "fdb", "arp", "poe", "wireless", "routing", "bgp", "ospf", "vrf", "availability", "addresses"],
-        ["port_status"] = ["port", "interface", "duplex", "vlan", "traffic", "errors"],
+        ["device_details"] = ["transceiver", "sfp", "qsfp", "optic", "inventory", "serial", "manufacturer", "vlans", "vlan", "fdb", "arp", "poe", "wireless", "routing", "bgp", "ospf", "vrf", "availability", "addresses"],
+        ["port_status"] = ["port", "interface", "duplex", "vlan", "traffic", "errors", "discard", "dropping packets", "dropped packets", "drop packets", "packet loss"],
         ["device_neighbours"] = ["neighbour", "neighbor", "lldp", "cdp", "connects", "connected to"],
         ["trace_endpoint"] = ["trace", "plugged", "mac"],
         ["alert_details"] = ["why", "fired", "fire", "trigger", "alert detail", "fault detail"],

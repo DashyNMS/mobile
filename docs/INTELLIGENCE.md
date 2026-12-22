@@ -211,12 +211,12 @@ To refresh, count the `McpServerTool(Name = ...)` attributes under
 | `device_sensors` | Threshold-assessed readings, problems first | Shared, by device only | #636, #639 |
 | `list_groups_and_locations` | Group and location catalogue | Shared, with exact filter names in evidence | #642 |
 | `alert_details`, `alert_rules` | Fault and rule detail, history, rule search | Shared, bounded detail rows and source-qualified alert evidence | #641 |
-| `port_status`, `device_neighbours`, `trace_endpoint` | One port's state, links, tracing through stored ARP/FDB | Shared, bounded rows and device evidence | #643 |
+| `port_status`, `device_neighbours`, `trace_endpoint` | One port's state, discards, links, tracing through stored ARP/FDB | Shared, bounded rows and device evidence | #643 |
 | `top_interfaces`, `top_errors`, `top_devices`, `health_overview` | Ranked metrics and scoped sensor assessment | Shared, with captured host thresholds | #644 |
 | `device_events`, `network_events`, `what_changed` | Event and change history | Shared timelines and optional-service change context | #645 |
 | `search_logs` | Graylog messages | Shared, offered after a configured readiness probe | #646 |
 | `config_backup`, `config_diff`, `recent_config_changes` | Unimus configuration | Shared, with captured config-text policy | #647 |
-| `device_details` | Inventory, VLANs, FDB, ARP, PoE, wireless, routing, addresses | Shared section selection and paging | #648 |
+| `device_details` | Inventory, transceivers, VLANs, FDB, ARP, PoE, wireless, routing, addresses | Shared section selection and paging | #648 |
 | `firmware_vulnerabilities` | Firmware CVEs from stored NVD and CISA checks, with coverage gaps | Shared, over the phone's own stored results | #769 |
 | `graph` | Graph images | Shared lookup, restricted image transport and typed answer attachments | #649 |
 
@@ -509,6 +509,9 @@ port and sensor paths, the fixed 800×250 query Shared builds, and the SVG
 permission probe. Port names are canonical escaped path components; traversal,
 extra query parameters, bodies, writes and raw text reads are refused.
 
+A port's `poe` graph is allowed (#774). When LibreNMS has no PoE history for the port
+the reply has no image and leads with that, as unknown rather than no power drawn.
+
 Incomplete listings lead the reply, including a successful image with partial
 inventory and an unknown negative result. Metadata retains type, local custom
 window/preset, selected port/sensor and alternative graph types as whole rows.
@@ -664,6 +667,9 @@ search. Config Summary shows counts without text; Full shows shared-redacted
 diff rows; Off makes no Unimus request. Internal MCP environment-variable wording
 is replaced with the phone's saved preference wording.
 
+A count of zero messages is followed by what it can't rule out, such as messages
+Graylog no longer keeps. Sample lines say which of the window's messages they are (#774).
+
 Source failures and window coverage precede detail rows. Config version and
 backup times, change counts, timeline events, optional log samples and diff rows
 then share the whole-row budget. Omitted rows and upstream caps are counted;
@@ -730,6 +736,10 @@ choice per attempt using the same options as device_sensors. The shared operatio
 owns type/problem filtering, the bounded scope fallback, denied-device count and
 paging. An unscoped denied sensor fleet read is refused; denied devices in a
 permitted fallback lead the reply and are excluded from sensor counts.
+
+For optics the heading also counts readings with no value, no light or no limits of
+their own, and rows carry the headroom they're ranked by (#774). A device's names,
+address and location appear on its first reading only, so more readings fit.
 
 Whole rows outside 900 characters and candidates outside the requested page are
 counted as omitted. Only displayed rows supply device and sensor chips. Health
@@ -821,6 +831,23 @@ an inventory page with the phone's text. Additional HTTP cases cover populated
 wireless data and page metadata before budget omissions. iPhone acceptance
 remains pending while this PR is draft.
 
+The `transceivers` section (#774, DashyNMS/mcp#221) also reads
+`devices/{id}/transceivers`, only when it's asked for. Readings are judged by the
+person's own thresholds, captured per question as for device_sensors. A module gives
+its port, type and model, its warning and critical readings, its inventory, then its
+other readings, after any problem reading that belongs to no single module, so the budget drops the healthy ones first. A light level shows its
+lane, its headroom and whose limits applied when they aren't the sensor's own. A value
+that means no light is said not to be judged. Readings that couldn't be read, or that
+two modules could claim, are said to be unknown rather than left out. The copied
+`Fixtures/Diagnostics` checks this section, `port_status` discards, optical
+health_overview and missing PoE history against the shared operation.
+
+#### Device detail facts left out
+
+| Tool | Left out | Why |
+| --- | --- | --- |
+| `device_details` | `transceivers.modules.readings.reading.rank`, `transceivers.unmatched_readings.reading.rank` | Sorting metadata. Each module's readings are already shown worst first. |
+
 ### How port, neighbour and trace tools are built
 
 `HostPortLookups` owns all port resolution, topology ordering, reverse-neighbour
@@ -832,7 +859,12 @@ ARP collection paths and 12-digit lowercase MAC FDB collection paths, with the
 right model type and collection key. Query strings, path escapes, raw sends,
 maintenance, other resources and writes are refused before transport.
 
-Port rows include state, speed, duplex, MTU, VLANs, traffic, errors and neighbour
+`port_status` also reads `ports/{id}` with its statistics, for the one port that was
+asked about (#774). Discards keep their direction and poll interval. A direction
+LibreNMS doesn't report and a counter that was reset are unknown, never zero, and a
+refused read is named in the heading.
+
+Port rows include state, speed, duplex, MTU, VLANs, traffic, errors, discards and neighbour
 observations. Neighbour rows retain reported/reverse direction and protocol.
 Known positive device IDs supply chips; an unmonitored neighbour stays text.
 The app has no port marker, so port IDs are plain facts beside a device chip.
@@ -1237,16 +1269,17 @@ Core's guide loader (Help, #668). Its catalogue also lists MCP's `dashynms_help`
 (DashyNMS/mcp#164), which the phone doesn't offer the model: Help in Settings shows
 the same guide, and its lookups would spend the context a network question needs.
 
-## Firmware vulnerability packages (#769)
+## Shared 2.1 packages (#769, #774)
 
-Mobile pins Shared `2.1.0-edge.30` from DashyNMS/mcp#230, protected `main` commit
-`fe6767dc4e3b59d1a61ab19b2fcb0bc795a8f7d7`, published by `shared-package.yml` in
-Edge build run 51003677316, and Core `2.1.0-edge.36` (DashyNMS/core
+Mobile pins Shared `2.1.0-edge.31` from DashyNMS/mcp#232, protected `main` commit
+`b27d507266447aa9e8f8e5a8ac065b6691f3d458`, published by `shared-package.yml` in
+Edge build run 51076649393, and Core `2.1.0-edge.36` (DashyNMS/core
 `452b13c4b8f8d78e5781516c1d5c973f2843716d`). The Shared package SHA-256 is
-`4ad9e6b57d78a2d1f243609ad140ce6f56456f9b1245031eec221fceebc18ef7`.
+`4b2f5f556c2dee328c4c03e818ed3a097c88d91f193d82c1f35f1c83dee77996`.
 Its GitHub-hosted provenance attestation was verified against that commit and
 `shared-package.yml` before pinning. Shared 2.1 needs Core 2.1, which Mobile was
-already on. Mobile's fixture pins and McpJson recordings pass against it unchanged.
+already on. Mobile's McpJson recordings pass against it unchanged; its PortLookups and
+Graphs fixtures moved to that commit and Diagnostics was added.
 
 ## Batch 9 demo example conversation (#234)
 

@@ -283,6 +283,7 @@ internal sealed partial class ConnectionBoundClient : ILibreNmsClient, IDisposab
         public Task<IReadOnlyList<DeviceOutage>> GetOutagesAsync(int deviceId, CancellationToken cancellationToken = default)
             => owner.ReadHistoryDeviceAsync(deviceId, apis => apis.Devices.GetOutagesAsync(deviceId, cancellationToken));
         public Task<IReadOnlyList<InventoryEntry>> GetInventoryAsync(int deviceId, CancellationToken cancellationToken = default) => owner.ReadDetailsAsync(deviceId, apis => apis.Devices.GetInventoryAsync(deviceId, cancellationToken));
+        public Task<IReadOnlyList<Transceiver>?> GetTransceiversAsync(int deviceId, CancellationToken cancellationToken = default) => owner.ReadDetailsAsync(deviceId, apis => apis.Devices.GetTransceiversAsync(deviceId, cancellationToken));
         public Task<IReadOnlyList<WirelessSensor>> GetWirelessSensorsAsync(int deviceId, CancellationToken cancellationToken = default) => owner.ReadDetailsAsync(deviceId, apis => apis.Devices.GetWirelessSensorsAsync(deviceId, cancellationToken));
         public Task<string> DiscoverAsync(int deviceId, CancellationToken cancellationToken = default) => throw new RefusedException(nameof(DiscoverAsync));
         public Task<AddDeviceResult> AddAsync(AddDeviceRequest request, CancellationToken cancellationToken = default) => throw new RefusedException(nameof(AddAsync));

@@ -34,6 +34,14 @@ Be specific: name the device, site or port. The on-device model holds less conte
 
 Answers can be wrong, and lookups can use data that is a few minutes old. Check LibreNMS before acting. When a source cannot be read, the answer says so.
 
+## Ask about optics, dropped packets and PoE
+
+- **Optics:** ask which optics are closest to their limits, or for one switch's transceivers. Answers give the light level and how far it is inside or past its limit; for one switch they also give each module's port and model. A light level with no limits of its own is judged by your dBm thresholds, and the answer says so.
+- **Dropped packets:** ask whether a named port is discarding packets. The answer covers LibreNMS's last poll, in each direction, with the length of that poll.
+- **PoE history:** ask for a graph of a port's PoE power. Only some switches report it for each port.
+
+*Unknown* means LibreNMS had nothing to report, for example an optic with no reading, a counter that was reset or a port with no PoE history. It doesn't mean zero. Transceiver modules need LibreNMS 26.12 or later.
+
 ## Ask about firmware vulnerabilities
 
 With vulnerability checks on, ask which devices a CVE affects, which vulnerabilities to review first, or which devices couldn't be assessed. Answers use the results **Vulnerabilities** already holds for the devices your account can see, with the dates they were checked. Asking never starts a check or sends anything to NVD or CISA.

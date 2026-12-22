@@ -47,11 +47,16 @@ public sealed partial class CompactNetworkLookups
         var heading = (found.DeniedDevices > 0 ? $"Unavailable sensors on {Count(found.DeniedDevices, "device")}; excluded from counts. " : "")
             + $"Sensors checked {Id(totals.Readings)}; critical {Id(totals.Critical)}; warning {Id(totals.Warning)}; OK {Id(totals.Ok)}; unknown {Id(totals.Unknown)}. "
             + $"Matches {Id(page.Total)}; offset {Id(page.Offset)}; limit {Id(page.Limit)}; returned {Id(page.Returned)}."
+            + (found.Data.Optical is { } o ? $" Optical readings {Id(o.Readings)} on {Count(o.Devices, "device")}: {Id(o.NoReading)} with no value, {Id(o.NoLight)} with no light, {Id(o.WithoutOwnLimits)} without limits of their own." : "")
             + (page.NextOffset is { } next ? $" Next offset {Id(next)}." : "");
+        var described = new HashSet<int>();
         var readings = found.Data.Readings.Select(r =>
         {
-            var sensor = SensorRow(r.Reading, r.Device.DeviceId, name(r.Device), at);
-            var device = FleetDevice(r.Device, name, sensor.Text, at);
+            var sensor = SensorRow(r.Reading, r.Device.DeviceId, name(r.Device), at, briefLimits: r.Optical is not null);
+            var detail = sensor.Text + OpticText(r.Optical, r.Lane);
+            // A device's names, address and location once: repeated on every reading they push the next one out.
+            var device = described.Add(r.Device.DeviceId) ? FleetDevice(r.Device, name, detail, at)
+                : TopologyDevice(r.Device.DeviceId, name(r.Device), $"{name(r.Device)}; {detail}", at);
             return device with { References = device.References.Concat(sensor.References).ToList() };
         });
         var types = found.Data.Types.Select(t => new Row($"Type {Clean(t.Type)}: {Id(t.Count)} readings; {Id(t.Critical)} critical; {Id(t.Warning)} warning."));
