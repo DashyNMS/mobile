@@ -12,7 +12,5 @@
 ## Improved
 - **Dashboard and Device Details.** Cards fit together without large gaps on iPad and iPhone Duo. Device Details puts the most useful facts first and summarises each section. {dashboard}
 - **More tab.** Every page is a tile with a short description. Tap the pin in its corner to add it to the tab bar. {dashboard}
+- **Intelligence.** It now looks things up before replying, so it's much less likely to make up a figure. {intelligence}
 - **Support.** Settings → About links to the support pages at dashynms.net. {settings}
-
-## Fixed
-- **Intelligence.** Answers now look things up before replying, so they are much less likely to include made-up figures. {intelligence}
