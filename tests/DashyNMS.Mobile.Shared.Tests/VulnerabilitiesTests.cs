@@ -4,6 +4,7 @@ using DashyNMS.Mobile.Services;
 using DashyNMS.Mobile.Vulnerabilities;
 using DesktopNMS.Core.Models;
 using DesktopNMS.Core.Services.Advisories;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace DashyNMS.Mobile.Tests;
 
@@ -660,6 +661,60 @@ public sealed class VulnerabilitiesTests : IDisposable
         Assert.Contains("hit an error", service.ErrorMessage);
     }
 
+    /// <summary>One set of results behind the page and Intelligence, so their counts and findings can't disagree (#769).</summary>
+    [Fact]
+    public async Task Intelligence_answers_with_what_the_fleet_page_shows()
+    {
+        var routes = SharedFirmwareVulnerabilitiesHttpTests.Routes();
+        using var server = new FixtureServer(path => routes.GetValueOrDefault(path));
+        using var transport = new DesktopNMS.Core.Api.LibreNmsTransport(NullLogger<DesktopNMS.Core.Api.LibreNmsTransport>.Instance);
+        using var client = new DesktopNMS.Core.Api.LibreNmsClient(transport, NullLogger<DesktopNMS.Core.Api.LibreNmsClient>.Instance);
+        client.Connect(new DesktopNMS.Core.Api.LibreNmsConnection(server.Root, FixtureServer.Token));
+        // As Core gives the page: a result for every device the account can see, and none for one it can't.
+        var devices = await client.Devices.ListAsync();
+        var fleet = SharedFirmwareVulnerabilitiesHttpTests.Fleet();
+        var advisories = new FakeAdvisoryService { LatestDevices = devices };
+        advisories.SetSnapshot(fleet with { Devices = [.. fleet.Devices.Where(d => d.DeviceId <= 5), new DeviceAdvisoryResult(6, DeviceAdvisoryStatus.DataUnavailable, null, false, [], "iosxe")] });
+        using var page = new VulnerabilitiesViewModel(advisories, new CorePolling(Fakes.Client(), Fakes.Session(), Fakes.Settings()), new RecordingNavigation(),
+            Substitute.For<IDialogService>(), new RecordingShare(), new FixedTimeProvider(Now));
+        using var phone = new SharedFirmwareVulnerabilitiesHttpTests.Phone(server.Root, () => advisories.Snapshot);
+
+        var text = await phone.Ask("{}");
+        Assert.StartsWith($"Devices {page.TotalScopedDeviceCount}, assessed {page.AssessedDeviceCount}: {page.AffectedDeviceCount - page.UncertainDeviceCount} may be affected, "
+            + $"0 no known matches, {page.UncertainDeviceCount} uncertain, {page.MissingFirmwareCount} no firmware version, {page.UnsupportedDeviceCount} unsupported", text);
+        Assert.Contains($"CVEs matched {page.DistinctCveCount}:", text);
+        foreach (var finding in page.Findings.GroupBy(f => f.CveId))
+        {
+            var answer = await phone.Ask($$"""{"cve":"{{finding.Key}}"}""");
+            Assert.Equal(finding.Select(f => "device:" + f.DeviceId).Order(), phone.Evidence.Select(e => e.Reference.Key).Order());
+            Assert.Equal(finding.First().IsKev, answer.Contains("; on CISA's exploited list", StringComparison.Ordinal));
+        }
+
+        advisories.Disable();
+        Assert.StartsWith("Vulnerability checks are off", await phone.Ask("{}"));
+    }
+
+    /// <summary>After a launch the results are stored but matched to nothing; a question may be the first to need them (#769).</summary>
+    [Fact]
+    public async Task Stored_results_get_the_device_list_once_without_a_check()
+    {
+        var client = Fakes.Client();
+        client.Devices.ListAsync(Arg.Any<CancellationToken>()).ReturnsForAnyArgs([MakeDevice(30, "sw-core.example.net", "iosxe", "17.6.5")]);
+        var session = Fakes.Session();
+        session.IsConnected.Returns(true);
+        session.Connection.Returns(new DesktopNMS.Core.Api.LibreNmsConnection(new Uri("https://nms.example.net"), "test-token"));
+        var polling = new CorePolling(client, session, Fakes.Settings());
+        var backend = new ThrowingBackend();
+        using var service = new MobileAdvisoryService(session, polling, new DashyNMS.Mobile.Demo.DemoState(), factory: new SingleBackendFactory(backend), dataDirectory: _dataDirectory);
+        Assert.Empty(service.LatestDevices);
+
+        await service.EnsureInventoryAsync(polling);
+        await service.EnsureInventoryAsync(polling);
+
+        Assert.Equal(30, Assert.Single(service.LatestDevices).DeviceId);
+        Assert.Equal((1, 0), (backend.InventoryCount, backend.RefreshCount));
+    }
+
     private static MobileAdvisoryService ConnectedService(IAdvisoryBackend backend)
     {
         var session = Fakes.Session();
@@ -700,7 +755,9 @@ public sealed class VulnerabilitiesTests : IDisposable
 
         public void SignOut() => Disable();
 
-        public void UpdateVisibleDevices(IEnumerable<Device> devices, bool isComplete) { }
+        public int InventoryCount { get; private set; }
+
+        public void UpdateVisibleDevices(IEnumerable<Device> devices, bool isComplete) => InventoryCount++;
 
         public Task<ImmutableArray<AdvisoryKey>> RefreshAsync(bool manual = false, CancellationToken cancellationToken = default)
         {

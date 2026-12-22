@@ -34,6 +34,12 @@ Be specific: name the device, site or port. The on-device model holds less conte
 
 Answers can be wrong, and lookups can use data that is a few minutes old. Check LibreNMS before acting. When a source cannot be read, the answer says so.
 
+## Ask about firmware vulnerabilities
+
+With vulnerability checks on, ask which devices a CVE affects, which vulnerabilities to review first, or which devices couldn't be assessed. Answers use the results **Vulnerabilities** already holds for the devices your account can see, with the dates they were checked. Asking never starts a check or sends anything to NVD or CISA.
+
+A potential match means the installed version is in the published range. It doesn't mean the affected feature is in use or the device was compromised. If checks are off, Intelligence says so; see [Review firmware vulnerabilities](vulnerabilities.md) to turn them on.
+
 ## Keep a chat to part of the network
 
 Use **Spotlight** to keep the chat to specific devices, a group or a location. Choose **Add to Spotlight** on an item in an answer to add it too. You can also start a chat from a device, alert, sensor or port: swipe its row, or press and hold it, and choose **Ask Intelligence**.

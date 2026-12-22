@@ -27,7 +27,7 @@ What you share goes to DashyNMS through Sentry. Reports never include your serve
 
 ## Intelligence
 
-On supported iPhones and iPads running iOS or iPadOS 26 and later, Apple Intelligence works out answers on the device. Your questions and the network data Intelligence reads stay on the device; nothing is sent to DashyNMS or to a third-party AI service. The app contacts your own LibreNMS, Graylog and Unimus servers to read network data. Using **Report this answer** opens an editable draft email containing your chosen reason, question and answer so you can remove any names or addresses before deciding whether to send it; nothing is sent automatically.
+On supported iPhones and iPads running iOS or iPadOS 26 and later, Apple Intelligence works out answers on the device. Your questions and the network data Intelligence reads stay on the device; nothing is sent to DashyNMS or to a third-party AI service. The app contacts your own LibreNMS, Graylog and Unimus servers to read network data. Questions about firmware vulnerabilities use the results saved on your phone, so they send nothing to NVD or CISA. Using **Report this answer** opens an editable draft email containing your chosen reason, question and answer so you can remove any names or addresses before deciding whether to send it; nothing is sent automatically.
 
 ## Remove your data
 

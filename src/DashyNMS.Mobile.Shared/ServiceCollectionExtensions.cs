@@ -167,7 +167,10 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<TimeProvider>(),
             sp.GetRequiredService<Intelligence.IntelligenceDeviceTransports>().Open,
             sp.GetRequiredService<SensorDefinitions>().ReadOnlyStore,
-            sp.GetRequiredService<Intelligence.IntelligenceIntegrations>()));
+            sp.GetRequiredService<Intelligence.IntelligenceIntegrations>(),
+            () => sp.GetRequiredService<Vulnerabilities.IMobileAdvisoryService>().Snapshot,
+            token => sp.GetRequiredService<Vulnerabilities.IMobileAdvisoryService>() is { IsEnabled: true } advisories
+                ? Vulnerabilities.AdvisoryInventory.EnsureInventoryAsync(advisories, sp.GetRequiredService<CorePolling>(), token) : Task.CompletedTask));
         services.AddSingleton<Intelligence.IntelligencePreferences>();
         services.AddTransient<Intelligence.IntelligenceSettingsViewModel>();
         services.AddSingleton<Intelligence.IntelligenceConversationViewModel>();
