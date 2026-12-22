@@ -17,7 +17,7 @@ Each test build updates the one before it. An app installed from Google Play lat
 - Back, search and filter buttons are at the top of the page instead of in a row at the bottom.
 - The number of open alerts comes from Android's own notification dot or count. Your launcher decides how it looks.
 - Sounds and pop-ups for critical alerts, warnings and updates are three separate channels in the phone's notification settings for DashyNMS.
-- [Intelligence](../how-to/intelligence.md) isn't available on Android in 2.0.
+- [Intelligence](../how-to/intelligence.md) isn't available on Android in 2.1.
 
 ## Remove
 

@@ -265,7 +265,7 @@ release is 2.1.0.
 
 Both DashyNMS packages are exact nightly or edge builds from GitHub Packages:
 `DashyNMS.Core` from DashyNMS/core's main and `DashyNMS.Agent.Shared` from
-DashyNMS/mcp's, each `2.0.0-nightly.N` or `2.0.0-edge.N` (`2.0.0-ci.…` before those). Both are
+DashyNMS/mcp's, each `2.1.0-nightly.N` or `2.1.0-edge.N`. Both are
 pinned in `Directory.Build.props`.
 The shared and test projects commit `packages.lock.json`. The explicit restore
 step of every CI, Android and iOS job runs in locked mode (#609), before
@@ -704,8 +704,11 @@ update each other but not an app installed from Play.
 **Each release:**
 
 1. Check that `docs/releases/<version>.md` reads well, that `WhatsNew.md` says
-   the same, and that Core and Shared are pinned to releases: the build stops
-   otherwise.
+   the same, and that Core and Shared are pinned to releases. The build stops on
+   an edge or nightly pin unless `DashyNMSPrereleasePinsFor` in
+   `Directory.Build.props` names the version being released. Set it when Mobile
+   goes out before Core and Shared release theirs. It stops applying when
+   `<Version>` is raised.
 2. Tag `main`'s newest commit and push only the tag:
 
    ```bash
@@ -779,11 +782,12 @@ Intelligence (#234):
 > answer works on every answer, as described above. Leaving the demo
 > (Settings › Leave the demo) removes the demo and its chat.
 
-**Store privacy and Data safety forms (#220).** For 2.0.0, keep the store declarations aligned with `PRIVACY.md` and `PrivacyInfo.xcprivacy`:
+**Store privacy and Data safety forms (#220).** From 2.0.0, keep the store declarations aligned with `PRIVACY.md` and `PrivacyInfo.xcprivacy`:
 
-- **App Store privacy label:** Crash Data (App Functionality), Performance Data (App Functionality, Analytics), Other Diagnostic Data (App Functionality), and Product Interaction (Analytics), all optional (off by default), not linked to the user and not used for tracking. Intelligence runs on the device using Apple Intelligence, so no third-party AI data sharing is declared in 2.0.0.
+- **App Store privacy label:** Crash Data (App Functionality), Performance Data (App Functionality, Analytics), Other Diagnostic Data (App Functionality), and Product Interaction (Analytics), all optional (off by default), not linked to the user and not used for tracking. Intelligence runs on the device using Apple Intelligence, so no third-party AI data sharing is declared.
 - **App Store age rating:** answer the chatbot / AI-generated content questions for Intelligence (answers can be reported via **Report this answer**).
-- **Google Play Data safety:** Diagnostics (crash logs, diagnostics) and App activity (app interactions), optional, encrypted in transit, not linked to a user account and not shared with third parties for advertising or tracking. Android has no Intelligence in 2.0.0.
+- **Google Play Data safety:** Diagnostics (crash logs, diagnostics) and App activity (app interactions), optional, encrypted in transit, not linked to a user account and not shared with third parties for advertising or tracking. Android has no Intelligence yet.
+- **Vulnerability checks, new in 2.1.0:** opt-in checks send vendor, product and firmware versions from the phone to NVD and download CISA's list, so both see its IP address. Review the App Store and Play answers for this before submitting 2.1.0. The website's privacy policy has to describe it too.
 
 **The workflow's secrets** live in the `iOS-Build` and `Android-Build`
 environments, which only `main` can use, not in repository secrets. There's no

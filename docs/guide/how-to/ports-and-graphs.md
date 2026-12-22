@@ -18,7 +18,7 @@ A port's state, speed and traffic come from LibreNMS's last poll. A dash means L
 4. Pinch to zoom, drag sideways to pan, or choose **Select to zoom** to drag across a stretch of the graph to zoom into it. The buttons in the **Range** controls offer the same navigation without gestures: previous and next interval, zoom in and out, back and forward history, and reset.
 5. On LibreNMS 26.12 and later, turn on **Compare with previous** on a device or port traffic graph to overlay the preceding equal-length period as dashed lines. The series list identifies them as **Previous in** and **Previous out** alongside their date range, and you can hide or isolate them like any other series.
 
-![Port traffic graph for Te1/0/1 on core-sw-01](../images/port-graph.png)
+![Port traffic graph for Te1/1/1 on core-sw-01, with event markers below it](../images/port-graph.png)
 
 Graphs request their image at the size of the graph frame so axis labels stay readable across phones, foldables and tablets. On phones, controls sit in a docked inspector below the graph with **Range**, **Events**, **Series** and **Compare** tabs; drag or tap the handle at the top of the panel to collapse it for a larger graph. On medium widths (such as an unfolded foldable in portrait), Range and Events sit beside Compare and Series without tabs. On tablets and wide screens, all controls sit in a scrolling column beside the graph.
 
