@@ -1273,8 +1273,8 @@ the same guide, and its lookups would spend the context a network question needs
 
 Mobile pins Shared `2.1.0-edge.31` from DashyNMS/mcp#232, protected `main` commit
 `b27d507266447aa9e8f8e5a8ac065b6691f3d458`, published by `shared-package.yml` in
-Edge build run 51076649393, and Core `2.1.0-edge.36` (DashyNMS/core
-`452b13c4b8f8d78e5781516c1d5c973f2843716d`). The Shared package SHA-256 is
+Edge build run 51076649393, and Core `2.1.0-edge.37` (DashyNMS/core
+`5b40425838694f0f6143920f8948fcbd37d5c3a2`). The Shared package SHA-256 is
 `4b2f5f556c2dee328c4c03e818ed3a097c88d91f193d82c1f35f1c83dee77996`.
 Its GitHub-hosted provenance attestation was verified against that commit and
 `shared-package.yml` before pinning. Shared 2.1 needs Core 2.1, which Mobile was

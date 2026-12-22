@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://dashynms.net/assets/img/favicon.svg" alt="" width="96" height="96">
+  <img src="docs/assets/readme/header.png" alt="DashyNMS logo surrounded by icons for network equipment" width="100%">
 </p>
 
 <h1 align="center">DashyNMS Mobile</h1>
@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/readme/ipad-dashboard.png" alt="DashyNMS on iPad in dark mode. The dashboard shows alert and device counts, pinned sensors, a traffic graph and a list of devices that need attention." width="840">
+  <img src="docs/assets/readme/ipad-dashboard.png" alt="DashyNMS on iPad in dark mode. The dashboard shows alert and device counts, pinned sensors, a traffic graph the event log and a list of alerts that need attention." width="840">
 </p>
 
 See what's down, what's alerting and why, wherever you are. DashyNMS Mobile connects to your [LibreNMS](https://www.librenms.org/) server and puts its alerts, devices, graphs and logs on your phone, so you can work out what's wrong and act on it whether you're on call, on site or away from your desk.
@@ -33,6 +33,8 @@ It's the companion to [DashyNMS desktop](https://github.com/DashyNMS/desktop) an
 
 **Look up any device.** Search by name, address, location or group. Each device shows whether it's up, its uptime and availability, ping response, ports, sensors, graphs and neighbours. Pin the devices you check most so they stay at the top.
 
+**See what happened on a graph.** Zoom into a device or port graph and see the outages, reboots, alerts and changes from the same period underneath it. LibreNMS 26.12 and later can also compare traffic with the previous period.
+
 **Act from where you are.** Put a device into maintenance before you work on it, ask LibreNMS to rediscover it, or open an SSH or Telnet session from the device page.
 
 <p align="center">
@@ -45,12 +47,14 @@ It's the companion to [DashyNMS desktop](https://github.com/DashyNMS/desktop) an
 
 **Trace an address to a switch port.** Give Network Search an IP address, MAC address or name. It shows the switch port the address is plugged into, the routers that know it and any conflicts, and you can share the results as CSV.
 
-**Check health, maps and logs.** Temperature, power, fan and signal readings show the limit that set their status. A site map and a network map show where devices are and how they connect. Read the event and alert logs, plus Graylog messages and Unimus configuration backups if you set those up.
+**Check firmware for known vulnerabilities.** See which published CVEs may affect the firmware on your devices and which of them attackers are known to be using. Checks are off until you turn them on.
+
+**Check health, maps and logs.** Temperature, optical power, fan and signal readings show the limit that set their status, and the optics closest to their limits come first. A site map and a network map show where devices are and how they connect. Read the event and alert logs, plus Graylog messages and Unimus configuration backups if you set those up.
 
 <p align="center">
-  <img src="docs/guide/images/intelligence.png" alt="Intelligence answering which devices are unreachable with three devices, their addresses and locations" width="250">&nbsp;
+  <img src="docs/guide/images/intelligence.png" alt="Intelligence answering which devices are down with three devices and their locations" width="250">&nbsp;
   <img src="docs/guide/images/network-search.png" alt="Network Search for 192.0.2.10 showing the device, its location and the switch ports it connects to" width="250">&nbsp;
-  <img src="docs/guide/images/health.png" alt="Health page listing temperature sensors as critical, warning or OK with their limits" width="250">
+  <img src="docs/guide/images/health.png" alt="Health page listing optical power readings, with the one past its limit first" width="250">
 </p>
 
 **Hear about new alerts.** DashyNMS checks your server for new alerts and notifies you, with the number of open alerts on the app icon. Choose which severities and rules notify you, and set quiet hours. Home screen and lock screen widgets show the worst problems without opening the app. iOS decides how often background checks run, so keep a LibreNMS alert transport for anything that must page you at once.
@@ -65,6 +69,7 @@ DashyNMS connects straight to your own LibreNMS server, and to Graylog and Unimu
 
 - Your API token stays in your phone's keychain and goes only to your server.
 - Intelligence runs on your device with Apple Intelligence. Your questions and network data don't go to DashyNMS or to a third-party AI service.
+- Vulnerability checks are off unless you turn them on. They send vendor, product and firmware versions from your phone to the US National Vulnerability Database, never device names, addresses or tokens.
 - Error reports and usage data are off unless you turn them on, and never include your server, device names, addresses or tokens.
 
 Read the [privacy summary](PRIVACY.md) or the full [privacy policy](https://dashynms.net/mobile/privacy/).

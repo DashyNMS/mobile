@@ -19,9 +19,9 @@
       },
       "DashyNMS.Core": {
         "type": "Direct",
-        "requested": "[2.1.0-edge.36, )",
-        "resolved": "2.1.0-edge.36",
-        "contentHash": "Rhzf2iOJsROpPJ70eeRvMjeaUCzQbeS9+iN07awFXm3Rwkg20Mf3SuZ4roiVf8grI8dVRndbt0fn5zezNo5AVw==",
+        "requested": "[2.1.0-edge.37, )",
+        "resolved": "2.1.0-edge.37",
+        "contentHash": "bgVkP3UE0fpYMTtE5F2GQxlG6FYMlVnm2kpylc+dhO2ge6kxQ6oSCq3k0iBvHZwxHu+dnZFkBJheYifbZL4wBg==",
         "dependencies": {
           "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.16",
           "Microsoft.Extensions.Logging.Abstractions": "10.0.16"

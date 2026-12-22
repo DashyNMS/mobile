@@ -4,7 +4,7 @@ Intelligence answers questions about your network in plain words: what is alerti
 
 On iPhone and iPad, Apple Intelligence works out the answers on the device. Your questions and the network data Intelligence reads are not sent to DashyNMS or to a third-party AI service. The app still contacts your own LibreNMS, Graylog and Unimus servers to look things up.
 
-![Intelligence answering which devices are currently unreachable](../images/intelligence.png)
+![Intelligence answering which devices are down and where they are](../images/intelligence.png)
 
 ## What you need
 
@@ -12,7 +12,7 @@ On iPhone and iPad, Apple Intelligence works out the answers on the device. Your
 - A device that supports Apple Intelligence.
 - Apple Intelligence turned on in the Settings app, under **Apple Intelligence & Siri**, with its model downloaded.
 
-Intelligence is not available on Android, or on older iPhones and iPads, in 2.0.
+Intelligence is not available on Android, or on older iPhones and iPads, in 2.1.
 
 ## Turn it on
 

@@ -8,7 +8,8 @@ DashyNMS Mobile talks to your LibreNMS server, and to Graylog and Unimus if you 
 - Your settings, dashboard layout and pinned items.
 - What the app last saw, for offline viewing and widgets. Widgets never hold your API token.
 - Saved Intelligence chats, stored encrypted on the device.
-- Sensor definitions, if you use them.
+- Sensor definitions, if you use them, and vulnerability definitions.
+- Firmware vulnerability results, if you turn checks on. Turning them off deletes the results for that connection.
 - A local diagnostics log of recent app activity, which stays on your phone unless you share it.
 
 ## What leaves your phone
@@ -16,6 +17,8 @@ DashyNMS Mobile talks to your LibreNMS server, and to Graylog and Unimus if you 
 - Requests to your own LibreNMS, Graylog and Unimus servers.
 - Map areas you view, sent to OpenStreetMap's tile servers.
 - Requests to GitHub for sensor definitions, at most once a day. Nothing about you or your network is included, though GitHub sees your phone's IP address as any website would.
+- Requests to GitHub for vulnerability definitions, at most once a day, even if vulnerability checks are off. They include nothing about you or your network, though GitHub sees your phone's IP address. To stop them, turn off **Automatic updates** in **Settings → Vulnerability definitions**.
+- If you turn on [firmware vulnerability checks](../how-to/vulnerabilities.md), the vendor, product and firmware versions of your devices, sent directly to NIST's National Vulnerability Database (NVD). The app also downloads CISA's public list of known exploited vulnerabilities. Device names, network addresses, locations and API tokens are never sent, though both services see your phone's IP address.
 - Requests to GitHub (`raw.githubusercontent.com`) for this guide's public pages when you open **Help**. The app asks for files by name, with nothing about you or your network, though GitHub sees your phone's IP address. Once the app has a copy, it does not check again for 30 days. Searching help stays on your phone.
 - Error reports and usage data, only if you turn them on.
 
