@@ -122,20 +122,20 @@ public sealed partial class CompactNetworkLookups
         var rows = new List<Row>();
         // One device's gap explains its missing matches, so it comes before them.
         if (data.CoverageGaps is { } gaps) rows.AddRange(gaps.Select(g => GapRow(g, name, detail)));
-        if (data.Vulnerabilities is { } vulnerabilities) rows.AddRange(vulnerabilities.Select(v => VulnerabilityRow(v, time, name, asked: data.Devices is not null, detail)));
+        if (data.Vulnerabilities is { } vulnerabilities) rows.AddRange(vulnerabilities.Select(v => VulnerabilityRow(v, time, name, asked: data.Devices is not null, listRead: data.Freshness!.ExploitedListPublished is not null, detail)));
         if (data.Devices is { } devices) rows.AddRange(devices.Select(d => AffectedDeviceRow(d, time, name, detail)));
         return rows;
     }
 
     /// <summary>
     /// "CVE-2026-0001: critical 9.8 (CVSS 3.1); on CISA's exploited list since 2 Nov 2026; potential on 3 devices, uncertain on 1; …".
-    /// Exploitation is said of the CVE alone, never beside a device.
+    /// Exploitation is said of the CVE alone, never beside a device, and never ruled out before CISA's list has been read.
     /// </summary>
-    private static Row VulnerabilityRow(FirmwareVulnerability v, TimeProvider time, DeviceNaming name, bool asked, Detail detail)
+    private static Row VulnerabilityRow(FirmwareVulnerability v, TimeProvider time, DeviceNaming name, bool asked, bool listRead, Detail detail)
     {
         var text = $"{Clean(v.Cve)}: {Clean(v.Severity)}"
             + (v.CvssScore is { } score ? $" {score.ToString("0.0", CultureInfo.InvariantCulture)} (CVSS {Clean(v.CvssVersion)})" : "")
-            + (v.KnownExploited ? "; on CISA's exploited list" + (v.KnownExploitedAdded is { } added ? " since " + Day(added.ToDateTime(TimeOnly.MinValue)) : "") : "; not on CISA's list")
+            + (v.KnownExploited ? "; on CISA's exploited list" + (v.KnownExploitedAdded is { } added ? " since " + Day(added.ToDateTime(TimeOnly.MinValue)) : "") : listRead ? "; not on CISA's list" : "; whether it's on CISA's list isn't known")
             + (v.PotentialDevices > 0 ? "; potential on " + Count(v.PotentialDevices, "device") : "")
             + (v.UncertainDevices > 0 ? "; uncertain on " + Count(v.UncertainDevices, "device") : "");
         if (asked && detail == Detail.Brief) return new(text);

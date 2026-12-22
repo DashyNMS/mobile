@@ -715,6 +715,29 @@ public sealed class VulnerabilitiesTests : IDisposable
         Assert.Equal((1, 0), (backend.InventoryCount, backend.RefreshCount));
     }
 
+    /// <summary>Core's cache returns nothing, rather than waiting, while another caller is filling it.</summary>
+    [Fact]
+    public async Task Stored_results_wait_for_a_device_list_that_is_already_being_read()
+    {
+        var client = Fakes.Client();
+        var first = new TaskCompletionSource<IReadOnlyList<Device>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        IReadOnlyList<Device> devices = [MakeDevice(30, "sw-core.example.net", "iosxe", "17.6.5")];
+        client.Devices.ListAsync(Arg.Any<CancellationToken>()).ReturnsForAnyArgs(first.Task, Task.FromResult(devices));
+        var session = Fakes.Session();
+        session.IsConnected.Returns(true);
+        session.Connection.Returns(new DesktopNMS.Core.Api.LibreNmsConnection(new Uri("https://nms.example.net"), "test-token"));
+        var polling = new CorePolling(client, session, Fakes.Settings());
+        using var service = new MobileAdvisoryService(session, polling, new DashyNMS.Mobile.Demo.DemoState(), factory: new SingleBackendFactory(new ThrowingBackend()), dataDirectory: _dataDirectory);
+
+        var other = polling.CachedDevicesAsync();
+        await service.EnsureInventoryAsync(polling).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.False(other.IsCompleted);
+        Assert.Equal(30, Assert.Single(service.LatestDevices).DeviceId);
+        first.SetResult(devices);
+        await other;
+    }
+
     private static MobileAdvisoryService ConnectedService(IAdvisoryBackend backend)
     {
         var session = Fakes.Session();

@@ -262,6 +262,19 @@ public sealed class SharedFirmwareVulnerabilitiesHttpTests
     }
 
     [Fact]
+    public async Task Exploitation_is_not_ruled_out_before_CISAs_list_has_been_read()
+    {
+        using var server = Server();
+        using var phone = new Phone(server.Root, () => Fleet() with { KevCataloguePublished = null, KevRetrievedAt = null, IsKevCurrent = false });
+
+        var text = await phone.Ask("{}");
+
+        Assert.Contains("no CISA list", text);
+        Assert.Contains("whether it's on CISA's list isn't known", text);
+        Assert.DoesNotContain("not on CISA's list", text);
+    }
+
+    [Fact]
     public async Task The_results_get_their_device_list_before_each_read()
     {
         using var server = Server();

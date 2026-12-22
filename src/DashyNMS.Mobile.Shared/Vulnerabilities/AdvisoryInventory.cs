@@ -18,7 +18,9 @@ internal static class AdvisoryInventory
         {
             try
             {
-                if (await polling.CachedDevicesAsync(token) is { Count: > 0 } fetched) devices = fetched.ToList();
+                // The cache gives nothing while another caller is still filling it, so wait for a list then.
+                var fetched = await polling.CachedDevicesAsync(token) ?? await polling.DevicesAsync(token);
+                devices = fetched.ToList();
             }
             catch (Exception ex) when (ex is not OutOfMemoryException && !token.IsCancellationRequested)
             {
