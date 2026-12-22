@@ -55,7 +55,7 @@ public static partial class IntelligenceToolChoice
     private static readonly IReadOnlyDictionary<string, string[]> Cues = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
         ["network_overview"] = ["network", "overview", "how is", "how's", "status", "summary", "summarise", "summarize", "everything", "overall", "how many", "dashboard", "doing", "brief"],
-        ["graph"] = ["graph", "chart", "plot", "show me", "traffic today"],
+        ["graph"] = ["graph", "chart", "plot", "show me", "traffic today", "poe history", "power history"],
         ["config_backup"] = ["config", "backup", "configuration"],
         ["config_diff"] = ["config diff", "compare config", "config changed", "device's config", "device config"],
         ["recent_config_changes"] = ["config changes", "changed config", "configs", "configuration changes"],
@@ -66,10 +66,10 @@ public static partial class IntelligenceToolChoice
         ["top_interfaces"] = ["busiest", "traffic", "utilisation", "bandwidth", "capacity", "top interfaces"],
         ["top_errors"] = ["errors", "error rates", "top errors"],
         ["top_devices"] = ["devices", "busiest devices", "devices carry", "devices carrying", "device traffic", "most traffic", "top devices", "most port problems"],
-        ["health_overview"] = ["health overview", "hot", "temperature", "sensor problems", "temperature or fan", "fan problems", "sensors across", "overheating"],
+        ["health_overview"] = ["health overview", "hot", "temperature", "sensor problems", "temperature or fan", "fan problems", "sensors across", "overheating", "optic", "dbm", "light level"],
         ["firmware_vulnerabilities"] = ["vulnerab", "cve", "exploit", "kev", "advisor", "security", "firmware", "patching", "unpatched", "assess", "be assessed", "unassessed"],
-        ["device_details"] = ["inventory", "serial", "manufacturer", "vlans", "vlan", "fdb", "arp", "poe", "wireless", "routing", "bgp", "ospf", "vrf", "availability", "addresses"],
-        ["port_status"] = ["port", "interface", "duplex", "vlan", "traffic", "errors"],
+        ["device_details"] = ["optic", "inventory", "serial", "manufacturer", "vlans", "vlan", "fdb", "arp", "poe", "wireless", "routing", "bgp", "ospf", "vrf", "availability", "addresses"],
+        ["port_status"] = ["port", "interface", "duplex", "vlan", "traffic", "errors", "discard", "dropping packets", "dropped packets", "drop packets", "packet loss"],
         ["device_neighbours"] = ["neighbour", "neighbor", "lldp", "cdp", "connects", "connected to"],
         ["trace_endpoint"] = ["trace", "plugged", "mac"],
         ["alert_details"] = ["why", "fired", "fire", "trigger", "alert detail", "fault detail"],
@@ -109,6 +109,10 @@ public static partial class IntelligenceToolChoice
             // A CVE is the subject, and its id would otherwise read as a device's name.
             if (Cve().IsMatch(text) && scores.ContainsKey("firmware_vulnerabilities"))
                 scores["firmware_vulnerabilities"] += 2 * weight;
+            // A kind of optical module is the subject too. Beside a device's name, the device tools would
+            // otherwise take the room of the only one that lists modules.
+            if (OpticalModule().IsMatch(text) && scores.ContainsKey("device_details"))
+                scores["device_details"] += 2 * weight;
             if (NamesADevice(Cve().Replace(text, " ")))
                 foreach (var tool in DeviceTools.Where(scores.ContainsKey))
                     scores[tool] += weight;
@@ -180,6 +184,10 @@ public static partial class IntelligenceToolChoice
 
     [GeneratedRegex(@"\bCVE-\d{4}-\d{4,}\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Cve();
+
+    /// <summary>A transceiver, or a form factor with any speed suffix: SFP+, SFP28, QSFP-DD, OSFP.</summary>
+    [GeneratedRegex(@"\b(?:transceiver|[oq]?sfp)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex OpticalModule();
 
     [GeneratedRegex(@"[^\p{L}\p{N}']+")]
     private static partial Regex Punctuation();

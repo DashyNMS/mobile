@@ -283,7 +283,8 @@ public sealed partial class CompactNetworkLookups(
         var detailBound = scope is not { } capturedDetails || deviceTransport is null ? null
             : new ConnectionBoundClient(capturedDetails, deviceTransport, deviceDetails: true);
         var detailTimestampsAreUtc = settings.Current.ServerTimestampsAreUtc;
-        var deviceDetails = detailBound is null ? null : HostDeviceDetails.Create(detailBound, detailBound.SensorTransport, time);
+        var deviceDetails = detailBound is null ? null : HostDeviceDetails.Create(detailBound, detailBound.SensorTransport, time,
+            SensorOptions(settings.Current), sensorDefinitions);
         var rankingBound = scope is not { } capturedRankings || deviceTransport is null ? null
             : new ConnectionBoundClient(capturedRankings, deviceTransport, fleetRankings: true);
         var rankings = rankingBound is null ? null : HostFleetRankings.Create(rankingBound, time);
@@ -1053,7 +1054,7 @@ public sealed partial class CompactNetworkLookups(
     /// reading with nothing to judge it by says that rather than any health word, so the model
     /// can't call it healthy. The chip carries the same state.
     /// </summary>
-    private static Row SensorRow(SensorReading r, int deviceId, string deviceName, DateTimeOffset at)
+    private static Row SensorRow(SensorReading r, int deviceId, string deviceName, DateTimeOffset at, bool briefLimits = false)
     {
         var description = string.IsNullOrWhiteSpace(r.Description) ? $"Sensor {Id(r.SensorId)}" : Clean(r.Description);
         var type = Clean(r.Type);
@@ -1066,7 +1067,7 @@ public sealed partial class CompactNetworkLookups(
             "critical" or "warning" => status.ToLowerInvariant(),
             "ok" => "OK",
             _ => r.Assessment is SensorAssessment.NoLimits ? "not assessed: no limits" : "state unknown",
-        } + Limits(r);
+        } + Limits(r, briefLimits);
         return new($"{description} [[sensor:{Id(r.SensorId)}]]: {type} {value}; {state}",
             [new(new("sensor:" + Id(r.SensorId), description, status, tone, at, $"{type} reading on {deviceName}")
             { Object = new("sensor", r.SensorId, deviceId) })]);
@@ -1096,14 +1097,16 @@ public sealed partial class CompactNetworkLookups(
     /// Every limit the reading has, warning and critical, on any reading (#636), so the model can say
     /// what was crossed or how close a reading is.
     /// </summary>
-    private static string Limits(SensorReading r)
+    private static string Limits(SensorReading r, bool brief)
     {
+        // An optic has four limits and a module several readings, so there the word is said once.
+        var limit = brief ? " " : " limit ";
         var parts = new List<string>(4);
-        if (r.LowCritical is { } lowCritical) parts.Add("low critical limit " + Number(lowCritical));
-        if (r.LowWarning is { } lowWarning) parts.Add("low warning limit " + Number(lowWarning));
-        if (r.HighWarning is { } highWarning) parts.Add("high warning limit " + Number(highWarning));
-        if (r.HighCritical is { } highCritical) parts.Add("high critical limit " + Number(highCritical));
-        return parts.Count == 0 ? "" : " (" + (r.Assessment == SensorAssessment.Thresholds ? "sensor-reported limits, overridden: " : "")
+        if (r.LowCritical is { } lowCritical) parts.Add("low critical" + limit + Number(lowCritical));
+        if (r.LowWarning is { } lowWarning) parts.Add("low warning" + limit + Number(lowWarning));
+        if (r.HighWarning is { } highWarning) parts.Add("high warning" + limit + Number(highWarning));
+        if (r.HighCritical is { } highCritical) parts.Add("high critical" + limit + Number(highCritical));
+        return parts.Count == 0 ? "" : " (" + (r.Assessment == SensorAssessment.Thresholds ? "sensor-reported limits, overridden: " : brief ? "limits: " : "")
             + string.Join(", ", parts) + ")";
     }
 

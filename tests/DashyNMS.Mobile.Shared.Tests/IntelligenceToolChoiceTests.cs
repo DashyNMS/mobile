@@ -91,6 +91,12 @@ public sealed class IntelligenceToolChoiceTests
     [InlineData("Which sensors are too hot?", "device_sensors")]
     [InlineData("Are the fans on 198.51.100.4 OK?", "device_sensors")]
     [InlineData("Find the switches at the lab site", "find_device")]
+    [InlineData("Show the transceivers in this switch", "device_details")]
+    [InlineData("Which QSFP28 modules are fitted?", "device_details")]
+    [InlineData("Which SFP28s are fitted?", "device_details")]
+    [InlineData("Which SFP+ modules are fitted?", "device_details")]
+    [InlineData("Is this interface dropping packets?", "port_status")]
+    [InlineData("Graph the PoE history of port 7", "graph")]
     public void A_question_gets_the_tool_its_words_point_to(string question, string tool)
         => Assert.Equal(tool, Names(Choose(question))[0]);
 
@@ -100,6 +106,25 @@ public sealed class IntelligenceToolChoiceTests
         var choice = Choose("And where is it now?", 4096, null, "What hardware is the edge router?");
         Assert.Equal("find_device", Names(choice)[0]);
         Assert.DoesNotContain("trace_endpoint", Names(choice));
+    }
+
+    [Theory]
+    [InlineData("Read QSFP28 readings on core-sw1")]
+    [InlineData("Show the SFP28 light levels on core-sw1")]
+    [InlineData("Show me core-sw1's transceivers")]
+    public void A_module_type_and_a_device_name_offer_the_module_details(string question)
+        => Assert.Equal("device_details", Names(Choose(question))[0]);
+
+    [Fact]
+    public void A_question_about_devices_dropping_offline_is_not_taken_for_one_about_packets()
+        => Assert.Equal("network_overview", Names(Choose("Has anything dropped?"))[0]);
+
+    [Fact]
+    public void A_question_about_light_levels_can_look_across_the_network_and_at_one_device()
+    {
+        var names = Names(Choose("Which optics are closest to their limits?"));
+        Assert.Contains("health_overview", names);
+        Assert.Contains("device_sensors", names);
     }
 
     [Fact]

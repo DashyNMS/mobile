@@ -38,7 +38,7 @@ internal sealed partial class ConnectionBoundClient
         return Uri.EscapeDataString(decoded) == encoded && !decoded.Any(c => char.IsControl(c) || c is '\\' or '?' or '#')
             && !decoded.Split('/').Any(segment => segment is "." or "..");
     }
-    [GeneratedRegex(@"\Adevices/(?<device>[1-9][0-9]{0,9})/(?:device_[a-z0-9_]{1,80}|graphs/health/device_[a-z0-9_]{1,80}/(?<sensor>[1-9][0-9]{0,9})|ports/(?<port>(?:[A-Za-z0-9_.~-]|%[A-F0-9]{2}){1,768})/port_(?:bits|upkts|nupkts|errors))\z", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\Adevices/(?<device>[1-9][0-9]{0,9})/(?:device_[a-z0-9_]{1,80}|graphs/health/device_[a-z0-9_]{1,80}/(?<sensor>[1-9][0-9]{0,9})|ports/(?<port>(?:[A-Za-z0-9_.~-]|%[A-F0-9]{2}){1,768})/port_(?:bits|upkts|nupkts|errors|poe))\z", RegexOptions.CultureInvariant)]
     private static partial Regex GraphImagePath();
     [GeneratedRegex(@"\Afrom=(?:-1(?:hour|day|week|month|year)|-?[0-9]{1,12})&width=800&height=250(?:&to=-?[0-9]{1,12})?(?:&legend=no)?&graph_type=(?:png|svg)&output=base64&bg=FFFFFF&bbg=FFFFFF\z", RegexOptions.CultureInvariant)]
     private static partial Regex GraphImageQuery();

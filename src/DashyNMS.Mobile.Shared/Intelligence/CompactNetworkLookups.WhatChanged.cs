@@ -25,6 +25,7 @@ public sealed partial class CompactNetworkLookups
         {
             TopologyDevice(device.DeviceId, name, $"{name}; hostname {Clean(device.Hostname)}; display {Clean(device.Display)}; IP {Clean(device.Ip)}; location {Clean(device.Location)}; state {device.State.ToDisplayString()}", at),
         };
+        if (logs.WhyNone is { } whyNone) rows.Add(new(CleanText(whyNone)));
         if (config.Warning is { } warning) rows.Add(new("Config warning: " + Clean(warning)));
         if (config.LatestBackupSince is { } latest) rows.Add(new("Latest config version since " + IntelligenceTime.AtAndAgo(latest, at, time)));
         if (config.LastBackedUp is { } backed) rows.Add(new("Last backed up " + IntelligenceTime.AtAndAgo(backed, at, time)));
@@ -36,6 +37,7 @@ public sealed partial class CompactNetworkLookups
         rows.AddRange(data.Librenms.Entries.Select(e => new Row(TimelineText(e, at, time))));
         if (config.ConfigDiff is { } diff)
             rows.AddRange(diff.Split('\n').Where(line => line.Length > 0).Select(line => new Row("Config diff " + CleanText(line))));
+        if (logs.LinesAre is { } linesAre) rows.Add(new($"Log lines read: {CleanText(linesAre)}."));
         rows.AddRange((logs.LogLines ?? []).Select(l => new Row($"Log {ChangeLogTime(l.Time, time)}; source {Clean(l.Source)}; level {Clean(l.Level)}; {CleanText(l.Text)}")));
         return Rows(heading, rows, alsoOmitted: (data.Librenms.Omitted ?? 0) + (config.ConfigDiffLinesOmitted ?? 0));
     }

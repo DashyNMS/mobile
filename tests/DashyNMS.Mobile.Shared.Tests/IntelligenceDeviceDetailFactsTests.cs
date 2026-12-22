@@ -67,6 +67,41 @@ public sealed partial class IntelligenceFactsTests
     }
 
     [Theory]
+    [InlineData("device_details", "transceivers", 0)]
+    [InlineData("device_details", "transceivers", 1)]
+    [InlineData("device_details", "transceivers", 2)]
+    [InlineData("device_details", "transceivers", 3)]
+    [InlineData("port_status", "1/1/49", 0)]
+    [InlineData("port_status", "1/1/50", 0)]
+    [InlineData("port_status", "1/1/7", 0)]
+    public async Task Diagnostic_fields_in_MCPs_direct_projection_are_shown_or_documented(string tool, string what, int offset)
+    {
+        var routes = Routes("diagnostics");
+        using var server = new FixtureServer(path => routes.GetValueOrDefault(path));
+        using var transport = new LibreNmsTransport(NullLogger<LibreNmsTransport>.Instance);
+        using var client = new LibreNmsClient(transport, NullLogger<LibreNmsClient>.Instance);
+        client.Connect(new LibreNmsConnection(server.Root, FixtureServer.Token));
+        using var details = HostDeviceDetails.Create(client, transport, new FakeTimeProvider(Now));
+        using var ports = DashyNMS.Agent.Ports.HostPortLookups.Create(client, transport, new FakeTimeProvider(Now), new());
+        object data = tool == "port_status" ? (await ports.ReadStatusAsync(new(1, what))).Result!.Data
+            : (await details.ReadAsync(new(1, [what], offset, 1))).Result!.Data;
+        var options = new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+            Converters = { new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower) },
+        };
+        var fields = Fields(JsonSerializer.SerializeToElement(new { data }, options));
+        var text = await Run(tool, tool == "port_status" ? JsonSerializer.Serialize(new { device = "1", port = what })
+            : JsonSerializer.Serialize(new { device = "1", sections = new[] { what }, offset, limit = 1 }), "diagnostics");
+        var excluded = Table("Topology facts left out").Concat(Table("Device detail facts left out")).Where(r => r.Tool == tool).SelectMany(r => r.Fields).ToHashSet();
+        var missing = fields.Where(field => !excluded.Contains(field.Key))
+            .Where(field => !field.Value.GroupBy(v => v.Scope).All(record => ShownFor(field.Key, record.Select(v => v.Value).ToList(), record.Key, text)))
+            .Select(f => f.Key).ToList();
+        Assert.True(missing.Count == 0, $"{tool} {what} {offset}: missing fields {string.Join(", ", missing)}\n{text}");
+    }
+
+    [Theory]
     [InlineData("inventory", 20)]
     [InlineData("inventory", 1)]
     [InlineData("vlans", 20)]

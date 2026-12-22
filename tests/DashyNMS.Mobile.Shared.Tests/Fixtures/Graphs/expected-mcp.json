@@ -77,7 +77,8 @@
         "bits",
         "upkts",
         "nupkts",
-        "errors"
+        "errors",
+        "poe"
       ]
     }
   },
