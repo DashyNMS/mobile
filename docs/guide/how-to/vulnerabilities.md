@@ -26,6 +26,10 @@ The first results on a phone are dated from when their data was last downloaded,
 
 To keep an eye on the results, add a [Vulnerabilities card](dashboard.md#choose-what-a-vulnerabilities-card-shows) to your dashboard. A severity set by the card is the only tile left on, and its other filters are named under the tiles; **Clear** shows everything again.
 
+## Ask Intelligence about the results
+
+On iPhones and iPads with [Intelligence](intelligence.md#ask-about-firmware-vulnerabilities) turned on, ask questions such as "Which devices does CVE-2026-12345 affect?" It answers from the results on this screen.
+
 ## Unsupported device types and custom definitions
 
 Tap **Coverage** on the Vulnerabilities screen (or view the breakdown shown when no devices can be assessed) to see:

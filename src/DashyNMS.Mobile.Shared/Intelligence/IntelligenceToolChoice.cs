@@ -67,6 +67,7 @@ public static partial class IntelligenceToolChoice
         ["top_errors"] = ["errors", "error rates", "top errors"],
         ["top_devices"] = ["devices", "busiest devices", "devices carry", "devices carrying", "device traffic", "most traffic", "top devices", "most port problems"],
         ["health_overview"] = ["health overview", "hot", "temperature", "sensor problems", "temperature or fan", "fan problems", "sensors across", "overheating"],
+        ["firmware_vulnerabilities"] = ["vulnerab", "cve", "exploit", "kev", "advisor", "security", "firmware", "patching", "unpatched", "assess", "be assessed", "unassessed"],
         ["device_details"] = ["inventory", "serial", "manufacturer", "vlans", "vlan", "fdb", "arp", "poe", "wireless", "routing", "bgp", "ospf", "vrf", "availability", "addresses"],
         ["port_status"] = ["port", "interface", "duplex", "vlan", "traffic", "errors"],
         ["device_neighbours"] = ["neighbour", "neighbor", "lldp", "cdp", "connects", "connected to"],
@@ -105,7 +106,10 @@ public static partial class IntelligenceToolChoice
             foreach (var (tool, cues) in Cues)
                 if (scores.ContainsKey(tool))
                     scores[tool] += weight * cues.Count(cue => Matches(words, cue));
-            if (NamesADevice(text))
+            // A CVE is the subject, and its id would otherwise read as a device's name.
+            if (Cve().IsMatch(text) && scores.ContainsKey("firmware_vulnerabilities"))
+                scores["firmware_vulnerabilities"] += 2 * weight;
+            if (NamesADevice(Cve().Replace(text, " ")))
                 foreach (var tool in DeviceTools.Where(scores.ContainsKey))
                     scores[tool] += weight;
         }
@@ -173,6 +177,9 @@ public static partial class IntelligenceToolChoice
 
     /// <summary>An address, or a name with a digit joined by a dash or dot (core-sw1, edge.rtr2): a device the question names.</summary>
     private static bool NamesADevice(string text) => DeviceName().IsMatch(text);
+
+    [GeneratedRegex(@"\bCVE-\d{4}-\d{4,}\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex Cve();
 
     [GeneratedRegex(@"[^\p{L}\p{N}']+")]
     private static partial Regex Punctuation();

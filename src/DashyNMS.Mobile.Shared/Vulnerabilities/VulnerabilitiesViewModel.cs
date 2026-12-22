@@ -416,31 +416,7 @@ public sealed partial class VulnerabilitiesViewModel : ViewModelBase, IRefreshab
 
     public async Task LoadAsync()
     {
-        if (_advisories.LatestDevices.Count == 0)
-        {
-            var cached = _polling.CachedDeviceNames.Values.ToList();
-            if (cached.Count == 0)
-            {
-                try
-                {
-                    var fetched = await _polling.CachedDevicesAsync();
-                    if (fetched is { Count: > 0 })
-                    {
-                        cached = fetched.ToList();
-                    }
-                }
-                catch (Exception ex) when (ex is not OutOfMemoryException)
-                {
-                    // Refresh or offline snapshot handles unavailable inventory.
-                }
-            }
-
-            if (cached.Count > 0)
-            {
-                _advisories.UpdateVisibleDevices(cached, isComplete: true);
-            }
-        }
-
+        await _advisories.EnsureInventoryAsync(_polling);
         Rebuild();
     }
 

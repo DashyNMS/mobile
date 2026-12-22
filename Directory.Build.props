@@ -19,13 +19,15 @@
     <Version>2.1.0</Version>
     <NeutralLanguage>en-GB</NeutralLanguage>
     <!-- Both from GitHub Packages (see nuget.config).
-         Shared stays on DashyNMS/mcp's 2.0.0 release (commit 7bbe066);
-         Core is bumped to 2.1.0-edge.35 for additive firmware advisory,
+         Shared is DashyNMS/mcp's 2.1.0-edge.30 (commit fe6767d), for
+         firmware_vulnerabilities (DashyNMS/mcp#220);
+         Core is bumped to 2.1.0-edge.36 for additive firmware advisory,
          notification baseline, vulnerability definitions and refresh progress
          APIs (DashyNMS/core#153, #154, #165, DashyNMS/mobile#796), and
-         AOT-safe advisory JSON for iOS (DashyNMS/core#188, DashyNMS/mobile#798). -->
-    <DashyNMSCoreVersion>2.1.0-edge.35</DashyNMSCoreVersion>
-    <DashyNMSSharedVersion>2.0.0</DashyNMSSharedVersion>
+         AOT-safe advisory JSON for iOS (DashyNMS/core#188, DashyNMS/mobile#798), and
+         the firmware vulnerability lookup (DashyNMS/core#155). -->
+    <DashyNMSCoreVersion>2.1.0-edge.36</DashyNMSCoreVersion>
+    <DashyNMSSharedVersion>2.1.0-edge.30</DashyNMSSharedVersion>
   </PropertyGroup>
 
 </Project>

@@ -12,12 +12,14 @@ using DashyNMS.Agent.Graylog;
 using DashyNMS.Agent.Graphs;
 using DashyNMS.Agent.Unimus;
 using DashyNMS.Agent.Summaries;
+using DashyNMS.Agent.Vulnerabilities;
 using DashyNMS.Mobile.Services;
 using DesktopNMS.Core.Api;
 using DesktopNMS.Core.Configuration;
 using DesktopNMS.Core.Intelligence;
 using DesktopNMS.Core.Models;
 using DesktopNMS.Core.Sensors;
+using DesktopNMS.Core.Services.Advisories;
 using DesktopNMS.Services;
 
 namespace DashyNMS.Mobile.Intelligence;
@@ -96,9 +98,20 @@ public sealed class IntelligenceLookupSet(IReadOnlyList<IntelligenceLookup> look
 /// so a state sensor reads as it does on the Health page. Read-only as desktop gives its MCP
 /// server: a question never downloads a catalogue. Without it state sensors stay unassessed.
 /// </param>
+/// <param name="integrations">The phone's own Graylog and Unimus settings, or null when it has neither.</param>
+/// <param name="advisories">
+/// The firmware vulnerability results the Vulnerabilities page shows for this connection, read on each
+/// call (<see cref="Vulnerabilities.IMobileAdvisoryService.Snapshot"/>), so an answer and the page agree
+/// and a question never starts a check. Without it <c>firmware_vulnerabilities</c> says checks are off.
+/// </param>
+/// <param name="advisoryInventory">
+/// Makes sure those results have the device list they match against, which after a launch they don't
+/// until the Vulnerabilities page or a question supplies it. Awaited before each read.
+/// </param>
 public sealed partial class CompactNetworkLookups(
     ILibreNmsClient client, ISettingsStore settings, ISessionService session, TimeProvider? timeProvider = null,
-    Func<SessionScope, ILibreNmsTransport>? deviceTransport = null, SensorDefinitionStore? sensorDefinitions = null, IntelligenceIntegrations? integrations = null) : IIntelligenceLookups
+    Func<SessionScope, ILibreNmsTransport>? deviceTransport = null, SensorDefinitionStore? sensorDefinitions = null, IntelligenceIntegrations? integrations = null,
+    Func<AdvisorySnapshot?>? advisories = null, Func<CancellationToken, Task>? advisoryInventory = null) : IIntelligenceLookups
 {
     public const int MaxCharacters = 900;
     internal static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
@@ -131,7 +144,7 @@ public sealed partial class CompactNetworkLookups(
     /// </summary>
     internal static readonly IReadOnlySet<string> ReviewedTools = new HashSet<string>(StringComparer.Ordinal)
     {
-        "network_overview", "find_device", "device_health", "active_alerts", "device_sensors", "list_groups_and_locations", "alert_details", "alert_rules", "port_status", "device_neighbours", "trace_endpoint", "device_details", "top_interfaces", "top_errors", "top_devices", "health_overview", "device_events", "network_events", "what_changed", "search_logs", "config_backup", "config_diff", "recent_config_changes", "graph",
+        "network_overview", "find_device", "device_health", "active_alerts", "device_sensors", "list_groups_and_locations", "alert_details", "alert_rules", "port_status", "device_neighbours", "trace_endpoint", "device_details", "top_interfaces", "top_errors", "top_devices", "health_overview", "device_events", "network_events", "what_changed", "search_logs", "config_backup", "config_diff", "recent_config_changes", "graph", "firmware_vulnerabilities",
     };
 
     /// <summary>Reviewed capabilities offered only after their integration is ready.</summary>
@@ -145,6 +158,7 @@ public sealed partial class CompactNetworkLookups(
     internal static readonly IReadOnlyDictionary<string, string[]> Offered = new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
         ["network_overview"] = [],
+        ["firmware_vulnerabilities"] = ["device", "cve", "coverage_gaps", "group", "location", "offset", "limit"],
         ["list_groups_and_locations"] = [],
         ["graph"] = ["device", "type", "port", "sensor", "range", "since", "until", "legend"],
         ["config_backup"] = ["device", "backup_id", "offset", "limit"],
@@ -292,17 +306,23 @@ public sealed partial class CompactNetworkLookups(
         var configsBound = scope is not { } capturedConfigs || deviceTransport is null ? null
             : new ConnectionBoundClient(capturedConfigs, deviceTransport, configs: true);
         var configLookups = configsBound is null ? null : HostConfigLookups.Create(configsBound, integrationClients.Unimus, time, integrationClients.Options);
+        // Vulnerabilities need the same reads as configs, the device list and group membership, so they share its client.
+        var vulnerabilities = configsBound is null ? null : HostFirmwareVulnerabilities.Create(configsBound, () => advisories?.Invoke(), time);
         var graphsBound = scope is not { } capturedGraphs || deviceTransport is null ? null
             : new ConnectionBoundClient(capturedGraphs, deviceTransport, graphs: true);
         var graphLookup = graphsBound is null ? null : HostGraphLookup.Create(graphsBound, graphsBound.GraphTransport, time);
         var graphAttachments = 0;
         var alertSources = new Dictionary<int, AlertSource?>();
         var alertSourceGate = new Lock();
+        // Never disposed: retiring can happen more than once, and it holds no timer.
+        var retired = new CancellationTokenSource();
         void RetireShared()
         {
+            retired.Cancel();
             graphLookup?.Dispose();
             graphsBound?.Dispose();
             configLookups?.Dispose();
+            vulnerabilities?.Dispose();
             configsBound?.Dispose();
             logSearch?.Dispose();
             logsBound?.Dispose();
@@ -890,6 +910,31 @@ public sealed partial class CompactNetworkLookups(
                     arguments.Text("location"), arguments.Number("offset") ?? 0, arguments.Number("limit") ?? 20);
                 var outcome = await WhileCurrent(() => healthOverview.ReadAsync(request, ct)).ConfigureAwait(false);
                 return outcome.Result is { } found ? HealthOverviewRows(found, at, BriefName) : FleetFailure(outcome.Error);
+            }),
+            Lookup("firmware_vulnerabilities", null, async (arguments, at, ct) =>
+            {
+                if (vulnerabilities is null) return Reply.Say(Failed);
+                int? device = null;
+                if (arguments.Text("device") is { } named)
+                {
+                    var resolved = await ResolveDevice(named, at, ct).ConfigureAwait(false);
+                    if (resolved.Id is not { } id) return resolved.Reply!;
+                    device = id;
+                }
+                var request = new FirmwareVulnerabilitiesRequest(device, arguments.Text("cve"), arguments.Text("group"), arguments.Text("location"),
+                    arguments.Flag("coverage_gaps"), arguments.Number("offset") ?? 0, arguments.Number("limit") ?? FirmwareVulnerabilities.DefaultRows);
+                var outcome = await WhileCurrent(async () =>
+                {
+                    if (advisoryInventory is not null && IsCurrent())
+                    {
+                        using var inventory = CancellationTokenSource.CreateLinkedTokenSource(ct, retired.Token);
+                        await advisoryInventory(inventory.Token).WaitAsync(inventory.Token).ConfigureAwait(false);
+                    }
+
+                    return await vulnerabilities.ReadAsync(request, ct).ConfigureAwait(false);
+                }).ConfigureAwait(false);
+                return outcome.Result is { } found ? VulnerabilityRows(found, at, time, (id, hostname, display) =>
+                    DeviceName(new Device { DeviceId = id, Hostname = hostname, Display = display ?? hostname }, hostname, id)) : VulnerabilityFailure(outcome.Error);
             }),
             Lookup("device_details", "device", async (arguments, at, ct) =>
             {

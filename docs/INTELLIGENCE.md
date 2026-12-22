@@ -161,7 +161,7 @@ A tool is finished when every item in
 - **Budgets.** Each question's tools and lookup limit are chosen from the model's
   reported `contextSize` and measured token costs (#637); see
   [Tool choice and budgets](#tool-choice-and-budgets-637). Everything stays within
-  80% of the context. All 24 definitions never go into the on-device context at
+  80% of the context. All 25 definitions never go into the on-device context at
   once.
 - **Notices before data leaves the phone.** On the device nothing is sent.
   Private Cloud Compute (#575) and ChatGPT (#577) send questions and lookup
@@ -198,7 +198,7 @@ never inferred from CI.
 
 ## Catalogue
 
-DashyNMS/mcp's Agent has 24 tools, all in Core's allowlist and marked read-only.
+DashyNMS/mcp's Agent has 25 network tools, all in Core's allowlist and marked read-only.
 To refresh, count the `McpServerTool(Name = ...)` attributes under
 `src/DashyNMS.Agent/Tools` and compare them with `IntelligenceToolAllowlist.Names`.
 
@@ -217,6 +217,7 @@ To refresh, count the `McpServerTool(Name = ...)` attributes under
 | `search_logs` | Graylog messages | Shared, offered after a configured readiness probe | #646 |
 | `config_backup`, `config_diff`, `recent_config_changes` | Unimus configuration | Shared, with captured config-text policy | #647 |
 | `device_details` | Inventory, VLANs, FDB, ARP, PoE, wireless, routing, addresses | Shared section selection and paging | #648 |
+| `firmware_vulnerabilities` | Firmware CVEs from stored NVD and CISA checks, with coverage gaps | Shared, over the phone's own stored results | #769 |
 | `graph` | Graph images | Shared lookup, restricted image transport and typed answer attachments | #649 |
 
 No write, acknowledgement, rediscovery or remote MCP service is proposed.
@@ -748,6 +749,49 @@ offset. Device acceptance remains pending while this PR is draft.
 | `health_overview` | `readings.reading.rank` | Sorting metadata. The displayed readings already follow the shared order. |
 
 
+### How firmware_vulnerabilities is built
+
+`HostFirmwareVulnerabilities` (DashyNMS/mcp#220) owns matching results to visible
+devices, ranking, coverage, paging and redaction. The phone gives it
+`IMobileAdvisoryService.Snapshot`, the results **Vulnerabilities** shows, read on
+each call. So the answer and the page agree, a question never contacts NVD or CISA,
+and turning checks off or signing out empties the answer straight away. When checks
+are off the reply says so and where to turn them on; it never says none were found.
+After a launch the results match no device until something supplies the device list, so
+a question supplies it as the page does (`AdvisoryInventory`), which asks LibreNMS only.
+
+The device list is read with the captured connection and decides what can be in an
+answer: stored results for a device this account can't see are dropped, and a visible
+device with no result counts as a gap. The tool shares the config lookups' client,
+because both need only the device list, group list and group membership. A device
+argument resolves as every tool's does.
+
+Every reply leads with coverage and dates, so the budget can't turn "couldn't be
+assessed" into "none found". A page too long for one reply keeps the rows that fit and
+moves its next offset with them, so **Next offset** always starts at the first row left
+out. Hardware and location go first, then the dates and sources beside each row; a row
+still too long alone is cut between facts rather than skipped. Being on CISA's exploited list is said of the CVE, never of a device, and device
+chips carry no state or severity. The CVE's description comes last, when there's room.
+
+Nothing new leaves the phone: on-device answers send nothing, and #577's gate for
+other providers is unchanged. `SharedFirmwareVulnerabilitiesHttpTests` covers restricted
+accounts, gaps, refusals, sign-out, cancellation and the deadline, and `VulnerabilitiesTests`
+compares the answers with the page on one fixture.
+
+#### Vulnerability facts left out
+
+The first column is the question asked, because each returns a different list. A page
+too long for one reply also drops `freshness.oldest_check`, `page.limit`, `devices.checked_at`
+and the CVE's dates and source, which every page that fits shows.
+
+| Question | Left out | Why |
+| --- | --- | --- |
+| list | `vulnerabilities.description`, `vulnerabilities.published`, `vulnerabilities.last_modified`, `vulnerabilities.sources` | Budget. Asking about one CVE gives them. |
+| list | `vulnerabilities.affected.display`, `vulnerabilities.affected.location`, `vulnerabilities.affected.os`, `vulnerabilities.affected.hardware`, `vulnerabilities.affected.installed_version`, `vulnerabilities.affected.affected_versions`, `vulnerabilities.affected.missing_evidence`, `vulnerabilities.affected.checked_at`, `vulnerabilities.affected.current` | Budget. Rows name the devices with their markers; asking about one CVE gives each device's evidence. |
+| CVE | `devices.os`, `devices.hardware`, `devices.location` | Shown when every device still fits with them; another device is worth more. |
+| coverage gaps | `coverage_gaps.os`, `coverage_gaps.hardware`, `coverage_gaps.location` | As above. |
+| CVE | `devices.display`, `vulnerabilities.description` | Rows name the device in the person's naming style with its marker. A description too long for the room left is dropped rather than cut. |
+
 ### How device_details is built
 
 `HostDeviceDetails` owns the default/selected sections, paging, sorting, sensor
@@ -1030,6 +1074,15 @@ its reason. `IntelligenceInstructionsTests` reads Core's blocks from the pinned
 package and fails when one has a line the map doesn't, so a rule desktop adds
 shows up here. Full report is desktop's alone and isn't mapped.
 
+The phone's base block also says to call a lookup before answering, in Lookups
+and again as its last section, which Core's doesn't. Without it the on-device
+model often answered from the tool descriptions and invented the figures. Measured
+on macOS 27.2's on-device model with the balanced block and one tool offered,
+"Which devices have a critical alert?" and "Which sensors have problems?" called
+a lookup in 0 of 6 tries before and 6 of 6 after, and "Which vulnerabilities
+need review first?" in 0 of 9 before and 4 of 4 after. The rule makes that much
+more likely; it can't guarantee it. Repeat this when either block changes.
+
 Device checks (a request to change the network declined, an ambiguous name
 answered with a question, a status answer with coloured bullets) are recorded
 here once run on an eligible iPhone.
@@ -1158,7 +1211,7 @@ successful generation-bound background monitor polls.
 
 ## Batch 7 packages (core#90)
 
-Mobile pins the 2.0.0 releases of both packages. Shared `2.0.0` comes from
+Mobile pinned the 2.0.0 releases of both packages. Shared `2.0.0` comes from
 DashyNMS/mcp, protected `main` commit
 `7bbe066af0c0f1bb4cf55a058038757be46c9c3d`, published by `shared-package.yml`
 in Release build run 46249544999. Its minimum Core is now `2.0.0`, and the
@@ -1183,6 +1236,17 @@ reports a source that limits requests as a failed lookup. Batch 9 moved to it fo
 Core's guide loader (Help, #668). Its catalogue also lists MCP's `dashynms_help`
 (DashyNMS/mcp#164), which the phone doesn't offer the model: Help in Settings shows
 the same guide, and its lookups would spend the context a network question needs.
+
+## Firmware vulnerability packages (#769)
+
+Mobile pins Shared `2.1.0-edge.30` from DashyNMS/mcp#230, protected `main` commit
+`fe6767dc4e3b59d1a61ab19b2fcb0bc795a8f7d7`, published by `shared-package.yml` in
+Edge build run 51003677316, and Core `2.1.0-edge.36` (DashyNMS/core
+`452b13c4b8f8d78e5781516c1d5c973f2843716d`). The Shared package SHA-256 is
+`4ad9e6b57d78a2d1f243609ad140ce6f56456f9b1245031eec221fceebc18ef7`.
+Its GitHub-hosted provenance attestation was verified against that commit and
+`shared-package.yml` before pinning. Shared 2.1 needs Core 2.1, which Mobile was
+already on. Mobile's fixture pins and McpJson recordings pass against it unchanged.
 
 ## Batch 9 demo example conversation (#234)
 
