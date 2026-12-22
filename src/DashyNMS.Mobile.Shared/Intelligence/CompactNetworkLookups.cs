@@ -314,8 +314,11 @@ public sealed partial class CompactNetworkLookups(
         var graphAttachments = 0;
         var alertSources = new Dictionary<int, AlertSource?>();
         var alertSourceGate = new Lock();
+        // Never disposed: retiring can happen more than once, and it holds no timer.
+        var retired = new CancellationTokenSource();
         void RetireShared()
         {
+            retired.Cancel();
             graphLookup?.Dispose();
             graphsBound?.Dispose();
             configLookups?.Dispose();
@@ -922,7 +925,12 @@ public sealed partial class CompactNetworkLookups(
                     arguments.Flag("coverage_gaps"), arguments.Number("offset") ?? 0, arguments.Number("limit") ?? FirmwareVulnerabilities.DefaultRows);
                 var outcome = await WhileCurrent(async () =>
                 {
-                    if (advisoryInventory is not null && IsCurrent()) await advisoryInventory(ct).ConfigureAwait(false);
+                    if (advisoryInventory is not null && IsCurrent())
+                    {
+                        using var inventory = CancellationTokenSource.CreateLinkedTokenSource(ct, retired.Token);
+                        await advisoryInventory(inventory.Token).WaitAsync(inventory.Token).ConfigureAwait(false);
+                    }
+
                     return await vulnerabilities.ReadAsync(request, ct).ConfigureAwait(false);
                 }).ConfigureAwait(false);
                 return outcome.Result is { } found ? VulnerabilityRows(found, at, time, (id, hostname, display) =>

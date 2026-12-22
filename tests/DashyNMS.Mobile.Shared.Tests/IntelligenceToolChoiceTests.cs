@@ -78,6 +78,7 @@ public sealed class IntelligenceToolChoiceTests
     [InlineData("Give a health overview of overheating sensors", "health_overview")]
     [InlineData("Which devices does CVE-2026-12345 affect?", "firmware_vulnerabilities")]
     [InlineData("Which vulnerabilities need review first?", "firmware_vulnerabilities")]
+    [InlineData("Which devices couldn't be assessed?", "firmware_vulnerabilities")]
     [InlineData("What firmware version is it running?", "device_health")]
     [InlineData("What is in its inventory?", "device_details")]
     [InlineData("Which VLANs are on this switch?", "device_details")]

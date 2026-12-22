@@ -349,6 +349,24 @@ public sealed class SharedFirmwareVulnerabilitiesHttpTests
         Assert.Empty(evidence);
     }
 
+    [Fact]
+    public async Task Signing_out_while_the_device_list_is_read_answers_at_once()
+    {
+        var session = Fakes.Session();
+        session.Connection.Returns(new LibreNmsConnection(new Uri("https://nms.example.net/"), "synthetic-token"));
+        var waiting = CancellationToken.None;
+        using var set = new CompactNetworkLookups(Fakes.Client(), Fakes.Settings(), session, new FakeTimeProvider(Now),
+            deviceTransport: _ => new PendingTransport(), advisories: Fleet,
+            advisoryInventory: token => { waiting = token; return Task.Delay(System.Threading.Timeout.Infinite, token); }).Open(_ => { });
+
+        var asked = set.Lookups.Single(l => l.Name == "firmware_vulnerabilities").Run("{}", default);
+        session.Connection.Returns((LibreNmsConnection?)null);
+        session.StateChanged += Raise.Event();
+
+        Assert.Equal(CompactNetworkLookups.Changed, await asked.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.True(waiting.IsCancellationRequested);
+    }
+
     private sealed class PendingTransport : ILibreNmsTransport
     {
         public LibreNmsConnection? Connection => null;

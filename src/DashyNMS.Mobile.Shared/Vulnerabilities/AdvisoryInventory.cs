@@ -13,6 +13,8 @@ internal static class AdvisoryInventory
     public static async Task EnsureInventoryAsync(this IMobileAdvisoryService advisories, CorePolling polling, CancellationToken token = default)
     {
         if (advisories.LatestDevices.Count > 0) return;
+        // Taken before the list is read, so a list that arrives after a switch isn't given to the next connection.
+        if (advisories.ActiveScopeKey is not { } scope) return;
         var devices = polling.CachedDeviceNames.Values.ToList();
         if (devices.Count == 0)
         {
@@ -28,6 +30,6 @@ internal static class AdvisoryInventory
             }
         }
 
-        if (devices.Count > 0) advisories.UpdateVisibleDevices(devices, isComplete: true);
+        if (devices.Count > 0) advisories.UpdateVisibleDevices(devices, isComplete: true, scope);
     }
 }

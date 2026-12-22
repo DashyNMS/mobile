@@ -90,7 +90,13 @@ public interface IMobileAdvisoryService : IDisposable
     /// <summary>When this match was first found on this phone (#768), which is not when the CVE was published.</summary>
     DateTimeOffset? GetFirstDetectedAt(int deviceId, string cveId) => null;
 
-    void UpdateVisibleDevices(IEnumerable<Device> devices, bool isComplete);
+    /// <param name="devices">The devices this account can see.</param>
+    /// <param name="isComplete">Whether that's all of them.</param>
+    /// <param name="scopeKey">
+    /// The <see cref="ActiveScopeKey"/> the list was read for. When the connection has changed since, the
+    /// list is dropped: device IDs mean other devices on another server. Null takes it as it comes.
+    /// </param>
+    void UpdateVisibleDevices(IEnumerable<Device> devices, bool isComplete, string? scopeKey = null);
 }
 
 internal sealed class CoreAdvisoryBackend : IAdvisoryBackend
@@ -602,13 +608,13 @@ public sealed class MobileAdvisoryService : IMobileAdvisoryService
         }
     }
 
-    public void UpdateVisibleDevices(IEnumerable<Device> devices, bool isComplete)
+    public void UpdateVisibleDevices(IEnumerable<Device> devices, bool isComplete, string? scopeKey = null)
     {
         var list = devices.ToList();
         IAdvisoryBackend? backend;
         lock (_gate)
         {
-            if (_disposed)
+            if (_disposed || (scopeKey is not null && !string.Equals(_activeScopeKey, scopeKey, StringComparison.Ordinal)))
             {
                 return;
             }

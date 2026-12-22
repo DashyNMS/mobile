@@ -109,7 +109,7 @@ public sealed class VulnerabilitiesTests : IDisposable
         public DeviceAdvisoryResult? GetDeviceResult(int deviceId) =>
             _snapshot.Devices.FirstOrDefault(d => d.DeviceId == deviceId);
 
-        public void UpdateVisibleDevices(IEnumerable<Device> devices, bool isComplete)
+        public void UpdateVisibleDevices(IEnumerable<Device> devices, bool isComplete, string? scopeKey = null)
         {
             LatestDevices = devices.ToList();
             Changed?.Invoke(this, EventArgs.Empty);
@@ -736,6 +736,32 @@ public sealed class VulnerabilitiesTests : IDisposable
         Assert.Equal(30, Assert.Single(service.LatestDevices).DeviceId);
         first.SetResult(devices);
         await other;
+    }
+
+    /// <summary>Device IDs mean other devices on another server, so a late list must not reach the next connection's results.</summary>
+    [Fact]
+    public void A_device_list_that_arrives_after_a_switch_is_not_given_to_the_next_connection()
+    {
+        var session = Fakes.Session();
+        session.IsConnected.Returns(true);
+        session.Connection.Returns(new DesktopNMS.Core.Api.LibreNmsConnection(new Uri("https://nms-a.example.net"), "token-a"));
+        var polling = new CorePolling(Fakes.Client(), session, Fakes.Settings());
+        var backend = new ThrowingBackend();
+        using var service = new MobileAdvisoryService(session, polling, new DashyNMS.Mobile.Demo.DemoState(), factory: new SingleBackendFactory(backend), dataDirectory: _dataDirectory);
+        var first = service.ActiveScopeKey;
+        Assert.NotNull(first);
+
+        session.Connection.Returns(new DesktopNMS.Core.Api.LibreNmsConnection(new Uri("https://nms-b.example.net"), "token-b"));
+        session.StateChanged += Raise.Event();
+        Assert.NotEqual(first, service.ActiveScopeKey);
+
+        IReadOnlyList<Device> late = [MakeDevice(30, "sw-core.example.net", "iosxe", "17.6.5")];
+        service.UpdateVisibleDevices(late, isComplete: true, first);
+        Assert.Empty(service.LatestDevices);
+        Assert.Equal(0, backend.InventoryCount);
+
+        service.UpdateVisibleDevices(late, isComplete: true, service.ActiveScopeKey);
+        Assert.Single(service.LatestDevices);
     }
 
     private static MobileAdvisoryService ConnectedService(IAdvisoryBackend backend)

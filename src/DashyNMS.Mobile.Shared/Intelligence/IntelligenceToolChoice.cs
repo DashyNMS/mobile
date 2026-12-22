@@ -67,7 +67,7 @@ public static partial class IntelligenceToolChoice
         ["top_errors"] = ["errors", "error rates", "top errors"],
         ["top_devices"] = ["devices", "busiest devices", "devices carry", "devices carrying", "device traffic", "most traffic", "top devices", "most port problems"],
         ["health_overview"] = ["health overview", "hot", "temperature", "sensor problems", "temperature or fan", "fan problems", "sensors across", "overheating"],
-        ["firmware_vulnerabilities"] = ["vulnerab", "cve", "exploit", "kev", "advisor", "security", "firmware", "patching", "unpatched"],
+        ["firmware_vulnerabilities"] = ["vulnerab", "cve", "exploit", "kev", "advisor", "security", "firmware", "patching", "unpatched", "assess", "be assessed", "unassessed"],
         ["device_details"] = ["inventory", "serial", "manufacturer", "vlans", "vlan", "fdb", "arp", "poe", "wireless", "routing", "bgp", "ospf", "vrf", "availability", "addresses"],
         ["port_status"] = ["port", "interface", "duplex", "vlan", "traffic", "errors"],
         ["device_neighbours"] = ["neighbour", "neighbor", "lldp", "cdp", "connects", "connected to"],
