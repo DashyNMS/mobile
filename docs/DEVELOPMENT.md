@@ -703,8 +703,8 @@ update each other but not an app installed from Play.
 
 **Each release:**
 
-1. Check that `docs/releases/<version>.md` reads well, that `WhatsNew.md` says
-   the same, and that Core and Shared are pinned to releases. The build stops on
+1. Check that `docs/releases/<version>.md` reads well, that `WhatsNew.md` has
+   the main points, and that Core and Shared are pinned to releases. The build stops on
    an edge or nightly pin unless `DashyNMSPrereleasePinsFor` in
    `Directory.Build.props` names the version being released. Set it when Mobile
    goes out before Core and Shared release theirs. It stops applying when
@@ -733,13 +733,14 @@ If it fails there's no release:
 
 ### Release notes
 
-**`docs/releases/<version>.md` is the complete set of release notes for the version in `Directory.Build.props`.** It covers everything since the last release and grows as changes merge. GitHub releases and nightly builds use that file. The app's `WhatsNew.md` is a separate, curated set of user highlights with its own formatting.
+**`docs/releases/<version>.md` is the release notes for the version in `Directory.Build.props`.** It covers what users gain since the last release and is updated as changes merge. GitHub releases and nightly builds use that file. The app's `WhatsNew.md` is a separate, curated set of user highlights with its own formatting.
 
 **In the pull request that makes the change:**
 
 - If a user of this repository would notice it, add or update its line in that file. A `feat`, `fix` or `perf` nearly always needs one. `ci`, `test`, `docs`, `chore`, `refactor` and dependency updates don't, unless someone would notice.
-- Put it under `## Breaking`, `## New`, `## Changed` or `## Fixed`, in that order, as a list item: `- **What it's about:** what's different now, in plain words (#NN).` Other headings fail CI.
-- When a change merits highlighting to app users, add or update it in `src/DashyNMS.Mobile.Shared/WhatsNew.md`, with a `{icon}` from the tab glyphs, under New, Improved or Fixed. Select and format the highlights for users; not every release-note entry belongs here. Keep the version's `# 2.1.0` heading, or What's new won't show.
+- Put it under `## Breaking`, `## New`, `## Changed` or `## Fixed`, in that order, as a list item: `- **What you can do.** Why it helps, in plain words.` Other headings fail CI.
+- Write for someone deciding whether to update. Say what they gain, not how it was built, and combine related changes into one entry. Leave out issue and PR numbers.
+- When a change merits highlighting to app users, add or update it in `src/DashyNMS.Mobile.Shared/WhatsNew.md`, with a `{icon}` from the tab glyphs, under New, Improved or Fixed. Each is a quick point: a name and one short sentence on what changed. Not every release-note entry belongs here. Keep the version's `# 2.1.0` heading, or What's new won't show.
 - Say what's true of the release as a whole. If a later change alters or undoes something that hasn't been released, edit its line rather than adding another. A fix to something that has never been released has no line.
 - Breaking changes say what the reader has to do.
 - Never edit a released version's file. Never put download tables, filenames or build numbers in it: they differ for each build.
@@ -752,7 +753,7 @@ If it fails there's no release:
 | Edge | a tag and prerelease with links to the file and to the changes since the last edge build |
 | Nightly | a tag and prerelease with a copy of the file, and a link to the changes since the last build |
 | Release | the last step creates the release with the file as its notes |
-| What's new | the app embeds `WhatsNew.md`, a curated set of user highlights with its own icons and formatting |
+| What's new | the app embeds `WhatsNew.md`, quick points on what changed, with their own icons and formatting |
 
 **Raising `<Version>`:** the same pull request adds `docs/releases/<new version>.md` with its first line, because CI won't pass without it.
 
