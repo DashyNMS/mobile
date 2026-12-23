@@ -92,6 +92,7 @@ To sign in you need a LibreNMS server your phone can reach, over your network or
 - The [user guide](docs/guide/README.md) covers signing in, alerts, devices, notifications, widgets and Intelligence. It's in the app too, under Settings.
 - The [support page](https://dashynms.net/mobile/support/) answers common problems, such as a server the app can't reach, self-signed certificates, missing notifications and empty widgets.
 - Found a bug or have an idea? [Open an issue](https://github.com/DashyNMS/mobile/issues).
+- Enjoying DashyNMS? You can [buy me a coffee](https://buymeacoffee.com/thomaspickup) to support its development.
 
 ## Contributing
 
