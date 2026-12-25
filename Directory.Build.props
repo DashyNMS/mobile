@@ -15,8 +15,8 @@
     <Authors>Thomas Pickup</Authors>
     <Copyright>Copyright (c) 2026 Thomas Pickup</Copyright>
     <!-- The version being built towards, and the one the stores show for every
-         build of it. Edge and nightly builds are 2.1.0-edge.N and 2.1.0-nightly.N. -->
-    <Version>2.1.0</Version>
+         build of it. Edge and nightly builds are 2.1.1-edge.N and 2.1.1-nightly.N. -->
+    <Version>2.1.1</Version>
     <NeutralLanguage>en-GB</NeutralLanguage>
     <!-- Both from GitHub Packages (see nuget.config).
          Shared is DashyNMS/mcp's 2.1.0-edge.31 (commit b27d507), for optical and
