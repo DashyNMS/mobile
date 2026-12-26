@@ -1271,15 +1271,16 @@ the same guide, and its lookups would spend the context a network question needs
 
 ## Shared 2.1 packages (#769, #774)
 
-Mobile pins Shared `2.1.0-edge.31` from DashyNMS/mcp#232, protected `main` commit
-`b27d507266447aa9e8f8e5a8ac065b6691f3d458`, published by `shared-package.yml` in
-Edge build run 51076649393, and Core `2.1.0-edge.37` (DashyNMS/core
-`5b40425838694f0f6143920f8948fcbd37d5c3a2`). The Shared package SHA-256 is
-`4b2f5f556c2dee328c4c03e818ed3a097c88d91f193d82c1f35f1c83dee77996`.
+Mobile pins Shared `2.1.0-nightly.28`, protected `main` commit
+`78c7db83bdbbc5ec0fa366bf777bfc7864f71e00`, published by `shared-package.yml` in
+Nightly build run 51996916643, and Core `2.1.0-nightly.29` (DashyNMS/core
+`0d14065c3c011d3cb7cf6e2f3fb766af699f284f`), its minimum Core. Both are expected to
+become 2.1.0. The Shared package SHA-256 is
+`a0026af18ef02aca28ce4c82e2063fb025a0417e7609ff28f00ae155df579f7c`.
 Its GitHub-hosted provenance attestation was verified against that commit and
-`shared-package.yml` before pinning. Shared 2.1 needs Core 2.1, which Mobile was
-already on. Mobile's McpJson recordings pass against it unchanged; its PortLookups and
-Graphs fixtures moved to that commit and Diagnostics was added.
+`shared-package.yml` before pinning. MCP changed no shared fixtures since edge.31
+(`b27d507266447aa9e8f8e5a8ac065b6691f3d458`), where the PortLookups, Graphs and
+Diagnostics fixtures stay pinned.
 
 ## Batch 9 demo example conversation (#234)
 

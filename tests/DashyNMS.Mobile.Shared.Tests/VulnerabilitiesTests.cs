@@ -436,11 +436,11 @@ public sealed class VulnerabilitiesTests : IDisposable
                 MakeDevice(1, "core-sw-01.example.net", "iosxe", "17.9.4a"),
                 MakeDevice(2, "edge-fw-01.example.net", "fortigate", "7.0.15"),
                 MakeDevice(3, "acc-sw-01.example.net", "procurve", "WC.16.11.0012"),
-                MakeDevice(4, "dc-ups-01.example.net", "apc", "6.8.2"),
+                MakeDevice(4, "ping-01.example.net", "ping", ""),
             ], isComplete: true);
 
             // Offline snapshot should recognise iosxe, fortigate and procurve as mapped (not UnsupportedProduct),
-            // while apc stays UnsupportedProduct.
+            // while a ping-only device, which has no firmware to map, stays UnsupportedProduct.
             var byId = refresh.Snapshot.Devices.ToDictionary(d => d.DeviceId);
             Assert.NotEqual(DeviceAdvisoryStatus.UnsupportedProduct, byId[1].Status);
             Assert.NotEqual(DeviceAdvisoryStatus.UnsupportedProduct, byId[2].Status);
