@@ -19,19 +19,16 @@
     <Version>2.1.1</Version>
     <NeutralLanguage>en-GB</NeutralLanguage>
     <!-- Both from GitHub Packages (see nuget.config).
-         Shared is DashyNMS/mcp's 2.1.0-edge.31 (commit b27d507), for optical and
-         port diagnostics (DashyNMS/mcp#221);
-         Core is 2.1.0-edge.37 (commit 5b40425), for additive firmware advisory,
-         notification baseline, vulnerability definitions and refresh progress
-         APIs (DashyNMS/core#153, #154, #165, DashyNMS/mobile#796), and
-         AOT-safe advisory JSON for iOS (DashyNMS/core#188, DashyNMS/mobile#798), and
-         the firmware vulnerability lookup (DashyNMS/core#155). -->
+         Shared is DashyNMS/mcp's 2.1.0-nightly.28 (commit 78c7db8) and Core is
+         2.1.0-nightly.29 (commit 0d14065), the builds expected to become 2.1.0.
+         Core brings vulnerability checks for 167 operating systems
+         (DashyNMS/core#197). -->
     <!-- A release build refuses edge and nightly pins unless this names the version
          being released. 2.1.0 goes out before Core and Shared release theirs (#812);
          raising <Version> ends the exception. -->
     <DashyNMSPrereleasePinsFor>2.1.0</DashyNMSPrereleasePinsFor>
-    <DashyNMSCoreVersion>2.1.0-edge.37</DashyNMSCoreVersion>
-    <DashyNMSSharedVersion>2.1.0-edge.31</DashyNMSSharedVersion>
+    <DashyNMSCoreVersion>2.1.0-nightly.29</DashyNMSCoreVersion>
+    <DashyNMSSharedVersion>2.1.0-nightly.28</DashyNMSSharedVersion>
   </PropertyGroup>
 
 </Project>
