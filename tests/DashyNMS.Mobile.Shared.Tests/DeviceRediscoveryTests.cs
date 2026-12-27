@@ -310,6 +310,12 @@ public sealed class DeviceRediscoveryTests
         await Rediscovery.RefreshAsync(vm, vm.RefreshCommand);
         Assert.True(Rediscovery.IsFinished);
 
+        // A read that times out is cancelled, and shows no error of its own.
+        _failure = new TaskCanceledException();
+        await Rediscovery.RefreshAsync(vm, vm.RefreshCommand);
+        Assert.False(vm.HasError);
+        Assert.True(Rediscovery.IsFinished);
+
         _failure = null;
         await Rediscovery.RefreshAsync(vm, vm.RefreshCommand);
         Assert.False(Rediscovery.IsVisible);

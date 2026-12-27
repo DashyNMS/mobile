@@ -175,7 +175,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
     private string? _targetsError;
 
     public bool HasTargetsError => !string.IsNullOrEmpty(TargetsError);
-    public override bool HasReloadError => HasError || HasTargetsError;
+    public override bool HasReloadError => base.HasReloadError || HasTargetsError;
     partial void OnTargetsErrorChanged(string? value) => OnPropertyChanged(nameof(HasTargetsError));
 
     partial void OnSelectedTargetChanged(GraphTarget? value)
