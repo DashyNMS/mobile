@@ -64,6 +64,18 @@ public static class IntelligenceAttachments
         => Attach(Neighbour, neighbour.Name, ("name", neighbour.Name), ("mac", neighbour.Mac), ("remote_port", neighbour.RemotePort), ("description", neighbour.Description),
             ("connected_to", switchName), ("connected_to_device_id", neighbour.SwitchDeviceId > 0 ? neighbour.SwitchDeviceId : null), ("port", portName));
 
+    /// <summary>
+    /// A row of a device's Neighbours section. It is about the neighbour when LibreNMS
+    /// monitors it, and otherwise about the device whose port it is on (#821).
+    /// </summary>
+    internal static IntelligenceSubject ForNeighbour(DeviceNeighbour neighbour, string name, int localDeviceId)
+    {
+        var remote = neighbour.RemoteDeviceId is > 0 ? neighbour.RemoteDeviceId : null;
+        var attachment = Attach(Neighbour, name, ("name", name), ("device_id", remote), ("remote_port", neighbour.RemotePortName), ("description", neighbour.Platform),
+            ("connected_to_device_id", localDeviceId > 0 ? localDeviceId : null), ("port", neighbour.LocalPortName));
+        return new((remote ?? localDeviceId) is > 0 and var id ? new("device", id) : null, attachment, attachment.Title);
+    }
+
     /// <summary>A graph and the window it shows. The times are in UTC, as the network lookups take them.</summary>
     internal static IntelligenceAttachment ForGraph(string title, string graphType, GraphTimeRange window, int deviceId, string? deviceName, Port? port, string? portName)
         => Attach(Graph, title, ("graph", title), ("graph_type", graphType),

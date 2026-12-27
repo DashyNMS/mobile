@@ -192,11 +192,30 @@ public sealed class IntelligenceAttachmentTests : IDisposable
     }
 
     [Fact]
+    public void A_neighbour_in_a_device_section_says_which_port_it_is_on()
+    {
+        var phone = IntelligenceObjectTargets.Subject(DeviceSectionLoader.NeighbourRow(
+            new DeviceNeighbour(NeighbourSource.ThisDevice, 70, "Gi1/0/4", "phone", null, "Port 1", null, default, ["lldp"], null, true), "phone", null, 7))!;
+        Assert.Equal(new("device", 7), phone.Target);
+        Assert.Equal("Gi1/0/4", phone.Attachment!.Fields["port"]);
+        Assert.False(phone.Attachment.Fields.ContainsKey("device_id"));
+
+        var core = IntelligenceObjectTargets.Subject(DeviceSectionLoader.NeighbourRow(
+            new DeviceNeighbour(NeighbourSource.ThisDevice, 71, "Gi1/0/1", "core", null, null, 9, default, ["lldp"], null, true), "core-01", null, 7))!;
+        Assert.Equal(new("device", 9), core.Target);
+        Assert.Equal("core-01", core.Name);
+        Assert.Equal("7", core.Attachment!.Fields["connected_to_device_id"]);
+    }
+
+    [Fact]
     public void A_backup_says_which_one_and_never_what_is_in_it()
     {
         var backup = new UnimusBackup { Id = 502, ValidSince = new DateTimeOffset(2026, 11, 11, 10, 0, 0, TimeSpan.Zero).ToUnixTimeSeconds(), Type = "TEXT" };
-        var subject = IntelligenceObjectTargets.Subject(new UnimusBackupItem(backup, true))!;
-        Assert.Equal(["backup_id", "time"], subject.Attachment!.Fields.Keys.Order());
+        var subject = IntelligenceObjectTargets.Subject(new UnimusBackupItem(backup, true) { DeviceId = 7, DeviceName = "sw-01" })!;
+        // The lookups that read a backup need its device.
+        Assert.Equal(new("device", 7), subject.Target);
+        Assert.Equal("7", subject.Attachment!.Fields["device_id"]);
+        Assert.Equal(["backup_id", "device", "device_id", "time"], subject.Attachment!.Fields.Keys.Order());
         Assert.Equal("2026-11-11T10:00:00+00:00", subject.Attachment.Fields["time"]);
         Assert.True(_ask.CanAskAbout(subject));
         _settings.IntelligenceConfigText = AppSettings.IntelligenceConfigTextOff;
@@ -220,6 +239,22 @@ public sealed class IntelligenceAttachmentTests : IDisposable
         Assert.Equal(window.Start!.Value.ToUniversalTime(), DateTimeOffset.Parse(fields["from"], System.Globalization.CultureInfo.InvariantCulture));
         Assert.Equal(window.End!.Value.ToUniversalTime(), DateTimeOffset.Parse(fields["to"], System.Globalization.CultureInfo.InvariantCulture));
         Assert.EndsWith("+00:00", fields["to"]);
+    }
+
+    [Fact]
+    public async Task Refreshing_after_rediscovery_finds_new_graphs_and_keeps_the_chosen_one()
+    {
+        var uptime = new GraphType { Name = "device_uptime", Description = "Uptime" };
+        var traffic = new GraphType { Name = "device_bits", Description = "Traffic" };
+        _client.Graphs.ListAsync(7, Arg.Any<CancellationToken>()).Returns([uptime], [traffic, uptime]);
+        _client.Graphs.ListHealthAsync(7, Arg.Any<CancellationToken>()).Returns(Array.Empty<GraphType>());
+        _client.Graphs.ListWirelessAsync(7, Arg.Any<CancellationToken>()).Returns(Array.Empty<GraphType>());
+        var graphs = new DeviceGraphsViewModel(_client);
+        await graphs.LoadAsync(7, "sw-01");
+        await graphs.RefreshCommand.ExecuteAsync(null);
+        Assert.Equal(["device_bits", "device_uptime"], graphs.Graphs.Select(g => g.Name));
+        Assert.Equal("device_uptime", graphs.SelectedGraph!.Name);
+        await _client.Ports.Received(2).ListForDeviceAsync(7, Arg.Any<CancellationToken>());
     }
 
     [Fact]

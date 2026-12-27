@@ -43,7 +43,7 @@
                     </HorizontalStackLayout>
                 </controls:PageHeader.Actions>
             </controls:PageHeader>
-            <views:RediscoveryCard x:Name="Rediscovery" Padding="16,4,16,8" RefreshCommand="{Binding LoadGraphCommand}" />
+            <views:RediscoveryCard x:Name="Rediscovery" Padding="16,4,16,8" RefreshCommand="{Binding RefreshCommand}" />
         </VerticalStackLayout>
 
         <!-- Adaptive Option B workspace (#782):

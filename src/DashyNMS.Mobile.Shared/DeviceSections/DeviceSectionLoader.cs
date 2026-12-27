@@ -911,7 +911,7 @@ public sealed class DeviceSectionLoader
             .Select(n => (Neighbour: n, Name: n.RemoteDeviceId is { } id && names.TryGetValue(id, out var name) ? name : n.RemoteName))
             .OrderBy(x => x.Neighbour.LocalPortName, StringComparer.OrdinalIgnoreCase)
             .ThenBy(x => x.Name, StringComparer.OrdinalIgnoreCase)
-            .Select(x => NeighbourRow(x.Neighbour, x.Name, portsTask.Result.FirstOrDefault(p => p.PortId == x.Neighbour.LocalPortId)));
+            .Select(x => NeighbourRow(x.Neighbour, x.Name, portsTask.Result.FirstOrDefault(p => p.PortId == x.Neighbour.LocalPortId), deviceId));
 
         return Groups(("Neighbours", rows));
     }
@@ -920,7 +920,7 @@ public sealed class DeviceSectionLoader
     /// Readable whether or not LibreNMS monitors it (DashyNMS/desktop#448, #471):
     /// one it doesn't says so, and has nothing to open.
     /// </summary>
-    internal static SectionRow NeighbourRow(DeviceNeighbour neighbour, string name, Port? port = null)
+    internal static SectionRow NeighbourRow(DeviceNeighbour neighbour, string name, Port? port = null, int deviceId = 0)
     {
         var known = neighbour.RemoteDeviceId is > 0;
         return new SectionRow(name)
@@ -932,6 +932,7 @@ public sealed class DeviceSectionLoader
             Fields = NeighbourFields(neighbour, name, port),
             Status = !neighbour.Active ? RowStatus.Inactive : NeighbourPortStatus(port),
             LinkDeviceId = known ? neighbour.RemoteDeviceId : null,
+            Asks = DashyNMS.Mobile.Intelligence.IntelligenceAttachments.ForNeighbour(neighbour, name, deviceId),
         };
     }
 

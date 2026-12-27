@@ -21,6 +21,8 @@ public enum RowStatus
 public sealed record SectionRow(string Title)
 {
     public DesktopNMS.Core.Intelligence.IntelligenceObjectReference? IntelligenceObject { get; init; }
+    /// <summary>What Ask carries when the row says more than its object does, such as which port a neighbour is on (#821).</summary>
+    public DashyNMS.Mobile.Intelligence.IntelligenceSubject? Asks { get; init; }
     /// <summary>Routing facts wrap in both the section and its overview highlights.</summary>
     public bool RoutingLayout => RoutingKind is not null;
     /// <summary>Identifies protocol context without inferring it from server-provided text.</summary>

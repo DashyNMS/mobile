@@ -224,6 +224,9 @@ public sealed partial class IntelligencePage : ContentPage, IActivePage, IPrivat
             _conversation.PropertyChanged += OnConversationChanged;
             _conversation.Turns.CollectionChanged += OnTurnsChanged;
             _chats.PropertyChanged += OnChatsChanged;
+            // Something may have been added to the open chat while this page was hidden,
+            // which changes the questions without changing the chat (#821).
+            _starterRevision = -1;
             if (_cards.Count != _conversation.Turns.Count || _cards.Where((card, index) => !ReferenceEquals(card.Turn, _conversation.Turns[index])).Any()
                 || _transcript.Children.Count == 0) Rebuild();
             else
@@ -285,10 +288,12 @@ public sealed partial class IntelligencePage : ContentPage, IActivePage, IPrivat
         foreach (var card in _cards) card.Dispose();
         _cards.Clear();
         _transcript.Children.Clear();
-        RefreshStarters();
         _transcript.Children.Add(_starters);
         foreach (var turn in _conversation.Turns) AddTurn(turn);
         _scrollPending = _following;
+        // Last, as questions about a subject go after the turns.
+        _starterRevision = -1;
+        RefreshStarters();
     }
 
     private void RefreshStarters()

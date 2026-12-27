@@ -484,6 +484,19 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
     public Task LoadAsync(int deviceId, string? deviceName = null, string? graph = null, GraphTimeRangePreset? range = null) =>
         LoadContextAsync(deviceId, null, null, deviceName, graph, range);
 
+    /// <summary>Reads the ports, graph list and graph again, as rediscovery can change all three (#820), keeping what is on screen selected.</summary>
+    [RelayCommand]
+    private Task RefreshAsync()
+    {
+        if (DeviceId <= 0) return Task.CompletedTask;
+        _cache.Clear();
+        _sensors = null;
+        _ports = null;
+        _deviceGraphs = null;
+        _targetsDeviceId = null;
+        return LoadContextAsync(DeviceId, PortIfName, SelectedTarget?.Label, _deviceName, SelectedGraph?.Name, null);
+    }
+
     /// <summary>A port deep link starts on that port while retaining the device and other ports in Show.</summary>
     public Task LoadPortAsync(int deviceId, string ifName, string? portName = null, string? deviceName = null, string? graph = null, GraphTimeRangePreset? range = null) =>
         LoadContextAsync(deviceId, ifName, portName, deviceName, graph, range);

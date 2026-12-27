@@ -96,8 +96,10 @@ public static class IntelligenceObjectTargets
             EndpointRecord { IsMonitored: false } e => About(e, IntelligenceAttachments.Attach(IntelligenceAttachments.Address, e.Title, ("name", e.Names.FirstOrDefault()),
                 ("addresses", string.Join(", ", e.Addresses)), ("macs", string.Join(", ", e.Macs.Select(m => m.Hex))))),
             // Which backup, never what it says: the model reads that through its own lookup, as far as Settings lets it.
-            UnimusBackupItem b => new(null, IntelligenceAttachments.Attach(IntelligenceAttachments.ConfigBackup, "Backup " + b.DateText,
-                ("backup_id", b.Backup.Id), ("time", b.Backup.ValidSinceUtc is { } time ? new DateTimeOffset(DateTime.SpecifyKind(time, DateTimeKind.Utc)) : null)), ""),
+            UnimusBackupItem b => new(b.DeviceId > 0 ? new("device", b.DeviceId) : null, IntelligenceAttachments.Attach(IntelligenceAttachments.ConfigBackup, "Backup " + b.DateText,
+                ("backup_id", b.Backup.Id), ("time", b.Backup.ValidSinceUtc is { } time ? new DateTimeOffset(DateTime.SpecifyKind(time, DateTimeKind.Utc)) : null),
+                ("device", b.DeviceName), ("device_id", b.DeviceId > 0 ? b.DeviceId : null)), ""),
+            SectionRow { Asks: { } asks } => asks,
             DeviceGraphsViewModel g => g.IntelligenceSubject,
             _ => From(value) is { } target ? new(target, null, Name(value) ?? $"this {target.Kind}") : null,
         };
