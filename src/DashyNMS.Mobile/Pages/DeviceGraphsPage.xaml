@@ -35,8 +35,12 @@
         <VerticalStackLayout x:Name="HeaderRow" SafeAreaEdges="None">
             <controls:PageHeader x:Name="Header" Title="{Binding Title}" Margin="16,0,16,0" SafeAreaEdges="None">
                 <controls:PageHeader.Actions>
+                    <HorizontalStackLayout>
+                    <controls:IconButton x:Name="ExplainButton" Icon="{x:Static controls:Icons.Ask}" Kind="Plain" IsVisible="False"
+                                         SemanticProperties.Description="Explain this graph" />
                     <controls:IconButton x:Name="ShowAllButton" Icon="{x:Static controls:Icons.Eye}" Kind="Plain"
                                          SemanticProperties.Description="Show all graph series" />
+                    </HorizontalStackLayout>
                 </controls:PageHeader.Actions>
             </controls:PageHeader>
             <views:RediscoveryCard x:Name="Rediscovery" Padding="16,4,16,8" RefreshCommand="{Binding LoadGraphCommand}" />

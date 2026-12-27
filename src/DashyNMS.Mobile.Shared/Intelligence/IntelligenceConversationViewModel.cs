@@ -16,6 +16,9 @@ public sealed class IntelligenceTurn(string question, string detail) : Observabl
     public string Question { get; } = question;
     public string Detail { get; } = detail;
 
+    /// <summary>What the question was asked about (#821), kept with it for Retry, Edit, saving and export.</summary>
+    public IReadOnlyList<IntelligenceAttachment> Attachments { get; internal init; } = [];
+
     /// <summary>When it was asked; a saved chat (#229) keeps it, so a reopened chat shows its own times.</summary>
     public DateTimeOffset AskedAt { get; internal init; } = DateTimeOffset.UtcNow;
 
@@ -229,6 +232,7 @@ public sealed partial class IntelligenceConversationViewModel : ObservableObject
         public int Lookups;
         public int LookupFailures;
         public bool HasLookupImages;
+        public int ImagesGiven;
         public IReadOnlyList<string> LookupImageIdsProvided = [];
         public IReadOnlyList<string> LookupImageIdsOmitted = [];
         // Byte-array reference identity follows the actual attachment, even when two
@@ -280,13 +284,16 @@ public sealed partial class IntelligenceConversationViewModel : ObservableObject
             var hadContent = Turns.Count > 0
                 || !string.IsNullOrWhiteSpace(Draft)
                 || _retainedObjectChats.Count > 0
-                || _spotlight.Count > 0;
+                || _spotlight.Count > 0
+                || _attachments.Count > 0;
             ChatRevision++;
             RefreshStarters();
             Turns.Clear();
             _retainedObjectChats.Clear();
             _memoryOnlyChat = _preferences.SingleChatMode;
             ClearSpotlight();
+            Attachments = [];
+            OfferQuestions([]);
             Draft = "";
             _selectedDetail = null;
             OnPropertyChanged(nameof(SelectedDetail));
@@ -347,7 +354,10 @@ public sealed partial class IntelligenceConversationViewModel : ObservableObject
     }
 
     /// <summary>Refuses overlap rather than queuing a question behind an answer.</summary>
-    public async Task<bool> AskAsync(string question, string? detail = null)
+    public Task<bool> AskAsync(string question, string? detail = null) => AskAsync(question, detail, null);
+
+    /// <param name="about">What a retried question was about; null takes what's on the question box.</param>
+    private async Task<bool> AskAsync(string question, string? detail, IReadOnlyList<IntelligenceAttachment>? about)
     {
         question = question.Trim();
         if (IsRunning) { Notice = "An answer is already running."; return false; }
@@ -363,7 +373,7 @@ public sealed partial class IntelligenceConversationViewModel : ObservableObject
         var generation = Volatile.Read(ref _networkGeneration);
         if (_chatGeneration != generation) { Notice = "The connection changed. Wait for the previous chat to clear."; return false; }
         var chosenDetail = NormaliseDetail(detail ?? SelectedDetail);
-        var turn = new IntelligenceTurn(question, chosenDetail);
+        var turn = new IntelligenceTurn(question, chosenDetail) { Attachments = about ?? Attachments };
         // Earlier answers in this chat (the same connection) may mention objects
         // their lookups returned; the history the model sees can repeat those markers.
         // A key an earlier turn withdrew stays withdrawn: its conflicting objects come too.
@@ -371,6 +381,8 @@ public sealed partial class IntelligenceConversationViewModel : ObservableObject
         var run = new Run(turn, scope, generation);
         if (Interlocked.CompareExchange(ref _active, run, null) is not null) { run.Stop.Dispose(); return false; }
         Turns.Add(turn);
+        if (about is null) Attachments = [];
+        OfferQuestions([]);
         Notice = "";
         Notify();
         try
@@ -387,7 +399,9 @@ public sealed partial class IntelligenceConversationViewModel : ObservableObject
                 - IntelligenceToolChoice.MinimumLookups * resultTokens - toolReserve;
             var budget = Characters(Math.Max(0, promptTokens));
             var earlier = Turns.Where(t => !ReferenceEquals(t, turn)).Select(t => t.Question).ToList();
-            var prompt = Prompt(question, budget, out var omitted, out var hasHistory);
+            // What it's about says which lookups suit "Is this a problem?"; only its kind does, never its text.
+            var subject = turn.Attachments.Count == 0 ? question : question + " " + IntelligenceSubjectQuestions.LookupWords(turn.Attachments);
+            var prompt = Prompt(turn, budget, out var omitted, out var hasHistory);
             turn.HistoryOmitted = omitted;
             // The character budget is an estimate; where the model counts, its own count of the question
             // decides, so a long question that fits by its real cost isn't turned away.
@@ -395,7 +409,7 @@ public sealed partial class IntelligenceConversationViewModel : ObservableObject
                 && (await _model.CountTokensAsync(prompt, run.Stop.Token) is not { } counted || counted > Math.Max(0, promptTokens)))
             {
                 turn.State = IntelligenceTurnState.Failed;
-                turn.Message = "This question is too long. Shorten it or narrow its scope.";
+                turn.Message = TooLong(turn);
                 return true;
             }
             for (var attempt = 1; attempt <= 2; attempt++)
@@ -404,6 +418,7 @@ public sealed partial class IntelligenceConversationViewModel : ObservableObject
                 Volatile.Write(ref run.Attempt, attempt);
                 // The retry after a context limit is a new session: its lookups start again.
                 Volatile.Write(ref run.Lookups, 0);
+                Volatile.Write(ref run.ImagesGiven, 0);
                 var attemptId = attempt;
                 using var attemptStop = CancellationTokenSource.CreateLinkedTokenSource(run.Stop.Token);
                 var token = attemptStop.Token;
@@ -430,10 +445,14 @@ public sealed partial class IntelligenceConversationViewModel : ObservableObject
                 string instructions;
                 int room;
                 var baseTokens = instructionTokens;
+                // How many graph images the model gets. A graph asked about can leave room for one, or at
+                // 4,096 tokens for none: its figures then come as text, rather than the question being refused (#821).
+                var images = IntelligenceToolChoice.MinimumLookups;
+                int Reserve() => IntelligenceToolChoice.MinimumLookups * textResultTokens + images * (resultTokens - textResultTokens);
                 while (true)
                 {
                     var promptCost = await TokensAsync(prompt, token);
-                    choice = IntelligenceToolChoice.Choose(question, earlier, SpotlightInstructions, lookupSet.Lookups,
+                    choice = IntelligenceToolChoice.Choose(subject, earlier, SpotlightInstructions, lookupSet.Lookups,
                         new IntelligenceBudget(context, baseTokens, promptCost, output, resultTokens, costs));
                     if (_model.SupportsLookupImages && resultTokens == textResultTokens && choice.Tools.Any(t => t.Name == "graph"))
                     {
@@ -445,7 +464,7 @@ public sealed partial class IntelligenceConversationViewModel : ObservableObject
                     instructions = IntelligenceInstructions.Build(turn.Detail, SpotlightInstructions, choice.MaxLookups, context, choice.NotOffered);
                     var built = await TokensAsync(instructions, token);
                     room = (int)(context * IntelligenceBudget.Usable) - built - promptCost - output - choice.Tools.Sum(t => costs[t.Name]);
-                    var missing = IntelligenceToolChoice.MinimumLookups * resultTokens - room;
+                    var missing = Reserve() - room;
                     // Final instructions can name unavailable tools and cost more than
                     // the base estimate. Reselect against that cost before dropping history
                     // or rejecting a short question; fewer tools may still leave two results.
@@ -455,16 +474,24 @@ public sealed partial class IntelligenceConversationViewModel : ObservableObject
                         continue;
                     }
                     if (missing <= 0) break;
-                    if (!hasHistory) break;
-                    prompt = Prompt(question, Math.Max(0, prompt.Length - Characters(missing)), out omitted, out hasHistory);
-                    turn.HistoryOmitted = true;
+                    // Earlier turns give way first, then the longest attached text.
+                    var shorter = Prompt(turn, Math.Max(0, prompt.Length - Characters(missing)), out omitted, out hasHistory);
+                    if (shorter.Length >= prompt.Length)
+                    {
+                        // Then the images do, one at a time.
+                        if (images == 0 || resultTokens == textResultTokens) break;
+                        images--;
+                        continue;
+                    }
+                    prompt = shorter;
+                    turn.HistoryOmitted = omitted;
                 }
-                if (room < IntelligenceToolChoice.MinimumLookups * resultTokens)
+                if (room < Reserve())
                 {
                     await OnUiAsync(() =>
                     {
                         turn.State = IntelligenceTurnState.Failed;
-                        turn.Message = "This question is too long. Shorten it or narrow its scope.";
+                        turn.Message = TooLong(turn);
                     });
                     break;
                 }
@@ -499,6 +526,9 @@ public sealed partial class IntelligenceConversationViewModel : ObservableObject
                                     run.LookupImageIds[image.Data] = imageId;
                                 });
                                 result = result with { ImageId = imageId };
+                                // Tracked first, so the answer still says the model didn't see it.
+                                if (images < IntelligenceToolChoice.MinimumLookups && Interlocked.Increment(ref run.ImagesGiven) > images)
+                                    result = result with { Text = result.MetadataOnlyText ?? result.Text, Images = [] };
                             }
                             var failed = CompactNetworkLookups.IsFailure(result.Text);
                             if (failed) Interlocked.Increment(ref run.LookupFailures);
@@ -535,7 +565,7 @@ public sealed partial class IntelligenceConversationViewModel : ObservableObject
                     });
                     break;
                 }
-                catch (IntelligenceException ex) when (ex.Kind == IntelligenceFailureKind.ContextLimit && hasHistory && attempt == 1)
+                catch (IntelligenceException ex) when (ex.Kind == IntelligenceFailureKind.ContextLimit && attempt == 1 && Shortest(turn).Length < prompt.Length)
                 {
                     // Retire callbacks before cancellation can complete an in-flight
                     // lookup. Queued posts must fail their attempt check before we
@@ -546,14 +576,14 @@ public sealed partial class IntelligenceConversationViewModel : ObservableObject
                     {
                         if (run.Stop.IsCancellationRequested) return;
                         if (ex.PartialAnswer is not null) turn.Answer = ex.PartialAnswer;
-                        turn.HistoryOmitted = true;
+                        turn.HistoryOmitted |= hasHistory;
                         turn.Images = [];
                         run.HasLookupImages = false;
                         run.LookupImageIdsProvided = [];
                         run.LookupImageIdsOmitted = [];
                         run.LookupImageIds.Clear();
                     });
-                    prompt = "Question:\n" + question;
+                    prompt = Shortest(turn);
                     hasHistory = false;
                 }
                 finally
@@ -705,14 +735,23 @@ public sealed partial class IntelligenceConversationViewModel : ObservableObject
         return cheapest;
     }
 
-    private string Prompt(string question, int budget, out bool omitted, out bool hasHistory)
+    /// <summary>The question and what it's about at their shortest, with no earlier turns.</summary>
+    private static string Shortest(IntelligenceTurn turn) => "Question:\n" + IntelligenceAttachments.Describe(turn.Question, turn.Attachments, 0);
+
+    private static string TooLong(IntelligenceTurn turn) => turn.Attachments.Count > 1
+        ? "This question is about too much at once. Ask about fewer things, or shorten it."
+        : "This question is too long. Shorten it or narrow its scope.";
+
+    private string Prompt(IntelligenceTurn current, int budget, out bool omitted, out bool hasHistory)
     {
-        var prompt = "Question:\n" + question;
+        const string Lead = "Question:\n";
+        var prompt = Lead + IntelligenceAttachments.Describe(current.Question, current.Attachments, budget - Lead.Length);
         var completed = Turns.Where(t => t.State == IntelligenceTurnState.Completed).ToArray();
         var included = 0;
         foreach (var turn in completed.Reverse())
         {
-            var candidate = "Earlier question: " + turn.Question + "\nEarlier answer: " + turn.Answer + "\n\n" + prompt;
+            // At its shortest: the earlier answer has already said what mattered in it.
+            var candidate = "Earlier question: " + IntelligenceAttachments.Describe(turn.Question, turn.Attachments, 0) + "\nEarlier answer: " + turn.Answer + "\n\n" + prompt;
             if (candidate.Length > budget) break;
             prompt = candidate;
             included++;
@@ -722,7 +761,7 @@ public sealed partial class IntelligenceConversationViewModel : ObservableObject
         return prompt;
     }
 
-    public Task<bool> RetryAsync(IntelligenceTurn turn) => OwnsTurn(turn) ? AskAsync(turn.Question, turn.Detail) : Task.FromResult(false);
+    public Task<bool> RetryAsync(IntelligenceTurn turn) => OwnsTurn(turn) ? AskAsync(turn.Question, turn.Detail, turn.Attachments) : Task.FromResult(false);
     public string EditQuestion(IntelligenceTurn turn) => OwnsTurn(turn) ? turn.Question : "";
 
     /// <summary>Any owned, settled question can be edited, without replacing an existing draft.</summary>
@@ -735,6 +774,7 @@ public sealed partial class IntelligenceConversationViewModel : ObservableObject
     {
         if (!CanEditQuestion(turn)) return false;
         Draft = turn.Question;
+        foreach (var attachment in turn.Attachments) Attach(attachment);
         return true;
     }
     public bool NewChat() => Replace([], "", null);
@@ -744,14 +784,15 @@ public sealed partial class IntelligenceConversationViewModel : ObservableObject
     /// revision. Refused while an answer runs or a connection change is clearing
     /// the transcript, so a reopened chat can't land under another connection.
     /// </summary>
-    public bool Restore(IReadOnlyList<IntelligenceTurn> turns, string draft, string? detail, IReadOnlyList<SavedChatSpotlight>? spotlight = null, bool memoryOnly = false)
-        => Replace(turns, draft, detail is null ? null : NormaliseDetail(detail), memoryOnly, spotlight);
+    public bool Restore(IReadOnlyList<IntelligenceTurn> turns, string draft, string? detail, IReadOnlyList<SavedChatSpotlight>? spotlight = null, bool memoryOnly = false,
+        IReadOnlyList<IntelligenceAttachment>? attachments = null)
+        => Replace(turns, draft, detail is null ? null : NormaliseDetail(detail), memoryOnly, spotlight, attachments);
 
     /// <summary>Observers must not persist a mixture of the old and incoming transcripts.</summary>
     public bool IsReplacingTranscript { get; private set; }
 
     private bool Replace(IReadOnlyList<IntelligenceTurn> turns, string draft, string? detail, bool memoryOnly = false,
-        IReadOnlyList<SavedChatSpotlight>? spotlight = null)
+        IReadOnlyList<SavedChatSpotlight>? spotlight = null, IReadOnlyList<IntelligenceAttachment>? attachments = null)
     {
         if (IsRunning || !IsTranscriptCurrent || IsReplacingTranscript) return false;
         IsReplacingTranscript = true;
@@ -770,6 +811,9 @@ public sealed partial class IntelligenceConversationViewModel : ObservableObject
             _selectedDetail = detail;
             _spotlight = (spotlight ?? []).Where(s => s.Object is { IsValid: true })
                 .DistinctBy(s => s.Object).Take(MaxSpotlight).ToArray();
+            _attachments = IntelligenceAttachments.Valid(attachments);
+            // A chat reopened with something still to ask about offers its questions again.
+            _subjectQuestions = _attachments.Count > 0 ? IntelligenceSubjectQuestions.For(_attachments[^1].Kind) : [];
         }
         finally
         {
@@ -777,6 +821,8 @@ public sealed partial class IntelligenceConversationViewModel : ObservableObject
         }
         OnPropertyChanged(nameof(SelectedDetail));
         OnPropertyChanged(nameof(Spotlight));
+        OnPropertyChanged(nameof(Attachments));
+        OnPropertyChanged(nameof(SubjectQuestions));
         OnPropertyChanged(nameof(ChatRevision));
         Notify();
         return true;

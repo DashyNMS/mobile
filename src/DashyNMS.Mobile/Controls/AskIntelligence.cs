@@ -13,7 +13,42 @@ public static class AskIntelligence
         propertyChanged: (view, _, value) => { if (view is View target && (bool)value) States.GetValue(target, v => new State(v)); });
     public static bool GetEnabled(BindableObject view) => (bool)view.GetValue(EnabledProperty);
     public static void SetEnabled(BindableObject view, bool value) => view.SetValue(EnabledProperty, value);
+
+    /// <summary>A visible button for the same action, shown only while it can be used: for a card with no swipe.</summary>
+    public static readonly BindableProperty ButtonProperty = BindableProperty.CreateAttached("Button", typeof(Button), typeof(AskIntelligence), null,
+        propertyChanged: (view, _, value) => { if (view is View target && value is Button button) States.GetValue(target, v => new State(v)).Show(button); });
+    public static Button? GetButton(BindableObject view) => (Button?)view.GetValue(ButtonProperty);
+    public static void SetButton(BindableObject view, Button? value) => view.SetValue(ButtonProperty, value);
     private static readonly ConditionalWeakTable<View, State> States = new();
+    private static bool _choosing;
+
+    /// <summary>
+    /// Puts <paramref name="subject"/> on the question box, asking first whether it goes in a
+    /// new chat or the open one (#821). An empty open chat is the same as a new one, so
+    /// nothing is asked then.
+    /// </summary>
+    /// <param name="draft">A question to put in the box, ready to send.</param>
+    public static async Task AskAsync(AskIntelligenceService service, SessionScope scope, IntelligenceSubject subject, string? draft = null)
+    {
+        // A second tap, or a swipe while the menu is up, would open a menu behind the first.
+        if (_choosing || Application.Current?.Windows is not [{ Page: { } page }, ..]) return;
+        _choosing = true;
+        try
+        {
+            long? openChat = null;
+            if (service.OpenChat is { } title)
+            {
+                var revision = service.ChatRevision;
+                var add = "Add to " + title;
+                var choice = await page.DisplayActionSheetAsync("Ask Intelligence about " + subject.Name, "Cancel", null, "New chat", add);
+                if (choice != "New chat" && choice != add) return;
+                if (choice == add) openChat = revision;
+            }
+            if (await service.StartAsync(scope, subject, openChat, draft) is { } problem)
+                await page.DisplayAlertAsync("Ask Intelligence", problem, "OK");
+        }
+        finally { _choosing = false; }
+    }
 
     private sealed class State
     {
@@ -22,9 +57,11 @@ public static class AskIntelligence
         private IntelligenceConversationViewModel? conversation;
         private SessionScope? scope;
         private object? row;
+        private IntelligenceSubject? subject;
         private readonly SwipeItem swipe = new() { Text = "Ask Intelligence" };
         private readonly AccessibilityActions action;
         private bool watching;
+        private Button? shown;
         private bool hasOwnLongPress;
 #if !IOS
         private Button? entry;
@@ -38,9 +75,18 @@ public static class AskIntelligence
             view.BindingContextChanged += (_, _) => Capture();
             view.Loaded += (_, _) => Attach();
             view.Unloaded += (_, _) => { if (conversation is not null) conversation.PropertyChanged -= Changed;
-                if (row is INotifyPropertyChanged notify) notify.PropertyChanged -= Changed; watching = false; };
+                if (row is INotifyPropertyChanged notify) notify.PropertyChanged -= RowChanged; watching = false; };
             view.HandlerChanged += (_, _) => Attach();
         }
+        /// <summary>Uses <paramref name="button"/> as the visible way in.</summary>
+        public void Show(Button button)
+        {
+            shown = button;
+            button.IsVisible = false;
+            button.Clicked += async (_, _) => await AskAsync();
+            Refresh();
+        }
+
         private void Attach()
         {
             if (view.Handler?.MauiContext?.Services is not { } services) return;
@@ -63,7 +109,7 @@ public static class AskIntelligence
 #endif
             originalHint ??= SemanticProperties.GetHint(view) ?? "";
             Capture();
-            if (row is INotifyPropertyChanged notify) { notify.PropertyChanged -= Changed; notify.PropertyChanged += Changed; }
+            if (row is INotifyPropertyChanged notify) { notify.PropertyChanged -= RowChanged; notify.PropertyChanged += RowChanged; }
             // Keep existing hold-to-select behaviour; its row still offers the swipe and rotor action.
 #if IOS
             var holdTarget = view is SwipeView swipeHost && swipeHost.Content is { } body ? body : view;
@@ -88,19 +134,33 @@ public static class AskIntelligence
             if (service is null) return;
             if (!ReferenceEquals(row, view.BindingContext))
             {
-                if (row is INotifyPropertyChanged old) old.PropertyChanged -= Changed;
+                if (row is INotifyPropertyChanged old) old.PropertyChanged -= RowChanged;
                 row = view.BindingContext;
-                if (row is INotifyPropertyChanged current) current.PropertyChanged += Changed;
+                if (row is INotifyPropertyChanged current) current.PropertyChanged += RowChanged;
                 scope = service?.CaptureScope();
+                subject = IntelligenceObjectTargets.Subject(row);
             }
             Refresh();
         }
+
+        /// <summary>
+        /// A page's own view model comes to show something else, perhaps from another
+        /// server; a row that only changed its text keeps the connection it came from.
+        /// </summary>
+        private void RowChanged(object? sender, PropertyChangedEventArgs e)
+        {
+            var now = IntelligenceObjectTargets.Subject(row);
+            if (now?.Target != subject?.Target || now?.Kind != subject?.Kind) scope = service?.CaptureScope();
+            subject = now;
+            Refresh();
+        }
         private void Changed(object? sender, PropertyChangedEventArgs e) => Refresh();
-        private bool CanAsk() => service?.IsAvailable == true && scope is { } captured && service.IsCurrent(captured) && IntelligenceObjectTargets.From(row) is not null;
+        private bool CanAsk() => service?.IsAvailable == true && scope is { } captured && service.IsCurrent(captured) && service.CanAskAbout(subject);
         private void Refresh()
         {
             var enabled = CanAsk();
             action.Refresh(enabled);
+            if (shown is not null) shown.IsVisible = enabled;
 #if !IOS
             if (entry is not null) entry.IsVisible = enabled;
 #endif
@@ -138,9 +198,8 @@ public static class AskIntelligence
         }
         private async Task AskAsync()
         {
-            if (!CanAsk() || scope is not { } captured || IntelligenceObjectTargets.From(row) is not { } identity) return;
-            if (!await service!.StartAsync(captured, identity))
-                await Application.Current!.Windows[0].Page!.DisplayAlertAsync("Ask Intelligence", "The object could not be checked on this connection, or the chat changed. Your existing chat was kept.", "OK");
+            if (!CanAsk() || scope is not { } captured || subject is not { } about) return;
+            await AskIntelligence.AskAsync(service!, captured, about);
         }
     }
 }

@@ -740,12 +740,12 @@ public sealed class IntelligenceChatListViewModel : ObservableObject, IDisposabl
         _writer.Failed -= WriteFailed;
     }
 
-    private bool HasContent() => _conversation.Turns.Count > 0 || !string.IsNullOrWhiteSpace(_conversation.Draft) || _conversation.Spotlight.Count > 0;
+    private bool HasContent() => _conversation.Turns.Count > 0 || !string.IsNullOrWhiteSpace(_conversation.Draft) || _conversation.Spotlight.Count > 0 || _conversation.Attachments.Count > 0;
 
     private bool Show(IntelligenceChatItem item)
     {
         var turns = IntelligenceSavedChats.Turns(item.Data);
-        if (!Replace(() => _conversation.Restore(turns, item.Data.Draft ?? "", item.Data.ReplyStyle, item.Data.Spotlight))) return false;
+        if (!Replace(() => _conversation.Restore(turns, item.Data.Draft ?? "", item.Data.ReplyStyle, item.Data.Spotlight, attachments: item.Data.Attachments))) return false;
         Bind(item);
         _unsavedRevision = null;
         if (Status == _unsavedText) Status = "";
@@ -869,12 +869,14 @@ public sealed class IntelligenceChatListViewModel : ObservableObject, IDisposabl
         var messages = IntelligenceSavedChats.Messages(_conversation.Turns);
         var activity = Activity();
         var unchanged = !created && activity == _activity && chat.Draft == _conversation.Draft
-            && chat.ReplyStyle == _conversation.SelectedDetailOverride && chat.Spotlight.SequenceEqual(_conversation.Spotlight) && SameMessages(chat.Messages, messages);
+            && chat.ReplyStyle == _conversation.SelectedDetailOverride && chat.Spotlight.SequenceEqual(_conversation.Spotlight)
+            && SameAttachments(chat.Attachments, _conversation.Attachments) && SameMessages(chat.Messages, messages);
         if (!force && !item.NeedsRetry && unchanged) return null;
         // A retry of unchanged text leaves the save that first carried it as the one to confirm.
         content = !unchanged;
 
         chat.Spotlight = _conversation.Spotlight.ToList();
+        chat.Attachments = _conversation.Attachments.ToList();
         chat.Draft = _conversation.Draft;
         chat.ReplyStyle = _conversation.SelectedDetailOverride;
         chat.Model ??= IntelligenceSavedChats.OnDeviceModel;
@@ -900,6 +902,9 @@ public sealed class IntelligenceChatListViewModel : ObservableObject, IDisposabl
             && Count(before.PriorReferences) == pair.Second.PriorReferences.Count
             && Count(before.Images) == pair.Second.Images.Count);
 
+    private static bool SameAttachments(List<IntelligenceAttachment>? saved, IReadOnlyList<IntelligenceAttachment> now) =>
+        Count(saved) == now.Count && (saved is null || saved.Zip(now).All(pair => pair.First is not null && IntelligenceAttachments.Same(pair.First, pair.Second)));
+
     private static int Count<T>(List<T>? list) => list?.Count ?? 0;
 
     /// <summary>
@@ -921,6 +926,7 @@ public sealed class IntelligenceChatListViewModel : ObservableObject, IDisposabl
         Messages = (chat.Messages ?? []).ToList(),
         // Snapshot typed Spotlight identities along with the visible chat.
         Spotlight = (chat.Spotlight ?? []).ToList(),
+        Attachments = (chat.Attachments ?? []).ToList(),
         LookedAt = (chat.LookedAt ?? []).ToList(),
     };
 
@@ -982,7 +988,7 @@ public sealed class IntelligenceChatListViewModel : ObservableObject, IDisposabl
     {
         switch (e.PropertyName)
         {
-            case nameof(IntelligenceConversationViewModel.Spotlight) or nameof(IntelligenceConversationViewModel.Draft) or nameof(IntelligenceConversationViewModel.SelectedDetail):
+            case nameof(IntelligenceConversationViewModel.Spotlight) or nameof(IntelligenceConversationViewModel.Attachments) or nameof(IntelligenceConversationViewModel.Draft) or nameof(IntelligenceConversationViewModel.SelectedDetail):
                 _contentVersion++;
                 Schedule(restart: true);
                 break;

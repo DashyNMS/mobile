@@ -48,9 +48,23 @@ With vulnerability checks on, ask which devices a CVE affects, which vulnerabili
 
 A potential match means the installed version is in the published range. It doesn't mean the affected feature is in use or the device was compromised. If checks are off, Intelligence says so; see [Review firmware vulnerabilities](vulnerabilities.md) to turn them on.
 
+## Ask about something on screen
+
+1. Swipe a row, or press and hold it, and choose **Ask Intelligence**. With VoiceOver, use the **Ask Intelligence** action.
+2. If a chat is already open, choose **New chat** or add it to that chat.
+3. Tap a suggested question, or type your own. Nothing is sent until you do.
+
+You can ask about devices, ports, sensors, alerts, alert rules, event and alert log lines, Graylog messages, neighbours, Network Search results and Unimus backups. On the network map, tap a device and choose **Ask**.
+
+On a graph, choose **Explain this graph**. The question carries the graph's name and the time you are looking at. On models with less room, Intelligence reads the graph's details rather than the picture, and the answer says so.
+
+What you are asking about appears above the question. Tap it to remove it. It goes with that one question; the device it came from stays in **Spotlight** for the rest of the chat. Very long messages are shortened to fit the on-device model.
+
+Backups are only offered while **Configuration text** is on, and only their dates are attached.
+
 ## Keep a chat to part of the network
 
-Use **Spotlight** to keep the chat to specific devices, a group or a location. Choose **Add to Spotlight** on an item in an answer to add it too. You can also start a chat from a device, alert, sensor or port: swipe its row, or press and hold it, and choose **Ask Intelligence**.
+Use **Spotlight** to keep the chat to specific devices, a group or a location. Choose **Add to Spotlight** on an item in an answer to add it too.
 
 ## Choose how much detail you get
 

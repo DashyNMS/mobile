@@ -30,6 +30,15 @@ public static class Icons
     /// <summary>Two overlapping pages: copy a value (#129).</summary>
     public const string Copy = "M9 9H19V19H9Z M5 15V5H15";
 
+    /// <summary>A four-pointed star: ask Intelligence (#821).</summary>
+    public const string Ask = "M12 3 14 10 21 12 14 14 12 21 10 14 3 12 10 10Z";
+
+    /// <summary>A page of lines: a log entry or message.</summary>
+    public const string Lines = "M5 4H19V20H5Z M8 9H16 M8 12H16 M8 15H13";
+
+    /// <summary>Two joined ends: a link or a neighbour.</summary>
+    public const string Link = "M3 9H9V15H3Z M15 9H21V15H15Z M9 12H15";
+
     /// <summary>A line rising over an axis: a port's or device's graphs (#129).</summary>
     public const string Graph = "M4 4V20H20 M7 15 11 10 14 13 19 7";
 

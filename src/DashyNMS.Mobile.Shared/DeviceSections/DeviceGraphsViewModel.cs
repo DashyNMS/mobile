@@ -1,3 +1,4 @@
+using DashyNMS.Mobile.Intelligence;
 using System.Globalization;
 using System.Net;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -1464,6 +1465,24 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
         OnPropertyChanged(nameof(ShowPoeResourcesAction));
         OnPropertyChanged(nameof(ShowPoeInspectorNote));
         OnPropertyChanged(nameof(ShowEmptySeriesNote));
+    }
+
+    /// <summary>
+    /// The graph on screen and the time it shows, for Explain this graph (#821),
+    /// or null while there is none. A graph has no ID, so it's described; its
+    /// device or port is looked up as usual.
+    /// </summary>
+    public IntelligenceSubject? IntelligenceSubject
+    {
+        get
+        {
+            if (DeviceId <= 0 || SelectedGraph is not { } graph) return null;
+            var port = PortIfName is { } name ? _ports?.FirstOrDefault(p => !p.Deleted && p.IfName == name) : null;
+            var kind = string.IsNullOrWhiteSpace(graph.Description) ? graph.Name : graph.Description;
+            var title = PortIfName is null ? kind : kind + " · " + (port?.DisplayName ?? PortIfName);
+            var attachment = IntelligenceAttachments.ForGraph(title, graph.Name, Window.ToFixedRange(), DeviceId, _deviceName, port, PortIfName);
+            return new(port is not null ? IntelligenceObjectTargets.From(port) : new("device", DeviceId), attachment, attachment.Title);
+        }
     }
 
     private PortStatistics? CachedPortStatistics(string ifName) =>

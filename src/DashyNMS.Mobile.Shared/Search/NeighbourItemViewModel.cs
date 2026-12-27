@@ -28,6 +28,12 @@ public sealed class NeighbourItemViewModel
 
     public string Name { get; }
 
+    /// <summary>The device at the other end, when LibreNMS monitors it.</summary>
+    public Device? Device => _device;
+
+    /// <summary>What was announced about it.</summary>
+    public DeviceNeighbour Neighbour => _neighbour;
+
     public bool IsKnownDevice => _neighbour.RemoteDeviceId is > 0 && _device is not null;
 
     public AlertSeverity StateSeverity => _device?.State switch

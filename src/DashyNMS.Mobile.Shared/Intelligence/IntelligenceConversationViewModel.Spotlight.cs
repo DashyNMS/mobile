@@ -15,12 +15,12 @@ public sealed partial class IntelligenceConversationViewModel
         $"{s.Object!.Kind} {s.Object.Id}" + (s.Object.DeviceId is { } device ? $" on device {device}" : "")
         + (s.Object.RuleId is { } rule ? $", rule {rule}" : "")));
 
-    private sealed record RetainedChat(IReadOnlyList<IntelligenceTurn> Turns, string Draft, string? Detail, IReadOnlyList<SavedChatSpotlight> Spotlight, bool MemoryOnly);
+    private sealed record RetainedChat(IReadOnlyList<IntelligenceTurn> Turns, string Draft, string? Detail, IReadOnlyList<SavedChatSpotlight> Spotlight, bool MemoryOnly, IReadOnlyList<IntelligenceAttachment> Attachments);
     private bool _memoryOnlyChat;
     public bool IsMemoryOnlyChat => _memoryOnlyChat || _preferences.SingleChatMode;
     private readonly List<RetainedChat> _retainedObjectChats = [];
     public bool HasPreviousObjectChat => _retainedObjectChats.Count > 0;
-    private RetainedChat CaptureObjectChat() => new(Turns.ToArray(), Draft, SelectedDetailOverride, Spotlight.ToArray(), IsMemoryOnlyChat);
+    private RetainedChat CaptureObjectChat() => new(Turns.ToArray(), Draft, SelectedDetailOverride, Spotlight.ToArray(), IsMemoryOnlyChat, Attachments);
 
     /// <summary>A storage wipe must remain effective when an in-memory chat is revisited.</summary>
     internal void KeepDeletedChatsInMemoryOnly()
@@ -36,7 +36,9 @@ public sealed partial class IntelligenceConversationViewModel
         if (!CanAsk) return false;
         var previous = CaptureObjectChat();
         if (!NewChat()) return false;
-        _retainedObjectChats.Add(previous);
+        // An empty chat has nothing to go back to.
+        if (previous.Turns.Count > 0 || !string.IsNullOrWhiteSpace(previous.Draft) || previous.Spotlight.Count > 0 || previous.Attachments.Count > 0)
+            _retainedObjectChats.Add(previous);
         OnPropertyChanged(nameof(HasPreviousObjectChat));
         return true;
     }
@@ -45,7 +47,7 @@ public sealed partial class IntelligenceConversationViewModel
         if (!CanAsk || _retainedObjectChats.Count == 0) return false;
         var previous = _retainedObjectChats[^1];
         var current = CaptureObjectChat();
-        if (!Restore(previous.Turns, previous.Draft, previous.Detail, previous.Spotlight, previous.MemoryOnly)) return false;
+        if (!Restore(previous.Turns, previous.Draft, previous.Detail, previous.Spotlight, previous.MemoryOnly, previous.Attachments)) return false;
         _retainedObjectChats.RemoveAt(_retainedObjectChats.Count - 1);
         _retainedObjectChats.Insert(0, current);
         OnPropertyChanged(nameof(HasPreviousObjectChat));
@@ -65,6 +67,7 @@ public sealed partial class IntelligenceConversationViewModel
         _spotlight = _spotlight.Where(s => s != item).ToArray();
         _spotlightVersion++;
         OnPropertyChanged(nameof(Spotlight));
+        OfferQuestions([]);
         return true;
     }
 
@@ -87,7 +90,7 @@ public sealed partial class IntelligenceConversationViewModel
             var already = _spotlight.Any(s => s.Object is { } o && o.Kind == found.Identity.Kind && o.Id == found.Identity.Id && o.DeviceId == found.Identity.DeviceId);
             if (!only && already) { Notice = "Already in Spotlight."; return false; }
             if (!only && _spotlight.Count >= MaxSpotlight) { Notice = "Spotlight is full. Remove an item first."; return false; }
-            var kind = found.Identity.Kind switch { "device" => 0, "group" => 1, "location" => 2, "sensor" => 3, "alert" => 4, "fault" => 5, _ => 6 };
+            var kind = found.Identity.Kind switch { "device" => 0, "group" => 1, "location" => 2, "sensor" => 3, "alert" => 4, "fault" => 5, "rule" => 7, _ => 6 };
             var entry = new SavedChatSpotlight(kind, found.Identity.Id, found.Name) { Object = found.Identity };
             _spotlight = only ? [entry] : [.. _spotlight, entry];
             _spotlightVersion++;

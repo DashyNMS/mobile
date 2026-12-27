@@ -1,3 +1,4 @@
+using DashyNMS.Mobile.Intelligence;
 using System.ComponentModel;
 using DashyNMS.Mobile.Controls;
 using DashyNMS.Mobile.DeviceSections;
@@ -22,12 +23,22 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 	private double _lastBottomClear;
 	private double _lastMinCollapsedHeight;
 #if IOS
-	private bool? _glassShowsAll;
+	private (bool ShowAll, bool Explain)? _glassShown;
 #endif
 
-	public DeviceGraphsPage(DeviceGraphsViewModel viewModel)
+	private readonly AskIntelligenceService _ask;
+	private readonly IntelligenceConversationViewModel _conversation;
+
+	/// <summary>The connection the graph came from: a graph kept open across a server change is never asked about on the next.</summary>
+	private readonly SessionScope? _scope;
+
+	public DeviceGraphsPage(DeviceGraphsViewModel viewModel, AskIntelligenceService ask, IntelligenceConversationViewModel conversation)
 	{
 		InitializeComponent();
+		_ask = ask;
+		_conversation = conversation;
+		_scope = ask.CaptureScope();
+		ExplainButton.Command = new Command(() => _ = ExplainAsync());
 		BindingContext = _viewModel = viewModel;
 		_viewModel.DarkTheme = Application.Current?.RequestedTheme == AppTheme.Dark;
 		_viewModel.PropertyChanged += OnViewModelChanged;
@@ -109,6 +120,10 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 #if IOS
 			ShowGlass();
 #endif
+		}
+		else if (e.PropertyName == nameof(DeviceGraphsViewModel.SelectedGraph))
+		{
+			UpdateExplain();
 		}
 		else if (e.PropertyName == nameof(DeviceGraphsViewModel.IsBusy))
 		{
@@ -221,6 +236,8 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 	public void Activate()
 	{
 		_active = true;
+		_conversation.PropertyChanged -= OnConversationChanged;
+		_conversation.PropertyChanged += OnConversationChanged;
 		EventRail.Attach(_viewModel);
 		Header.Apply(this);
 		_edges ??= CoveredEdges.Watch(this, PlaceControls);
@@ -237,12 +254,37 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 		ShowGlass(force: true);
 		StopInsetAdjustment();
 #endif
+		UpdateExplain();
 		_viewModel.ClearFailedResize();
 		_viewModel.ResumeEventsIfNeeded();
 		PlaceControls();
 	}
 
 	private void OnThemeChanged(object? sender, AppThemeChangedEventArgs e) => UpdateTheme();
+
+	private bool CanExplain => _ask.IsAvailable && _scope is { } scope && _ask.IsCurrent(scope) && _viewModel.IntelligenceSubject is not null;
+
+	/// <summary>Puts the graph and the time on screen on the question box (#821), hidden while Intelligence can't answer.</summary>
+	private async Task ExplainAsync()
+	{
+		if (!_active || !CanExplain || _scope is not { } scope || _viewModel.IntelligenceSubject is not { } subject) return;
+		await AskIntelligence.AskAsync(_ask, scope, subject, IntelligenceSubjectQuestions.ExplainGraph);
+	}
+
+	private void OnConversationChanged(object? sender, PropertyChangedEventArgs e)
+	{
+		if (e.PropertyName is nameof(IntelligenceConversationViewModel.CanAsk)) UpdateExplain();
+	}
+
+	private void UpdateExplain()
+	{
+		var visible = CanExplain;
+#if IOS
+		visible &= !TabBarButtons.IsAvailable;
+		ShowGlass();
+#endif
+		ExplainButton.IsVisible = visible;
+	}
 
 	private void UpdateShowAllFallback()
 	{
@@ -272,6 +314,7 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 	protected override void OnDisappearing()
 	{
 		_active = false;
+		_conversation.PropertyChanged -= OnConversationChanged;
 		_viewModel.CancelPendingResize();
 		_viewModel.SuspendEvents();
 		_viewModel.Window.CancelPendingGesture();
@@ -285,7 +328,7 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 #if IOS
 		TabBarButtons.Moved -= OnTabBarButtonsMoved;
 		TabBarButtons.Hide(this);
-		_glassShowsAll = null;
+		_glassShown = null;
 #endif
 	}
 
@@ -294,8 +337,9 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 	{
 		if (!_active || !TabBarButtons.IsAvailable) return;
 		var showAll = _viewModel.SomeHidden;
-		if (!force && _glassShowsAll == showAll) return;
-		_glassShowsAll = showAll;
+		var shown = (showAll, CanExplain);
+		if (!force && _glassShown == shown) return;
+		_glassShown = shown;
 		List<GlassAction> actions =
 		[
 			new("chevron.backward", "Back to " + BackBar.PreviousTitle(this),
@@ -306,6 +350,8 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 			actions.Add(new("eye", "Show all graph series",
 				() => { if (_active && _viewModel.ShowAllCommand.CanExecute(null)) _viewModel.ShowAllCommand.Execute(null); }));
 		}
+
+		if (shown.CanExplain) actions.Add(new("sparkles", "Explain this graph", () => _ = ExplainAsync()));
 
 		TabBarButtons.Show(this, null, string.Empty, actions);
 	}

@@ -48,6 +48,20 @@ public sealed class DemoIntelligenceModelTests : IDisposable
     }
 
     [Fact]
+    public async Task Things_in_the_demo_can_be_checked_and_asked_about()
+    {
+        var spotlight = new IntelligenceSpotlight(_session, new IntelligenceDeviceTransports(_transport, _settings, _session));
+        var scope = SessionScope.Capture(_session)!.Value;
+        var device = (await _client.Devices.ListAsync())[0];
+        var rule = (await _client.Rules.ListAsync())[0];
+        foreach (var identity in new DesktopNMS.Core.Intelligence.IntelligenceObjectReference[] { new("device", device.DeviceId), new("rule", rule.Id) })
+        {
+            var found = await spotlight.ResolveAsync(scope, identity, CancellationToken.None);
+            Assert.Equal(identity, found.Result?.Identity);
+        }
+    }
+
+    [Fact]
     public async Task With_no_model_on_the_phone_the_demo_offers_and_answers_its_examples()
     {
         var model = new DemoIntelligenceModel(new NoIntelligenceModel(), _demo);

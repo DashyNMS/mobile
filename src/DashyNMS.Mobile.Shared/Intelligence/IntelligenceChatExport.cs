@@ -26,7 +26,11 @@ public sealed record ExportedChatImage(byte[] Data, string MimeType)
 /// <summary>One message as exported: who said it, when, and what the reader saw.</summary>
 /// <param name="Markdown">An answer's readable Markdown, with device and alert references already written out as names. A question's plain text.</param>
 /// <param name="Note">Why an answer may be incomplete, or null when it finished.</param>
-public sealed record ExportedChatMessage(bool IsUser, DateTimeOffset? At, string Markdown, IReadOnlyList<ExportedChatImage> Images, string? Note);
+public sealed record ExportedChatMessage(bool IsUser, DateTimeOffset? At, string Markdown, IReadOnlyList<ExportedChatImage> Images, string? Note)
+{
+    /// <summary>What a question was asked about, as its chips showed it: "Log line: Interface went down".</summary>
+    public IReadOnlyList<string> About { get; init; } = [];
+}
 
 /// <summary>
 /// An Intelligence chat ready to save as Markdown or PDF (#315). It holds only
@@ -43,7 +47,7 @@ public sealed record ExportedChat(string Title, DateTimeOffset ExportedAt, IRead
         var messages = new List<ExportedChatMessage>();
         foreach (var turn in turns)
         {
-            messages.Add(new(true, turn.AskedAt, turn.Question.Trim(), [], null));
+            messages.Add(new(true, turn.AskedAt, turn.Question.Trim(), [], null) { About = turn.Attachments.Select(a => a.Kind + ": " + a.Title).ToArray() });
             var note = turn.State switch
             {
                 IntelligenceTurnState.Running => "This answer was still being written when the chat was exported. Only the part written so far is included.",
@@ -151,6 +155,7 @@ public static partial class IntelligenceChatMarkdown
             if (message.IsUser)
             {
                 text.Append(EscapeQuestion(message.Markdown)).Append('\n');
+                foreach (var about in message.About) text.Append("\n> **About** ").Append(EscapeLine(about)).Append('\n');
                 continue;
             }
 
