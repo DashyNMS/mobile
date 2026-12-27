@@ -52,7 +52,7 @@ DashyNMS Mobile puts a user's LibreNMS network in their pocket as the mobile com
 - Privacy summary: `PRIVACY.md`.
 - Accessibility statement: `ACCESSIBILITY.md`.
 - Intelligence parity specification: `docs/INTELLIGENCE.md`.
-- Existing iOS design documentation: `docs/DESIGN.md`.
+- Existing iOS design documentation: `DESIGN.md`.
 - **Absences not to fabricate:** No published customer testimonials, case studies, user counts, benchmarks, press quotes, or formal WCAG conformance audit results.
 
 ## Product Principles
@@ -67,4 +67,4 @@ DashyNMS Mobile puts a user's LibreNMS network in their pocket as the mobile com
 
 - No formal accessibility conformance audit has been completed and the project does not claim WCAG conformance (`ACCESSIBILITY.md`).
 - Accessibility barriers are triaged alongside other bugs via GitHub issues (`accessibility` label) or `support@dashynms.net`.
-- Existing iOS implementation guidelines (`docs/DESIGN.md`) require Dynamic Type support, at least 4.5:1 contrast for enabled normal-size text, and at least 3:1 non-text contrast for interactive boundaries without visible labels.
+- Existing iOS implementation guidelines (`DESIGN.md`) require Dynamic Type support, at least 4.5:1 contrast for enabled normal-size text, and at least 3:1 non-text contrast for interactive boundaries without visible labels.

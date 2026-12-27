@@ -604,9 +604,25 @@ To ship an iOS build, see [Builds and releases](#builds-and-releases) below. The
 and release builds sign the app and upload it to App Store Connect, with no
 Mac needed.
 
+### Product and design references
+
+[`PRODUCT.md`](../PRODUCT.md) says who the app is for and what it must do.
+[`DESIGN.md`](../DESIGN.md) holds the design system (colours, type, components)
+and the iOS rules for layout, navigation, states and acceptance. Read both before
+changing UI. `Colors.xaml`, `Styles.xaml` and `App.xaml` stay the source of truth,
+so a change to a shared token, style or rule updates `DESIGN.md` in the same PR.
+
+Both files follow the formats [Impeccable](https://impeccable.style/) reads, and
+`.impeccable/design.json` holds the extra detail its tools use, such as sample
+components. When `DESIGN.md` changes, regenerate it with `/impeccable document`,
+then run `/impeccable doctor`. The doctor reports `DESIGN.md` as long. That is
+expected, because the visual system and the iOS rules are kept in one file (#741);
+don't compact it. Impeccable is optional and isn't part of this repository;
+install it for your own agent from its website.
+
 ### Accessibility checklist for new pages
 
-Before shipping a new or changed page (#131; full iOS spec in `docs/DESIGN.md` section 12):
+Before shipping a new or changed page (#131; full iOS spec in [`DESIGN.md`](../DESIGN.md#accessibility)):
 
 - **VoiceOver / screen reader:** Give every icon-only button, dot, chip and card a clear `SemanticProperties.Description` (and `Hint` where the action isn't obvious). Set `HeadingLevel="Level1"` on page titles and `Level2` on group headings. Exclude decorative chevrons, dots and fades with `AutomationProperties.IsInAccessibleTree="False"`. Expose actionable rows as one button with a joined description and put secondary row actions (Pin, Copy) as separate 44pt buttons naming their target. State status in words alongside colour.
 - **Dynamic Type:** Use `MinimumHeightRequest`, not fixed `HeightRequest`, on buttons, chips and segments; wrap titles and labels (`WordWrap` for prose, `CharacterWrap` for identifiers) so nothing clips at maximum text size.
