@@ -26,6 +26,8 @@ public sealed class DashboardCardTemplateSelector : DataTemplateSelector
 
     public DataTemplate? PoeBudgets { get; set; }
 
+    public DataTemplate? Vulnerabilities { get; set; }
+
     /// <summary>Top interfaces, Top errors and Top devices share one (#103).</summary>
     public DataTemplate? Top { get; set; }
 
@@ -48,6 +50,7 @@ public sealed class DashboardCardTemplateSelector : DataTemplateSelector
             DashboardLayout.Graph => Graph,
             DashboardLayout.Wireless => Wireless,
             DashboardLayout.PoeBudgets => PoeBudgets,
+            DashboardLayout.Vulnerabilities => Vulnerabilities,
             DashboardLayout.TopInterfaces or DashboardLayout.TopErrors or DashboardLayout.TopDevices => Top,
             DashboardLayout.EventLog => EventLog,
             DashboardLayout.Graylog => Graylog,

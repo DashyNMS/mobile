@@ -31,10 +31,14 @@ public sealed partial class CompactNetworkLookups
             new($"Admin {Clean(port.AdminStatus)}; operational {Clean(port.OperStatus)}; speed {Count(port.SpeedMbps)} Mbps; duplex {Clean(port.Duplex)}; MTU {Count(port.Mtu)}; VLAN {Count(port.Vlan)}."),
             new($"Traffic in {Number(port.InMbps)} Mbps; out {Number(port.OutMbps)} Mbps. Errors in {Number(port.InErrorsPerSec)}/s; out {Number(port.OutErrorsPerSec)}/s; last poll in {Count(port.InErrorsLastPoll)}; out {Count(port.OutErrorsLastPoll)}."),
         };
+        var discarding = port.Discards is { } now && (now.In?.LastPoll > 0 || now.Out?.LastPoll > 0);
+        if (discarding) rows.Add(DiscardRow(port.Discards!));
         if (port.DisabledInLibrenms is { } disabled) rows.Add(new("Disabled in LibreNMS: " + (disabled ? "yes" : "no")));
         rows.AddRange((port.Vlans ?? []).Select(v => new Row($"VLAN {Id(v.Vlan)}: {(v.Untagged ? "untagged" : "tagged")}.")));
         rows.AddRange((data.Neighbours ?? []).Select(n => TopologyDevice(n.RemoteDeviceId ?? 0, n.RemoteHostname,
             $"Neighbour {Clean(n.RemoteHostname)}; {Clean(n.Protocol)}; port {Clean(n.RemotePort)}; platform {Clean(n.RemotePlatform)}.", at)));
+        // Nothing dropped, or nothing known: after the neighbours, which it would push out of a long reply.
+        if (!discarding && port.Discards is { } quiet) rows.Add(DiscardRow(quiet));
         return Rows(AlertUnavailable(data.Unavailable) + found.Summary, rows);
     }
 

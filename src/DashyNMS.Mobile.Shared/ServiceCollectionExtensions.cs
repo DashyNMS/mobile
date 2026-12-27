@@ -74,6 +74,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<DesktopNMS.Core.Services.IDashboardLayoutService>(sp => sp.GetRequiredService<CorePolling>().Layout);
         services.AddSingleton<DeviceBookmarks>();
         services.AddSingleton<MaintenanceScan>();
+        services.AddSingleton<DeviceSections.DeviceRediscoveries>();
 
         // On the backup address, and the way back (#114) - the dashboard's pill and Settings' Server card.
         services.AddSingleton<BackupAddressStatus>();
@@ -167,7 +168,10 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<TimeProvider>(),
             sp.GetRequiredService<Intelligence.IntelligenceDeviceTransports>().Open,
             sp.GetRequiredService<SensorDefinitions>().ReadOnlyStore,
-            sp.GetRequiredService<Intelligence.IntelligenceIntegrations>()));
+            sp.GetRequiredService<Intelligence.IntelligenceIntegrations>(),
+            () => sp.GetRequiredService<Vulnerabilities.IMobileAdvisoryService>().Snapshot,
+            token => sp.GetRequiredService<Vulnerabilities.IMobileAdvisoryService>() is { IsEnabled: true } advisories
+                ? Vulnerabilities.AdvisoryInventory.EnsureInventoryAsync(advisories, sp.GetRequiredService<CorePolling>(), token) : Task.CompletedTask));
         services.AddSingleton<Intelligence.IntelligencePreferences>();
         services.AddTransient<Intelligence.IntelligenceSettingsViewModel>();
         services.AddSingleton<Intelligence.IntelligenceConversationViewModel>();

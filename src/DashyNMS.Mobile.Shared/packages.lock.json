@@ -10,18 +10,18 @@
       },
       "DashyNMS.Agent.Shared": {
         "type": "Direct",
-        "requested": "[2.0.0, )",
-        "resolved": "2.0.0",
-        "contentHash": "B+qxj0YcZxpSfxEgNZ3t41Mg/KWkiIIuoLxFesCpYXYcWgwsL2KrXA/6uSLPhZwGiwEr24weSNwkKE5xMil+mw==",
+        "requested": "[2.1.0, )",
+        "resolved": "2.1.0",
+        "contentHash": "IHfLY98iimpno1rIqom+5kthVvudgME5g2LzBqa8XeCaXZMSFJsjKHKpV8XmNg+v+UzrRzWR9Mu+ET45W+EFhQ==",
         "dependencies": {
-          "DashyNMS.Core": "2.0.0"
+          "DashyNMS.Core": "2.1.0"
         }
       },
       "DashyNMS.Core": {
         "type": "Direct",
-        "requested": "[2.1.0-edge.34, )",
-        "resolved": "2.1.0-edge.34",
-        "contentHash": "Z5GZChHd5TUuAvDtBiHkKzW3QZdr/tuxZnnC/ssk0Nw7GIO/4oKktPR5bSaMTgBrZeywv8zqd/JKDJxzMMDh0Q==",
+        "requested": "[2.1.0, )",
+        "resolved": "2.1.0",
+        "contentHash": "KDnIVY4m6cVGgi7WAS7XT8KZY/Sv+Fve+gcDq9YQhZdubjh3+7sOVEMQqMyhJDYrYqUotR3yt8JJV8wAwUP67g==",
         "dependencies": {
           "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.16",
           "Microsoft.Extensions.Logging.Abstractions": "10.0.16"

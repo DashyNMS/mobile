@@ -17,6 +17,7 @@ public sealed class GraphImageCache
 {
     private readonly Dictionary<GraphImageKey, LinkedListNode<(GraphImageKey Key, GraphImage Image)>> _entries = new();
     private readonly LinkedList<(GraphImageKey Key, GraphImage Image)> _order = new();
+    private int _generation;
 
     /// <summary>Creates a cache holding at most <paramref name="capacity"/> rendered graphs.</summary>
     public GraphImageCache(int capacity = 64)
@@ -52,10 +53,12 @@ public sealed class GraphImageCache
             return existing.Value.Image;
         }
 
+        var generation = _generation;
         var image = await client.Graphs.GetImageAsync(request, cancellationToken);
         GraphImages.ThrowIfDenied(image.Svg);
 
-        if (key is not null)
+        // Asked for before Clear: whoever cleared it wants a newer image than this one.
+        if (key is not null && generation == _generation)
         {
             if (_entries.TryGetValue(key, out var raced))
             {
@@ -94,6 +97,7 @@ public sealed class GraphImageCache
     /// <summary>Drops all cached images (for example when switching devices).</summary>
     public void Clear()
     {
+        _generation++;
         _entries.Clear();
         _order.Clear();
     }

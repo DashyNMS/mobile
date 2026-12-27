@@ -32,16 +32,55 @@ public sealed partial class IntelligencePage
         return chip;
     }
 
+    /// <summary>
+    /// Something the next question is about (#821): its icon and title, removed by a tap.
+    /// The title is cut short here; the question carries the whole of it.
+    /// </summary>
+    private Grid AttachmentChip(IntelligenceAttachment attachment)
+    {
+        var chip = ComposerChip("", "Remove " + attachment.Kind.ToLowerInvariant() + " " + attachment.Title + " from the question", _conversation.CanAsk,
+            () => _conversation.RemoveAttachment(attachment));
+        chip.HorizontalOptions = LayoutOptions.Fill;
+        var icon = Glyph(attachment.Kind switch
+        {
+            IntelligenceAttachments.Graph => Icons.Graph,
+            IntelligenceAttachments.Neighbour or IntelligenceAttachments.Address or IntelligenceAttachments.Link => Icons.Link,
+            _ => Icons.Lines,
+        }, 18);
+        icon.SetAppThemeColor(Microsoft.Maui.Controls.Shapes.Path.StrokeProperty, ThemeColour("PrimaryTextLight"), ThemeColour("PrimaryTextDark"));
+        var title = new Label
+        {
+            Text = attachment.Title, FontFamily = "BodySemibold", FontSize = 14, MaximumWidthRequest = 220, MaxLines = 1,
+            LineBreakMode = LineBreakMode.TailTruncation, VerticalOptions = LayoutOptions.Center,
+        };
+        var remove = new Label { Text = "×", FontSize = 16, VerticalOptions = LayoutOptions.Center };
+        foreach (var label in new[] { title, remove })
+        {
+            label.SetAppThemeColor(Label.TextColorProperty, ThemeColour("TextLight"), ThemeColour("TextDark"));
+            AutomationProperties.SetIsInAccessibleTree(label, false);
+        }
+        return new Grid
+        {
+            SafeAreaEdges = SafeAreaEdges.None,
+            Children =
+            {
+                chip,
+                new HorizontalStackLayout { Spacing = 8, Padding = new Thickness(12, 0, 14, 0), InputTransparent = true, Children = { icon, title, remove } },
+            },
+        };
+    }
+
     private void RefreshSpotlight()
     {
         _spotlightButton.IsEnabled = _conversation.CanAsk;
-        var stamp = _conversation.ChatRevision + ":" + _conversation.CanAsk + ":" + _conversation.HasPreviousObjectChat + ":" + _conversation.SpotlightInstructions + ":" + string.Join("|", _conversation.Spotlight.Select(s => s.Name));
+        var stamp = _conversation.ChatRevision + ":" + _conversation.CanAsk + ":" + _conversation.HasPreviousObjectChat + ":" + _conversation.SpotlightInstructions + ":" + string.Join("|", _conversation.Spotlight.Select(s => s.Name)) + ":" + string.Join("|", _conversation.Attachments.Select(a => a.Kind + a.Title));
         if (stamp == _spotlightStamp) return;
         _spotlightStamp = stamp;
         _spotlightControls.Children.Clear();
-        if (_conversation.Spotlight.Count > 0)
+        if (_conversation.Spotlight.Count > 0 || _conversation.Attachments.Count > 0)
         {
             var choices = new HorizontalStackLayout { Spacing = 8 };
+            foreach (var attachment in _conversation.Attachments) choices.Children.Add(AttachmentChip(attachment));
             foreach (var item in _conversation.Spotlight)
             {
                 var captured = item;

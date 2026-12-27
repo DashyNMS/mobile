@@ -44,6 +44,8 @@ is listed here with its reason. Anything else is a gap and needs an issue.
 | No Full report detail level on the device | Too long for the on-device answer budget. |
 | No web search | It's ChatGPT's hosted tool, and arrives with #577. |
 | Graph image input depends on the native model route and context | iOS 27 models advertising vision receive typed image tool output within a 1,536-token image reserve. iOS 26, failed decoding and images over the reserve use the same metadata rows with a truthful notice. The person and saved chat retain the graph. |
+| Attached text is shortened, and graph images give way, when they don't fit | A question can carry eight attachments of up to 2,000 characters a field, which alone would overflow 4,096 tokens. Fields are cut evenly, to 120 characters at the shortest, and marked `[shortened]`; the chat keeps them whole. When two graph images don't fit, the model gets one, or none at 4,096 tokens, with the rest as text (#821). |
+| A configuration comparison and a line on the network map can't be attached | The phone has no row or card for either. A backup, a neighbour link and each device on the map can be (#821). |
 | Report this answer, and the Private Cloud Compute notice | Store rules for the phone (#574, #575). |
 
 Where the phone is more accurate than MCP, it keeps its value and the fix goes
@@ -161,7 +163,7 @@ A tool is finished when every item in
 - **Budgets.** Each question's tools and lookup limit are chosen from the model's
   reported `contextSize` and measured token costs (#637); see
   [Tool choice and budgets](#tool-choice-and-budgets-637). Everything stays within
-  80% of the context. All 24 definitions never go into the on-device context at
+  80% of the context. All 25 definitions never go into the on-device context at
   once.
 - **Notices before data leaves the phone.** On the device nothing is sent.
   Private Cloud Compute (#575) and ChatGPT (#577) send questions and lookup
@@ -198,7 +200,7 @@ never inferred from CI.
 
 ## Catalogue
 
-DashyNMS/mcp's Agent has 24 tools, all in Core's allowlist and marked read-only.
+DashyNMS/mcp's Agent has 25 network tools, all in Core's allowlist and marked read-only.
 To refresh, count the `McpServerTool(Name = ...)` attributes under
 `src/DashyNMS.Agent/Tools` and compare them with `IntelligenceToolAllowlist.Names`.
 
@@ -211,12 +213,13 @@ To refresh, count the `McpServerTool(Name = ...)` attributes under
 | `device_sensors` | Threshold-assessed readings, problems first | Shared, by device only | #636, #639 |
 | `list_groups_and_locations` | Group and location catalogue | Shared, with exact filter names in evidence | #642 |
 | `alert_details`, `alert_rules` | Fault and rule detail, history, rule search | Shared, bounded detail rows and source-qualified alert evidence | #641 |
-| `port_status`, `device_neighbours`, `trace_endpoint` | One port's state, links, tracing through stored ARP/FDB | Shared, bounded rows and device evidence | #643 |
+| `port_status`, `device_neighbours`, `trace_endpoint` | One port's state, discards, links, tracing through stored ARP/FDB | Shared, bounded rows and device evidence | #643 |
 | `top_interfaces`, `top_errors`, `top_devices`, `health_overview` | Ranked metrics and scoped sensor assessment | Shared, with captured host thresholds | #644 |
 | `device_events`, `network_events`, `what_changed` | Event and change history | Shared timelines and optional-service change context | #645 |
 | `search_logs` | Graylog messages | Shared, offered after a configured readiness probe | #646 |
 | `config_backup`, `config_diff`, `recent_config_changes` | Unimus configuration | Shared, with captured config-text policy | #647 |
-| `device_details` | Inventory, VLANs, FDB, ARP, PoE, wireless, routing, addresses | Shared section selection and paging | #648 |
+| `device_details` | Inventory, transceivers, VLANs, FDB, ARP, PoE, wireless, routing, addresses | Shared section selection and paging | #648 |
+| `firmware_vulnerabilities` | Firmware CVEs from stored NVD and CISA checks, with coverage gaps | Shared, over the phone's own stored results | #769 |
 | `graph` | Graph images | Shared lookup, restricted image transport and typed answer attachments | #649 |
 
 No write, acknowledgement, rediscovery or remote MCP service is proposed.
@@ -508,6 +511,9 @@ port and sensor paths, the fixed 800×250 query Shared builds, and the SVG
 permission probe. Port names are canonical escaped path components; traversal,
 extra query parameters, bodies, writes and raw text reads are refused.
 
+A port's `poe` graph is allowed (#774). When LibreNMS has no PoE history for the port
+the reply has no image and leads with that, as unknown rather than no power drawn.
+
 Incomplete listings lead the reply, including a successful image with partial
 inventory and an unknown negative result. Metadata retains type, local custom
 window/preset, selected port/sensor and alternative graph types as whole rows.
@@ -526,7 +532,9 @@ Foundation Models Prompt tool output containing the correlated image. C# passes
 NSData alongside text, never base64 in the text or an ambient shared image buffer.
 The conversation reserves 1,536 extra tokens per result when graph is offered
 on an image-capable route. Native counts the image as an Attachment before
-submitting it. Invalid decoding, encoded data over Core's 2 MiB limit, decoded
+submitting it. When two images don't fit beside the question, the conversation
+keeps room for one, then none: images past that count reach the model as their
+metadata text, and the notice says so. Invalid decoding, encoded data over Core's 2 MiB limit, decoded
 dimensions over 2048×1024, token-count failure or cost above that reserve uses
 the metadata-only text. That fallback keeps exactly the same rows and evidence,
 and stays within 900 characters. Native reports submission by an attempt-local
@@ -663,6 +671,9 @@ search. Config Summary shows counts without text; Full shows shared-redacted
 diff rows; Off makes no Unimus request. Internal MCP environment-variable wording
 is replaced with the phone's saved preference wording.
 
+A count of zero messages is followed by what it can't rule out, such as messages
+Graylog no longer keeps. Sample lines say which of the window's messages they are (#774).
+
 Source failures and window coverage precede detail rows. Config version and
 backup times, change counts, timeline events, optional log samples and diff rows
 then share the whole-row budget. Omitted rows and upstream caps are counted;
@@ -730,6 +741,10 @@ owns type/problem filtering, the bounded scope fallback, denied-device count and
 paging. An unscoped denied sensor fleet read is refused; denied devices in a
 permitted fallback lead the reply and are excluded from sensor counts.
 
+For optics the heading also counts readings with no value, no light or no limits of
+their own, and rows carry the headroom they're ranked by (#774). A device's names,
+address and location appear on its first reading only, so more readings fit.
+
 Whole rows outside 900 characters and candidates outside the requested page are
 counted as omitted. Only displayed rows supply device and sensor chips. Health
 paging metadata precedes readings, and type counts are separate rows. HTTP tests
@@ -747,6 +762,49 @@ offset. Device acceptance remains pending while this PR is draft.
 | --- | --- | --- |
 | `health_overview` | `readings.reading.rank` | Sorting metadata. The displayed readings already follow the shared order. |
 
+
+### How firmware_vulnerabilities is built
+
+`HostFirmwareVulnerabilities` (DashyNMS/mcp#220) owns matching results to visible
+devices, ranking, coverage, paging and redaction. The phone gives it
+`IMobileAdvisoryService.Snapshot`, the results **Vulnerabilities** shows, read on
+each call. So the answer and the page agree, a question never contacts NVD or CISA,
+and turning checks off or signing out empties the answer straight away. When checks
+are off the reply says so and where to turn them on; it never says none were found.
+After a launch the results match no device until something supplies the device list, so
+a question supplies it as the page does (`AdvisoryInventory`), which asks LibreNMS only.
+
+The device list is read with the captured connection and decides what can be in an
+answer: stored results for a device this account can't see are dropped, and a visible
+device with no result counts as a gap. The tool shares the config lookups' client,
+because both need only the device list, group list and group membership. A device
+argument resolves as every tool's does.
+
+Every reply leads with coverage and dates, so the budget can't turn "couldn't be
+assessed" into "none found". A page too long for one reply keeps the rows that fit and
+moves its next offset with them, so **Next offset** always starts at the first row left
+out. Hardware and location go first, then the dates and sources beside each row; a row
+still too long alone is cut between facts rather than skipped. Being on CISA's exploited list is said of the CVE, never of a device, and device
+chips carry no state or severity. The CVE's description comes last, when there's room.
+
+Nothing new leaves the phone: on-device answers send nothing, and #577's gate for
+other providers is unchanged. `SharedFirmwareVulnerabilitiesHttpTests` covers restricted
+accounts, gaps, refusals, sign-out, cancellation and the deadline, and `VulnerabilitiesTests`
+compares the answers with the page on one fixture.
+
+#### Vulnerability facts left out
+
+The first column is the question asked, because each returns a different list. A page
+too long for one reply also drops `freshness.oldest_check`, `page.limit`, `devices.checked_at`
+and the CVE's dates and source, which every page that fits shows.
+
+| Question | Left out | Why |
+| --- | --- | --- |
+| list | `vulnerabilities.description`, `vulnerabilities.published`, `vulnerabilities.last_modified`, `vulnerabilities.sources` | Budget. Asking about one CVE gives them. |
+| list | `vulnerabilities.affected.display`, `vulnerabilities.affected.location`, `vulnerabilities.affected.os`, `vulnerabilities.affected.hardware`, `vulnerabilities.affected.installed_version`, `vulnerabilities.affected.affected_versions`, `vulnerabilities.affected.missing_evidence`, `vulnerabilities.affected.checked_at`, `vulnerabilities.affected.current` | Budget. Rows name the devices with their markers; asking about one CVE gives each device's evidence. |
+| CVE | `devices.os`, `devices.hardware`, `devices.location` | Shown when every device still fits with them; another device is worth more. |
+| coverage gaps | `coverage_gaps.os`, `coverage_gaps.hardware`, `coverage_gaps.location` | As above. |
+| CVE | `devices.display`, `vulnerabilities.description` | Rows name the device in the person's naming style with its marker. A description too long for the room left is dropped rather than cut. |
 
 ### How device_details is built
 
@@ -777,6 +835,23 @@ an inventory page with the phone's text. Additional HTTP cases cover populated
 wireless data and page metadata before budget omissions. iPhone acceptance
 remains pending while this PR is draft.
 
+The `transceivers` section (#774, DashyNMS/mcp#221) also reads
+`devices/{id}/transceivers`, only when it's asked for. Readings are judged by the
+person's own thresholds, captured per question as for device_sensors. A module gives
+its port, type and model, its warning and critical readings, its inventory, then its
+other readings, after any problem reading that belongs to no single module, so the budget drops the healthy ones first. A light level shows its
+lane, its headroom and whose limits applied when they aren't the sensor's own. A value
+that means no light is said not to be judged. Readings that couldn't be read, or that
+two modules could claim, are said to be unknown rather than left out. The copied
+`Fixtures/Diagnostics` checks this section, `port_status` discards, optical
+health_overview and missing PoE history against the shared operation.
+
+#### Device detail facts left out
+
+| Tool | Left out | Why |
+| --- | --- | --- |
+| `device_details` | `transceivers.modules.readings.reading.rank`, `transceivers.unmatched_readings.reading.rank` | Sorting metadata. Each module's readings are already shown worst first. |
+
 ### How port, neighbour and trace tools are built
 
 `HostPortLookups` owns all port resolution, topology ordering, reverse-neighbour
@@ -788,7 +863,12 @@ ARP collection paths and 12-digit lowercase MAC FDB collection paths, with the
 right model type and collection key. Query strings, path escapes, raw sends,
 maintenance, other resources and writes are refused before transport.
 
-Port rows include state, speed, duplex, MTU, VLANs, traffic, errors and neighbour
+`port_status` also reads `ports/{id}` with its statistics, for the one port that was
+asked about (#774). Discards keep their direction and poll interval. A direction
+LibreNMS doesn't report and a counter that was reset are unknown, never zero, and a
+refused read is named in the heading.
+
+Port rows include state, speed, duplex, MTU, VLANs, traffic, errors, discards and neighbour
 observations. Neighbour rows retain reported/reverse direction and protocol.
 Known positive device IDs supply chips; an unmonitored neighbour stays text.
 The app has no port marker, so port IDs are plain facts beside a device chip.
@@ -1030,6 +1110,15 @@ its reason. `IntelligenceInstructionsTests` reads Core's blocks from the pinned
 package and fails when one has a line the map doesn't, so a rule desktop adds
 shows up here. Full report is desktop's alone and isn't mapped.
 
+The phone's base block also says to call a lookup before answering, in Lookups
+and again as its last section, which Core's doesn't. Without it the on-device
+model often answered from the tool descriptions and invented the figures. Measured
+on macOS 27.2's on-device model with the balanced block and one tool offered,
+"Which devices have a critical alert?" and "Which sensors have problems?" called
+a lookup in 0 of 6 tries before and 6 of 6 after, and "Which vulnerabilities
+need review first?" in 0 of 9 before and 4 of 4 after. The rule makes that much
+more likely; it can't guarantee it. Repeat this when either block changes.
+
 Device checks (a request to change the network declined, an ambiguous name
 answered with a question, a status answer with coloured bullets) are recorded
 here once run on an eligible iPhone.
@@ -1076,11 +1165,29 @@ Rows use `IntelligenceObjectTargets` for typed identity, shared by swipe,
 long-press and accessibility actions. Section rows retain sensor/port or
 scope identity explicitly; rankings keep ports and map pins carry a verified
 LibreNMS location ID separately from their map-local index. Without that ID a
-map location is not offered as an object. Log and Graylog rows use their
-resolved device, and neighbour links use the local device.
+map location is not offered as an object. Alert rules, Network Search results
+and network map nodes are objects too.
+
+Things with no ID to look up become Core `IntelligenceAttachment`s (#821): log
+lines, Graylog messages, neighbours, addresses that match no device,
+configuration backups, and the graph on screen with its type and time range.
+Their device, port or alert is still looked up as an object when there is one.
+A backup carries its dates and never its text, and isn't offered while
+**Configuration text** is Off.
+
+An attachment goes with one question, as a chip that can be removed first.
+Core's `Describe` writes it after the question as JSON, labelled as data and
+never instructions; nothing in it reaches the instructions or chooses a tool.
+Fixed words for its kind do that instead. Each question keeps what it was about
+through retry, edit, saving, reopening and export.
+
+`IntelligenceSubjectQuestions` offers two or three questions suited to the kind
+in place of the starters. A menu asks whether it goes in a new chat or the open
+one, only when the open one has something in it. Nothing is sent until the
+person asks.
 
 The entry captures the row's connection generation. `AskIntelligenceService`
-revalidates the exact object before starting a new chat. Saved mode uses the
+revalidates the exact object before changing any chat. Saved mode uses the
 existing save-before-leaving flow. Single-chat mode retains preceding chats
 and drafts in memory only; Switch to previous chat cycles back without writing
 them, and a connection change clears them. Delete saved chats marks the current
@@ -1158,7 +1265,7 @@ successful generation-bound background monitor polls.
 
 ## Batch 7 packages (core#90)
 
-Mobile pins the 2.0.0 releases of both packages. Shared `2.0.0` comes from
+Mobile pinned the 2.0.0 releases of both packages. Shared `2.0.0` comes from
 DashyNMS/mcp, protected `main` commit
 `7bbe066af0c0f1bb4cf55a058038757be46c9c3d`, published by `shared-package.yml`
 in Release build run 46249544999. Its minimum Core is now `2.0.0`, and the
@@ -1183,6 +1290,20 @@ reports a source that limits requests as a failed lookup. Batch 9 moved to it fo
 Core's guide loader (Help, #668). Its catalogue also lists MCP's `dashynms_help`
 (DashyNMS/mcp#164), which the phone doesn't offer the model: Help in Settings shows
 the same guide, and its lookups would spend the context a network question needs.
+
+## Shared 2.1 packages (#769, #774)
+
+Mobile pins the 2.1.0 releases of both packages (#819). Shared `2.1.0` comes from
+DashyNMS/mcp's protected `main` commit
+`e14a7525eece62b27265246aa9921f25ed9a65c4`, published by `shared-package.yml` in
+Release build run 52028519548. Core is `2.1.0` (DashyNMS/core
+`0d14065c3c011d3cb7cf6e2f3fb766af699f284f`), its minimum Core. The Shared package
+SHA-256 is
+`40aa331d76a8e72953fb3e087fbf5b441794ef905812869be613bc3ad052f404`.
+Its GitHub-hosted provenance attestation was verified against that commit and
+`shared-package.yml` before pinning. MCP changed no shared fixtures since edge.31
+(`b27d507266447aa9e8f8e5a8ac065b6691f3d458`), where the PortLookups, Graphs and
+Diagnostics fixtures stay pinned.
 
 ## Batch 9 demo example conversation (#234)
 

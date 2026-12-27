@@ -106,6 +106,13 @@ public sealed partial class IntelligenceFactsTests
             var parts = marker[9..^2].Split(':', 2);
             return lines.FirstOrDefault(l => l.StartsWith("Top " + parts[0] + " " + CompactNetworkLookups.Clean(parts[1]) + ":", StringComparison.Ordinal));
         }
+        if (marker.StartsWith("[[module:", StringComparison.Ordinal))
+        {
+            // Its inventory is a row of its own, which can be left out and counted.
+            var port = marker[9..^2];
+            var moduleRows = lines.Where(l => l.StartsWith("Module ", StringComparison.Ordinal) && (l.Contains("(ID " + port + ")", StringComparison.Ordinal) || l.Contains("port ID " + port, StringComparison.Ordinal))).ToArray();
+            return moduleRows.Length < 2 ? null : string.Join("\n", moduleRows);
+        }
         if (marker.StartsWith("[[entry:", StringComparison.Ordinal))
         {
             var parts = marker[8..^2].Split(':', 2);
@@ -175,10 +182,10 @@ public sealed partial class IntelligenceFactsTests
 
     // ---- Running a phone tool over the fixture MCP was recorded on.
 
-    private static async Task<string> Run(string tool, string arguments)
+    private static async Task<string> Run(string tool, string arguments, string? fixture = null)
     {
         var routeTool = tool == "active_alerts" && arguments.Contains("since", StringComparison.Ordinal) ? "active_alerts-history" : tool;
-        var routes = Routes(routeTool);
+        var routes = Routes(fixture ?? routeTool);
         using var server = new FixtureServer(path => routes.GetValueOrDefault(path) ?? routes.GetValueOrDefault(path.Split('?')[0]));
         using var shared = new LibreNmsTransport(NullLogger<LibreNmsTransport>.Instance);
         var settings = Fakes.Settings(new AppSettings { TimeoutSeconds = 5 });
@@ -247,6 +254,10 @@ public sealed partial class IntelligenceFactsTests
                 using (var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(Fixtures, "PortLookups", "routes.json"))))
                     foreach (var route in json.RootElement.EnumerateObject()) routes[route.Name] = new(200, route.Value.GetRawText());
                 break;
+            case "diagnostics":
+                using (var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(Fixtures, "Diagnostics", "routes.json"))))
+                    foreach (var route in json.RootElement.EnumerateObject()) routes[route.Name] = new(200, route.Value.GetRawText());
+                break;
             case "alert_details":
             case "alert_rules":
                 using (var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(Fixtures, "AlertRules", "routes.json"))))
@@ -279,7 +290,7 @@ public sealed partial class IntelligenceFactsTests
             switch (element.ValueKind)
             {
                 case JsonValueKind.Object:
-                    var own = (graphResult ? GraphRecordMarker(path, element) : null) ?? ConfigRecordMarker(path, element) ?? LogRecordMarker(path, element) ?? (path is "entries" or "librenms.entries" ? HistoryEntryMarker(element) : null) ?? (path == "rules" ? Marker(element, "rule_id", "rule") : null) ?? Marker(element, "sensor_id", "sensor") ?? Marker(element, "alert_id", "alert") ?? Marker(element, "device_id", "device");
+                    var own = (graphResult ? GraphRecordMarker(path, element) : null) ?? ConfigRecordMarker(path, element) ?? LogRecordMarker(path, element) ?? OpticRecordMarker(path, element) ?? (path is "entries" or "librenms.entries" ? HistoryEntryMarker(element) : null) ?? (path == "rules" ? Marker(element, "rule_id", "rule") : null) ?? Marker(element, "sensor_id", "sensor") ?? Marker(element, "alert_id", "alert") ?? Marker(element, "device_id", "device");
                     foreach (var property in element.EnumerateObject())
                     {
                         // Config text is one MCP scalar but mobile retains whole numbered/diff lines.
@@ -310,6 +321,11 @@ public sealed partial class IntelligenceFactsTests
             Walk(property.Value, property.Name == "data" ? "" : property.Name, null);
         return fields;
     }
+
+    /// <summary>A module by its port, and a reading's headroom and lane by the sensor beside them.</summary>
+    private static string? OpticRecordMarker(string path, JsonElement record)
+        => path == "transceivers.modules" ? "[[module:" + record.GetProperty("port_id").GetInt32() + "]]"
+            : record.TryGetProperty("reading", out var reading) && reading.ValueKind == JsonValueKind.Object ? Marker(reading, "sensor_id", "sensor") : null;
 
     private static string? LogRecordMarker(string path, JsonElement record)
     {
@@ -370,6 +386,18 @@ public sealed partial class IntelligenceFactsTests
             var date = DateTime.Parse(value.GetString()!, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal);
             return text.Contains(IntelligenceTime.At(date, new FakeTimeProvider()), StringComparison.Ordinal);
         }
+        // A light level is judged by its sensor's own limits unless the row says whose.
+        if (name == "limits_from" && value.GetString() == "sensor") return !text.Contains("limits from", StringComparison.Ordinal);
+        if (name == "limits_from") return text.Contains(value.GetString() == "app" ? "limits from DashyNMS, not the optic" : "limits from both", StringComparison.Ordinal);
+        if (name == "no_light") return text.Contains("no light, so not judged", StringComparison.Ordinal);
+        if (name == "counter_reset") return text.Contains("counter was reset", StringComparison.Ordinal);
+        if (path == "transceivers.modules.type") return text.Contains(CompactNetworkLookups.Clean(value.GetString()), StringComparison.Ordinal);
+        if (name == "ddm") return text.Contains("diagnostics " + (value.GetBoolean() ? "yes" : "no"), StringComparison.Ordinal);
+        if (name == "readings_ambiguous") return text.Contains("can't be told apart", StringComparison.Ordinal);
+        if (path.StartsWith("port.discards.", StringComparison.Ordinal) && name == "total")
+            return text.Contains("total " + value.GetUInt64().ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal);
+        if (path is "transceivers.none" or "port.discards.none" or "no_history" or "graylog.why_none" or "graylog.lines_are")
+            return text.Contains(CompactNetworkLookups.CleanText(value.GetString()), StringComparison.Ordinal);
         if (name == "still_open") return text.Contains("still open " + (value.GetBoolean() ? "yes" : "no"), StringComparison.Ordinal);
         if (name == "recovery_time_unknown") return value.GetBoolean() && text.Contains("recovery time unknown", StringComparison.Ordinal);
         if (name == "configured")

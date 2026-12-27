@@ -87,6 +87,14 @@ public abstract partial class ViewModelBase : ObservableObject
     public bool HasError => !string.IsNullOrEmpty(ErrorMessage);
 
     /// <summary>
+    /// The last load didn't bring everything it reads, whether or not the page shows an
+    /// error for it (#820): one that was cancelled or timed out shows none.
+    /// </summary>
+    public virtual bool HasReloadError => HasError || _loadCancelled;
+
+    private bool _loadCancelled;
+
+    /// <summary>
     /// Runs <paramref name="work"/> with <see cref="IsBusy"/> set, turning a
     /// failure into <see cref="ErrorMessage"/> rather than an unhandled
     /// exception. Returns false when it failed.
@@ -98,6 +106,7 @@ public abstract partial class ViewModelBase : ObservableObject
         var outcome = LoadOutcome.Loaded;
         IsBusy = true;
         ErrorMessage = null;
+        _loadCancelled = false;
         if (isRead) _failure = null;
         try
         {
@@ -107,6 +116,7 @@ public abstract partial class ViewModelBase : ObservableObject
         catch (OperationCanceledException)
         {
             outcome = LoadOutcome.Cancelled;
+            _loadCancelled = true;
             return false;
         }
         catch (Exception ex)

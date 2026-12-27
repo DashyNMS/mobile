@@ -68,6 +68,9 @@ public static class DashboardLayout
     public const string Graph = DashboardWidgetTypes.Graph;
     public const string Wireless = DashboardWidgetTypes.Wireless;
     public const string PoeBudgets = "PoeBudgets";
+
+    /// <summary>Desktop's name for its widget, so a shared layout shows the same card (#768).</summary>
+    public const string Vulnerabilities = "Vulnerabilities";
     public const string TopInterfaces = DashboardWidgetTypes.TopInterfaces;
     public const string TopErrors = DashboardWidgetTypes.TopErrors;
     public const string TopDevices = DashboardWidgetTypes.TopDevices;
@@ -91,6 +94,7 @@ public static class DashboardLayout
         new(RecentlyViewed, "Recently viewed", "A quick way back into devices you just looked at", "Devices", CardPreview.List),
         new(Wireless, "Wireless", "APs and clients on each wireless controller", "Devices", CardPreview.Total),
         new(PoeBudgets, "PoE budgets", "Switch Power over Ethernet budget use from sensors", "Devices", CardPreview.Ranked),
+        new(Vulnerabilities, "Vulnerabilities", "Severity totals, critical and new CVEs, affected devices or firmware coverage", "Devices", CardPreview.Tiles, AllowsSeveral: true),
         new(TopInterfaces, "Top interfaces", "The busiest ports in the fleet, in and out", "Traffic", CardPreview.Ranked, AllowsSeveral: true),
         new(TopErrors, "Top errors", "The ports with the most errors per second", "Traffic", CardPreview.RankedWarning, AllowsSeveral: true),
         new(TopDevices, "Top devices", "The devices moving the most traffic", "Traffic", CardPreview.Ranked, AllowsSeveral: true),

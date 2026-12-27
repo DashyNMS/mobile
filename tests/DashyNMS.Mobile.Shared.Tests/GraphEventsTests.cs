@@ -140,6 +140,36 @@ public sealed class GraphEventsTests
         Assert.NotEqual(firstShare, secondShare);
     }
 
+    [Theory]
+    [InlineData(120)]
+    [InlineData(175)]
+    [InlineData(360)]
+    public async Task Sizing_the_rail_again_from_its_change_notification_settles(double width)
+    {
+        var client = CreateClient(AxisTrafficSvg, deviceId: 7);
+        SetupLibreNmsEvents(client, deviceId: 7, FixedNow.UtcDateTime);
+
+        var settings = Fakes.Settings();
+        settings.Current.ServerTimestampsAreUtc = true;
+        var vm = new DeviceGraphsViewModel(client, settings: settings, time: new FakeTimeProvider(FixedNow), zone: TimeZoneInfo.Utc);
+        await vm.LoadAsync(7, "core-sw01.example.net");
+        await vm.LoadEnabledEventsAsync();
+
+        // The Graphs page fits the graph, and so sets the rail width, whenever ShowEventRail is raised (#793).
+        var resizes = 0;
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(DeviceGraphsViewModel.ShowEventRail) && ++resizes < 50)
+            {
+                vm.SetEventRailWidth(width);
+            }
+        };
+
+        vm.SetEventRailWidth(width);
+
+        Assert.True(resizes <= 1, $"Rail width {width}pt re-entered {resizes} times");
+    }
+
     [Fact]
     public async Task ShowEventRail_stays_true_during_pan_so_graph_does_not_resize()
     {

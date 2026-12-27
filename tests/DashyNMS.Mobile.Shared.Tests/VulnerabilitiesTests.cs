@@ -4,6 +4,7 @@ using DashyNMS.Mobile.Services;
 using DashyNMS.Mobile.Vulnerabilities;
 using DesktopNMS.Core.Models;
 using DesktopNMS.Core.Services.Advisories;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace DashyNMS.Mobile.Tests;
 
@@ -12,9 +13,20 @@ namespace DashyNMS.Mobile.Tests;
 /// #767 (opt-in advisory notifications) and #776 (unsupported device types,
 /// VulnerabilityDefinitionStore &amp; IOS XE / FortiOS / ProCurve fixtures).
 /// </summary>
-public sealed class VulnerabilitiesTests
+public sealed class VulnerabilitiesTests : IDisposable
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 21, 10, 0, 0, TimeSpan.Zero);
+
+    // The service keeps first detections on disk (#768); each run has its own folder.
+    private static readonly string _dataDirectory = Path.Combine(Path.GetTempPath(), $"dashynms-advisories-{Guid.NewGuid():N}");
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_dataDirectory))
+        {
+            Directory.Delete(_dataDirectory, recursive: true);
+        }
+    }
 
     private static Device MakeDevice(int id, string hostname, string os, string? version, string location = "DC1, London", string hardware = "") =>
         new()
@@ -97,7 +109,7 @@ public sealed class VulnerabilitiesTests
         public DeviceAdvisoryResult? GetDeviceResult(int deviceId) =>
             _snapshot.Devices.FirstOrDefault(d => d.DeviceId == deviceId);
 
-        public void UpdateVisibleDevices(IEnumerable<Device> devices, bool isComplete)
+        public void UpdateVisibleDevices(IEnumerable<Device> devices, bool isComplete, string? scopeKey = null)
         {
             LatestDevices = devices.ToList();
             Changed?.Invoke(this, EventArgs.Empty);
@@ -424,11 +436,11 @@ public sealed class VulnerabilitiesTests
                 MakeDevice(1, "core-sw-01.example.net", "iosxe", "17.9.4a"),
                 MakeDevice(2, "edge-fw-01.example.net", "fortigate", "7.0.15"),
                 MakeDevice(3, "acc-sw-01.example.net", "procurve", "WC.16.11.0012"),
-                MakeDevice(4, "dc-ups-01.example.net", "apc", "6.8.2"),
+                MakeDevice(4, "ping-01.example.net", "ping", ""),
             ], isComplete: true);
 
             // Offline snapshot should recognise iosxe, fortigate and procurve as mapped (not UnsupportedProduct),
-            // while apc stays UnsupportedProduct.
+            // while a ping-only device, which has no firmware to map, stays UnsupportedProduct.
             var byId = refresh.Snapshot.Devices.ToDictionary(d => d.DeviceId);
             Assert.NotEqual(DeviceAdvisoryStatus.UnsupportedProduct, byId[1].Status);
             Assert.NotEqual(DeviceAdvisoryStatus.UnsupportedProduct, byId[2].Status);
@@ -519,7 +531,7 @@ public sealed class VulnerabilitiesTests
         var backend = new ProgressReportingBackend();
         var factory = new SingleBackendFactory(backend);
 
-        using var service = new MobileAdvisoryService(session, polling, demo, factory: factory);
+        using var service = new MobileAdvisoryService(session, polling, demo, factory: factory, dataDirectory: _dataDirectory);
         var device = MakeDevice(30, "sw-core.example.net", "iosxe", "17.6.5");
         service.UpdateVisibleDevices([device], isComplete: true);
 
@@ -619,6 +631,190 @@ public sealed class VulnerabilitiesTests
         Assert.Null(service.ProgressText);
         Assert.False(service.IsRefreshing);
         await cancelledRefresh;
+    }
+
+    [Fact]
+    public async Task Enable_failure_shows_an_error_and_leaves_checks_off_instead_of_throwing()
+    {
+        var backend = new ThrowingBackend { ThrowOnEnable = true };
+        using var service = ConnectedService(backend);
+
+        await service.EnableAsync();
+
+        Assert.False(service.IsEnabled);
+        Assert.False(service.IsRefreshing);
+        Assert.Contains("Could not turn on vulnerability checks", service.ErrorMessage);
+        Assert.Equal(0, backend.RefreshCount);
+    }
+
+    [Fact]
+    public async Task Unexpected_refresh_failure_shows_an_error_instead_of_throwing()
+    {
+        var backend = new ThrowingBackend();
+        using var service = ConnectedService(backend);
+
+        await service.EnableAsync();
+
+        Assert.True(service.IsEnabled);
+        Assert.False(service.IsRefreshing);
+        Assert.Equal(1, backend.RefreshCount);
+        Assert.Contains("hit an error", service.ErrorMessage);
+    }
+
+    /// <summary>One set of results behind the page and Intelligence, so their counts and findings can't disagree (#769).</summary>
+    [Fact]
+    public async Task Intelligence_answers_with_what_the_fleet_page_shows()
+    {
+        var routes = SharedFirmwareVulnerabilitiesHttpTests.Routes();
+        using var server = new FixtureServer(path => routes.GetValueOrDefault(path));
+        using var transport = new DesktopNMS.Core.Api.LibreNmsTransport(NullLogger<DesktopNMS.Core.Api.LibreNmsTransport>.Instance);
+        using var client = new DesktopNMS.Core.Api.LibreNmsClient(transport, NullLogger<DesktopNMS.Core.Api.LibreNmsClient>.Instance);
+        client.Connect(new DesktopNMS.Core.Api.LibreNmsConnection(server.Root, FixtureServer.Token));
+        // As Core gives the page: a result for every device the account can see, and none for one it can't.
+        var devices = await client.Devices.ListAsync();
+        var fleet = SharedFirmwareVulnerabilitiesHttpTests.Fleet();
+        var advisories = new FakeAdvisoryService { LatestDevices = devices };
+        advisories.SetSnapshot(fleet with { Devices = [.. fleet.Devices.Where(d => d.DeviceId <= 5), new DeviceAdvisoryResult(6, DeviceAdvisoryStatus.DataUnavailable, null, false, [], "iosxe")] });
+        using var page = new VulnerabilitiesViewModel(advisories, new CorePolling(Fakes.Client(), Fakes.Session(), Fakes.Settings()), new RecordingNavigation(),
+            Substitute.For<IDialogService>(), new RecordingShare(), new FixedTimeProvider(Now));
+        using var phone = new SharedFirmwareVulnerabilitiesHttpTests.Phone(server.Root, () => advisories.Snapshot);
+
+        var text = await phone.Ask("{}");
+        Assert.StartsWith($"Devices {page.TotalScopedDeviceCount}, assessed {page.AssessedDeviceCount}: {page.AffectedDeviceCount - page.UncertainDeviceCount} may be affected, "
+            + $"0 no known matches, {page.UncertainDeviceCount} uncertain, {page.MissingFirmwareCount} no firmware version, {page.UnsupportedDeviceCount} unsupported", text);
+        Assert.Contains($"CVEs matched {page.DistinctCveCount}:", text);
+        foreach (var finding in page.Findings.GroupBy(f => f.CveId))
+        {
+            var answer = await phone.Ask($$"""{"cve":"{{finding.Key}}"}""");
+            Assert.Equal(finding.Select(f => "device:" + f.DeviceId).Order(), phone.Evidence.Select(e => e.Reference.Key).Order());
+            Assert.Equal(finding.First().IsKev, answer.Contains("; on CISA's exploited list", StringComparison.Ordinal));
+        }
+
+        advisories.Disable();
+        Assert.StartsWith("Vulnerability checks are off", await phone.Ask("{}"));
+    }
+
+    /// <summary>After a launch the results are stored but matched to nothing; a question may be the first to need them (#769).</summary>
+    [Fact]
+    public async Task Stored_results_get_the_device_list_once_without_a_check()
+    {
+        var client = Fakes.Client();
+        client.Devices.ListAsync(Arg.Any<CancellationToken>()).ReturnsForAnyArgs([MakeDevice(30, "sw-core.example.net", "iosxe", "17.6.5")]);
+        var session = Fakes.Session();
+        session.IsConnected.Returns(true);
+        session.Connection.Returns(new DesktopNMS.Core.Api.LibreNmsConnection(new Uri("https://nms.example.net"), "test-token"));
+        var polling = new CorePolling(client, session, Fakes.Settings());
+        var backend = new ThrowingBackend();
+        using var service = new MobileAdvisoryService(session, polling, new DashyNMS.Mobile.Demo.DemoState(), factory: new SingleBackendFactory(backend), dataDirectory: _dataDirectory);
+        Assert.Empty(service.LatestDevices);
+
+        await service.EnsureInventoryAsync(polling);
+        await service.EnsureInventoryAsync(polling);
+
+        Assert.Equal(30, Assert.Single(service.LatestDevices).DeviceId);
+        Assert.Equal((1, 0), (backend.InventoryCount, backend.RefreshCount));
+    }
+
+    /// <summary>Core's cache returns nothing, rather than waiting, while another caller is filling it.</summary>
+    [Fact]
+    public async Task Stored_results_wait_for_a_device_list_that_is_already_being_read()
+    {
+        var client = Fakes.Client();
+        var first = new TaskCompletionSource<IReadOnlyList<Device>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        IReadOnlyList<Device> devices = [MakeDevice(30, "sw-core.example.net", "iosxe", "17.6.5")];
+        client.Devices.ListAsync(Arg.Any<CancellationToken>()).ReturnsForAnyArgs(first.Task, Task.FromResult(devices));
+        var session = Fakes.Session();
+        session.IsConnected.Returns(true);
+        session.Connection.Returns(new DesktopNMS.Core.Api.LibreNmsConnection(new Uri("https://nms.example.net"), "test-token"));
+        var polling = new CorePolling(client, session, Fakes.Settings());
+        using var service = new MobileAdvisoryService(session, polling, new DashyNMS.Mobile.Demo.DemoState(), factory: new SingleBackendFactory(new ThrowingBackend()), dataDirectory: _dataDirectory);
+
+        var other = polling.CachedDevicesAsync();
+        await service.EnsureInventoryAsync(polling).WaitAsync(TimeSpan.FromSeconds(10));
+
+        Assert.False(other.IsCompleted);
+        Assert.Equal(30, Assert.Single(service.LatestDevices).DeviceId);
+        first.SetResult(devices);
+        await other;
+    }
+
+    /// <summary>Device IDs mean other devices on another server, so a late list must not reach the next connection's results.</summary>
+    [Fact]
+    public void A_device_list_that_arrives_after_a_switch_is_not_given_to_the_next_connection()
+    {
+        var session = Fakes.Session();
+        session.IsConnected.Returns(true);
+        session.Connection.Returns(new DesktopNMS.Core.Api.LibreNmsConnection(new Uri("https://nms-a.example.net"), "token-a"));
+        var polling = new CorePolling(Fakes.Client(), session, Fakes.Settings());
+        var backend = new ThrowingBackend();
+        using var service = new MobileAdvisoryService(session, polling, new DashyNMS.Mobile.Demo.DemoState(), factory: new SingleBackendFactory(backend), dataDirectory: _dataDirectory);
+        var first = service.ActiveScopeKey;
+        Assert.NotNull(first);
+
+        session.Connection.Returns(new DesktopNMS.Core.Api.LibreNmsConnection(new Uri("https://nms-b.example.net"), "token-b"));
+        session.StateChanged += Raise.Event();
+        Assert.NotEqual(first, service.ActiveScopeKey);
+
+        IReadOnlyList<Device> late = [MakeDevice(30, "sw-core.example.net", "iosxe", "17.6.5")];
+        service.UpdateVisibleDevices(late, isComplete: true, first);
+        Assert.Empty(service.LatestDevices);
+        Assert.Equal(0, backend.InventoryCount);
+
+        service.UpdateVisibleDevices(late, isComplete: true, service.ActiveScopeKey);
+        Assert.Single(service.LatestDevices);
+    }
+
+    private static MobileAdvisoryService ConnectedService(IAdvisoryBackend backend)
+    {
+        var session = Fakes.Session();
+        session.IsConnected.Returns(true);
+        session.Connection.Returns(new DesktopNMS.Core.Api.LibreNmsConnection(
+            new Uri("https://nms.example.net"), "test-token"));
+        var polling = new CorePolling(Fakes.Client(), session, Fakes.Settings());
+        var service = new MobileAdvisoryService(session, polling, new DashyNMS.Mobile.Demo.DemoState(), factory: new SingleBackendFactory(backend), dataDirectory: _dataDirectory);
+        service.UpdateVisibleDevices([MakeDevice(30, "sw-core.example.net", "iosxe", "17.6.5")], isComplete: true);
+        return service;
+    }
+
+    /// <summary>Throws as Core did on iOS (#798): NotSupportedException from the serialiser.</summary>
+    private sealed class ThrowingBackend : IAdvisoryBackend
+    {
+        private AdvisorySnapshot _snapshot = new(
+            false, false, null, null, null, null, false,
+            ImmutableArray<DeviceAdvisoryResult>.Empty,
+            new VulnerabilityDefinitionsMetadata("bundled", VulnerabilityDefinitionSource.Bundled, null, 18, false, null, "Bundled"));
+
+        public bool ThrowOnEnable { get; init; }
+
+        public int RefreshCount { get; private set; }
+
+        public AdvisorySnapshot Snapshot => _snapshot;
+
+        public void EnableAfterDisclosure()
+        {
+            if (ThrowOnEnable)
+            {
+                throw new NotSupportedException("Serialiser not supported");
+            }
+
+            _snapshot = _snapshot with { Enabled = true };
+        }
+
+        public void Disable() => _snapshot = _snapshot with { Enabled = false };
+
+        public void SignOut() => Disable();
+
+        public int InventoryCount { get; private set; }
+
+        public void UpdateVisibleDevices(IEnumerable<Device> devices, bool isComplete) => InventoryCount++;
+
+        public Task<ImmutableArray<AdvisoryKey>> RefreshAsync(bool manual = false, CancellationToken cancellationToken = default)
+        {
+            RefreshCount++;
+            throw new NotSupportedException("Serialiser not supported");
+        }
+
+        public void Dispose() { }
     }
 
     private sealed class SingleBackendFactory(IAdvisoryBackend backend) : IAdvisoryBackendFactory

@@ -8,7 +8,7 @@ See what's down, find out why an alert fired and look into a device from whereve
 
 [Website](https://dashynms.net/mobile/) · [Help and support](https://dashynms.net/mobile/support/) · [Report a problem](https://github.com/DashyNMS/mobile/issues)
 
-These pages cover DashyNMS Mobile 2.0. What you see depends on your LibreNMS permissions and on the data your server collects. A few buttons sit in a different place on iPhone, iPad and Android; the guide says so where it matters.
+These pages cover DashyNMS Mobile 2.1. What you see depends on your LibreNMS permissions and on the data your server collects. A few buttons sit in a different place on iPhone, iPad and Android; the guide says so where it matters.
 
 ## Start here
 

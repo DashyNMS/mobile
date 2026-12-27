@@ -4,6 +4,7 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:controls="clr-namespace:DashyNMS.Mobile.Controls"
+    xmlns:views="clr-namespace:DashyNMS.Mobile.Views"
     xmlns:sections="clr-namespace:DashyNMS.Mobile.DeviceSections;assembly=DashyNMS.Mobile.Shared"
     xmlns:models="clr-namespace:DesktopNMS.Core.Models;assembly=DesktopNMS.Core"
     x:DataType="sections:DeviceGraphsViewModel"
@@ -30,12 +31,20 @@
 
     <Grid x:Name="MainLayout" RowDefinitions="Auto,*" SafeAreaEdges="None">
         <!-- Page header: wrapping Level1 title, caller-aware glass Back on iOS 26+. -->
-        <controls:PageHeader x:Name="Header" Title="{Binding Title}" Margin="16,0,16,0" SafeAreaEdges="None">
-            <controls:PageHeader.Actions>
-                <controls:IconButton x:Name="ShowAllButton" Icon="{x:Static controls:Icons.Eye}" Kind="Plain"
-                                     SemanticProperties.Description="Show all graph series" />
-            </controls:PageHeader.Actions>
-        </controls:PageHeader>
+        <!-- One row for both, so the card has no gap of its own while there is nothing to say (#820). -->
+        <VerticalStackLayout x:Name="HeaderRow" SafeAreaEdges="None">
+            <controls:PageHeader x:Name="Header" Title="{Binding Title}" Margin="16,0,16,0" SafeAreaEdges="None">
+                <controls:PageHeader.Actions>
+                    <HorizontalStackLayout>
+                    <controls:IconButton x:Name="ExplainButton" Icon="{x:Static controls:Icons.Ask}" Kind="Plain" IsVisible="False"
+                                         SemanticProperties.Description="Explain this graph" />
+                    <controls:IconButton x:Name="ShowAllButton" Icon="{x:Static controls:Icons.Eye}" Kind="Plain"
+                                         SemanticProperties.Description="Show all graph series" />
+                    </HorizontalStackLayout>
+                </controls:PageHeader.Actions>
+            </controls:PageHeader>
+            <views:RediscoveryCard x:Name="Rediscovery" Padding="16,4,16,8" RefreshCommand="{Binding RefreshCommand}" />
+        </VerticalStackLayout>
 
         <!-- Adaptive Option B workspace (#782):
              - Compact (< 600pt): graph above docked tabbed inspector with drag handle.

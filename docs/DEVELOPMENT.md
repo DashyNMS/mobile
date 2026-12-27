@@ -29,6 +29,7 @@ rather than rewritten.
   - one device graph you pick, with its time range
   - wireless controllers' access points and clients, found as desktop finds
     them (one device per OS first)
+  - firmware vulnerabilities in one of five views, counted from the last check
   - the newest event log entries or Graylog messages across the network,
     with desktop's type, stream, range and count; a tap opens the entry with
     its device, and See all opens Logs or Graylog on the card's filter
@@ -258,14 +259,14 @@ results so untouched siblings do not appear as failures. It reads and writes the
 sign-in link desktop shows as a QR code (#171). Mobile's versioned
 notification baseline must accompany these APIs before a build ships.
 Mobile's app version stays independent of Core and desktop; the next mobile
-release is 2.1.0.
+release is 2.1.1.
 
 ### Moving the Core and Shared pins
 
-Both DashyNMS packages are exact nightly or edge builds from GitHub Packages:
-`DashyNMS.Core` from DashyNMS/core's main and `DashyNMS.Agent.Shared` from
-DashyNMS/mcp's, each `2.0.0-nightly.N` or `2.0.0-edge.N` (`2.0.0-ci.…` before those). Both are
-pinned in `Directory.Build.props`.
+Both DashyNMS packages are exact builds from GitHub Packages:
+`DashyNMS.Core` from DashyNMS/core and `DashyNMS.Agent.Shared` from
+DashyNMS/mcp, each a release (`2.1.0`), or an `-edge.N` or `-nightly.N` build
+between releases. Both are pinned in `Directory.Build.props`.
 The shared and test projects commit `packages.lock.json`. The explicit restore
 step of every CI, Android and iOS job runs in locked mode (#609), before
 anything builds. A package replaced on the feed, or any change to the resolved
@@ -603,9 +604,25 @@ To ship an iOS build, see [Builds and releases](#builds-and-releases) below. The
 and release builds sign the app and upload it to App Store Connect, with no
 Mac needed.
 
+### Product and design references
+
+[`PRODUCT.md`](../PRODUCT.md) says who the app is for and what it must do.
+[`DESIGN.md`](../DESIGN.md) holds the design system (colours, type, components)
+and the iOS rules for layout, navigation, states and acceptance. Read both before
+changing UI. `Colors.xaml`, `Styles.xaml` and `App.xaml` stay the source of truth,
+so a change to a shared token, style or rule updates `DESIGN.md` in the same PR.
+
+Both files follow the formats [Impeccable](https://impeccable.style/) reads, and
+`.impeccable/design.json` holds the extra detail its tools use, such as sample
+components. When `DESIGN.md` changes, regenerate it with `/impeccable document`,
+then run `/impeccable doctor`. The doctor reports `DESIGN.md` as long. That is
+expected, because the visual system and the iOS rules are kept in one file (#741);
+don't compact it. Impeccable is optional and isn't part of this repository;
+install it for your own agent from its website.
+
 ### Accessibility checklist for new pages
 
-Before shipping a new or changed page (#131; full iOS spec in `docs/DESIGN.md` section 12):
+Before shipping a new or changed page (#131; full iOS spec in [`DESIGN.md`](../DESIGN.md#accessibility)):
 
 - **VoiceOver / screen reader:** Give every icon-only button, dot, chip and card a clear `SemanticProperties.Description` (and `Hint` where the action isn't obvious). Set `HeadingLevel="Level1"` on page titles and `Level2` on group headings. Exclude decorative chevrons, dots and fades with `AutomationProperties.IsInAccessibleTree="False"`. Expose actionable rows as one button with a joined description and put secondary row actions (Pin, Copy) as separate 44pt buttons naming their target. State status in words alongside colour.
 - **Dynamic Type:** Use `MinimumHeightRequest`, not fixed `HeightRequest`, on buttons, chips and segments; wrap titles and labels (`WordWrap` for prose, `CharacterWrap` for identifiers) so nothing clips at maximum text size.
@@ -685,14 +702,14 @@ Every DashyNMS repository builds the same way.
 | Workflow | When | Version | Where it goes |
 | --- | --- | --- | --- |
 | **CI** (`ci.yml`) | every pull request, and first in each build below | none | nowhere |
-| **Edge build** (`edge-build.yml`) | every commit to `main` | `2.1.0-edge.<build>` | TestFlight, Play internal testing, and the APK on a prerelease |
-| **Nightly build** (`nightly-build.yml`) | 00:00 UTC (GitHub may start it late) if `main` changed since the last nightly, or by hand | `2.1.0-nightly.<build>` | the same two, and the APK on a prerelease |
-| **Release build** (`release-build.yml`) | a tag `v2.1.0` is pushed | `2.1.0` | TestFlight, and a draft on Play's production track |
+| **Edge build** (`edge-build.yml`) | every commit to `main` | `2.1.1-edge.<build>` | TestFlight, Play internal testing, and the APK on a prerelease |
+| **Nightly build** (`nightly-build.yml`) | 00:00 UTC (GitHub may start it late) if `main` changed since the last nightly, or by hand | `2.1.1-nightly.<build>` | the same two, and the APK on a prerelease |
+| **Release build** (`release-build.yml`) | a tag `v2.1.1` is pushed | `2.1.1` | TestFlight, and a draft on Play's production track |
 | **CodeQL** and **Dependency submission** | as their names say | none | nowhere |
 | **Wiki** (`wiki.yml`) | the guide changes on `main` | none | the [repository wiki](https://github.com/DashyNMS/mobile/wiki) |
 
 The builds share `ios.yml` and `android.yml`. Stores only take numeric
-versions, so all of them show `2.1.0` and the build number tells them apart:
+versions, so all of them show `2.1.1` and the build number tells them apart:
 the minutes since 2026 began, which keeps rising whichever workflow made the
 build. The three builds share one queue, because a store refuses a number that
 isn't above the last one uploaded. A nightly's release says which TestFlight build it is. Google Play
@@ -702,13 +719,16 @@ update each other but not an app installed from Play.
 
 **Each release:**
 
-1. Check that `docs/releases/<version>.md` reads well, that `WhatsNew.md` says
-   the same, and that Core and Shared are pinned to releases: the build stops
-   otherwise.
+1. Check that `docs/releases/<version>.md` reads well, that `WhatsNew.md` has
+   the main points, and that Core and Shared are pinned to releases. The build stops on
+   an edge or nightly pin unless `DashyNMSPrereleasePinsFor` in
+   `Directory.Build.props` names the version being released. Set it when Mobile
+   goes out before Core and Shared release theirs. It stops applying when
+   `<Version>` is raised.
 2. Tag `main`'s newest commit and push only the tag:
 
    ```bash
-   git tag v2.1.0 origin/main && git push origin v2.1.0
+   git tag v2.1.1 origin/main && git push origin v2.1.1
    ```
 
    It has to match `<Version>` in `Directory.Build.props`. Don't create the
@@ -724,18 +744,19 @@ If it fails there's no release:
 - **Nothing on `main` has to change:** run **Release build** by hand with the
   tag. The stores get another build number.
 - **It needs a fix:** the tag has to be on `main`'s newest commit, so merge the
-  fix, then move the tag: `git push --delete origin v2.1.0`, `git fetch origin`,
-  `git tag -f v2.1.0 origin/main` and `git push origin v2.1.0`.
+  fix, then move the tag: `git push --delete origin v2.1.1`, `git fetch origin`,
+  `git tag -f v2.1.1 origin/main` and `git push origin v2.1.1`.
 
 ### Release notes
 
-**`docs/releases/<version>.md` is the complete set of release notes for the version in `Directory.Build.props`.** It covers everything since the last release and grows as changes merge. GitHub releases and nightly builds use that file. The app's `WhatsNew.md` is a separate, curated set of user highlights with its own formatting.
+**`docs/releases/<version>.md` is the release notes for the version in `Directory.Build.props`.** It covers what users gain since the last release and is updated as changes merge. GitHub releases and nightly builds use that file. The app's `WhatsNew.md` is a separate, curated set of user highlights with its own formatting.
 
 **In the pull request that makes the change:**
 
 - If a user of this repository would notice it, add or update its line in that file. A `feat`, `fix` or `perf` nearly always needs one. `ci`, `test`, `docs`, `chore`, `refactor` and dependency updates don't, unless someone would notice.
-- Put it under `## Breaking`, `## New`, `## Changed` or `## Fixed`, in that order, as a list item: `- **What it's about:** what's different now, in plain words (#NN).` Other headings fail CI.
-- When a change merits highlighting to app users, add or update it in `src/DashyNMS.Mobile.Shared/WhatsNew.md`, with a `{icon}` from the tab glyphs, under New, Improved or Fixed. Select and format the highlights for users; not every release-note entry belongs here. Keep the version's `# 2.1.0` heading, or What's new won't show.
+- Put it under `## Breaking`, `## New`, `## Changed` or `## Fixed`, in that order, as a list item: `- **What you can do.** Why it helps, in plain words.` Other headings fail CI.
+- Write for someone deciding whether to update. Say what they gain, not how it was built, and combine related changes into one entry. Leave out issue and PR numbers.
+- When a change merits highlighting to app users, add or update it in `src/DashyNMS.Mobile.Shared/WhatsNew.md`, with a `{icon}` from the tab glyphs, under New, Improved or Fixed. Each is a quick point: a name and one short sentence on what changed. Not every release-note entry belongs here. Keep the version's `# 2.1.1` heading, or What's new won't show.
 - Say what's true of the release as a whole. If a later change alters or undoes something that hasn't been released, edit its line rather than adding another. A fix to something that has never been released has no line.
 - Breaking changes say what the reader has to do.
 - Never edit a released version's file. Never put download tables, filenames or build numbers in it: they differ for each build.
@@ -748,7 +769,7 @@ If it fails there's no release:
 | Edge | a tag and prerelease with links to the file and to the changes since the last edge build |
 | Nightly | a tag and prerelease with a copy of the file, and a link to the changes since the last build |
 | Release | the last step creates the release with the file as its notes |
-| What's new | the app embeds `WhatsNew.md`, a curated set of user highlights with its own icons and formatting |
+| What's new | the app embeds `WhatsNew.md`, quick points on what changed, with their own icons and formatting |
 
 **Raising `<Version>`:** the same pull request adds `docs/releases/<new version>.md` with its first line, because CI won't pass without it.
 
@@ -778,11 +799,12 @@ Intelligence (#234):
 > answer works on every answer, as described above. Leaving the demo
 > (Settings › Leave the demo) removes the demo and its chat.
 
-**Store privacy and Data safety forms (#220).** For 2.0.0, keep the store declarations aligned with `PRIVACY.md` and `PrivacyInfo.xcprivacy`:
+**Store privacy and Data safety forms (#220).** From 2.0.0, keep the store declarations aligned with `PRIVACY.md` and `PrivacyInfo.xcprivacy`:
 
-- **App Store privacy label:** Crash Data (App Functionality), Performance Data (App Functionality, Analytics), Other Diagnostic Data (App Functionality), and Product Interaction (Analytics), all optional (off by default), not linked to the user and not used for tracking. Intelligence runs on the device using Apple Intelligence, so no third-party AI data sharing is declared in 2.0.0.
+- **App Store privacy label:** Crash Data (App Functionality), Performance Data (App Functionality, Analytics), Other Diagnostic Data (App Functionality), and Product Interaction (Analytics), all optional (off by default), not linked to the user and not used for tracking. Intelligence runs on the device using Apple Intelligence, so no third-party AI data sharing is declared.
 - **App Store age rating:** answer the chatbot / AI-generated content questions for Intelligence (answers can be reported via **Report this answer**).
-- **Google Play Data safety:** Diagnostics (crash logs, diagnostics) and App activity (app interactions), optional, encrypted in transit, not linked to a user account and not shared with third parties for advertising or tracking. Android has no Intelligence in 2.0.0.
+- **Google Play Data safety:** Diagnostics (crash logs, diagnostics) and App activity (app interactions), optional, encrypted in transit, not linked to a user account and not shared with third parties for advertising or tracking. Android has no Intelligence yet.
+- **Vulnerability checks, new in 2.1.0:** opt-in checks send vendor, product and firmware versions from the phone to NVD and download CISA's list, so both see its IP address. Review the App Store and Play answers for this before submitting 2.1.0. The website's privacy policy has to describe it too.
 
 **The workflow's secrets** live in the `iOS-Build` and `Android-Build`
 environments, which only `main` can use, not in repository secrets. There's no

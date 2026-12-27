@@ -16,6 +16,7 @@ public sealed partial class CompactNetworkLookups
         if (pages is not null)
             rows.AddRange(pages.Select(p => new Row($"{Clean(p.Key)} page: offset {Id(p.Value.Offset)}; limit {Id(p.Value.Limit)}; returned {Id(p.Value.Returned)}; total {Id(p.Value.Total)}"
                 + (p.Value.NextOffset is { } next ? $"; next offset {Id(next)}" : "") + ".")));
+        if (data.Transceivers is { } optics) rows.AddRange(TransceiverRows(optics, device.DeviceId, name, at));
         if (data.Inventory is { } inventory)
             rows.AddRange(inventory.Select(i => new Row($"Inventory {Clean(i.Name)}; class {Clean(i.Class)}; description {Clean(i.Description)}; model {Clean(i.Model)}; serial {Clean(i.Serial)}; manufacturer {Clean(i.Manufacturer)}; hardware rev {Clean(i.HardwareRev)}; firmware rev {Clean(i.FirmwareRev)}; software rev {Clean(i.SoftwareRev)}; replaceable {YesNo(i.Replaceable)}.")));
         if (data.Vlans is { } vlans)

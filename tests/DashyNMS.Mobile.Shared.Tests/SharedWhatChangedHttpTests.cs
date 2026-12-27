@@ -120,6 +120,32 @@ public sealed class SharedWhatChangedHttpTests
         Assert.Contains("/api/search/universal/relative", logs.Requests);
         Assert.InRange(text.Length, 1, CompactNetworkLookups.MaxCharacters);
     }
+    [Theory]
+    [InlineData("""{"device":"1"}""", true)]
+    [InlineData("""{"device":"1","since":"3d","until":"2d"}""", false)]
+    public async Task No_logs_in_the_window_say_what_that_cannot_rule_out(string arguments, bool recent)
+    {
+        var routes = NmsRoutes(emptyHistory: true);
+        using var nms = new FixtureServer(p => routes.GetValueOrDefault(p));
+        using var logs = LogServer(_ => new(200, """{"total_results":0,"messages":[]}"""));
+        using var mobile = new Harness(nms.Root, logs.Root);
+        var text = await mobile.Changes.Run(arguments, default);
+        Assert.Contains("Graylog 0 messages.", text);
+        Assert.Contains("Graylog may no longer keep messages that old.", text);
+        Assert.Equal(recent, text.Contains("the last few minutes may not show yet", StringComparison.Ordinal));
+        Assert.DoesNotContain("Log lines read", text);
+    }
+
+    [Fact]
+    public async Task Log_lines_say_which_of_the_windows_messages_they_are()
+    {
+        var routes = NmsRoutes(emptyHistory: true);
+        using var nms = new FixtureServer(p => routes.GetValueOrDefault(p));
+        using var logs = LogServer(_ => Logs);
+        using var mobile = new Harness(nms.Root, logs.Root);
+        Assert.Contains("Log lines read: the newest 1 of the window's 4 messages.", await mobile.Changes.Run("1", default));
+    }
+
     [Fact]
     public async Task A_config_version_without_a_baseline_stays_unknown_while_logs_remain_usable()
     {

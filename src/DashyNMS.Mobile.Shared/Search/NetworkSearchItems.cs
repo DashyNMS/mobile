@@ -61,6 +61,8 @@ public sealed class EndpointViewModel : ObservableObject
         Best = record.BestLocation is { } best ? AllLocations.First(l => l.Location == best) : null;
     }
 
+    public EndpointRecord Record => _record;
+
     public string Title { get; }
 
     public IReadOnlyList<string> Names { get; }
@@ -621,6 +623,8 @@ public sealed class ArpNeighbourViewModel
 {
     public ArpNeighbourViewModel(EndpointNeighbour neighbour, IReadOnlyList<string> macs, INetworkSearchActions windows)
     {
+        DeviceId = neighbour.DeviceId;
+        PortId = neighbour.PortId;
         DeviceName = EndpointViewModel.DeviceName(neighbour.Device, neighbour.DeviceId);
         PortName = neighbour.Port?.DisplayName;
         Source = neighbour.Source;
@@ -628,6 +632,10 @@ public sealed class ArpNeighbourViewModel
         OpenDeviceCommand = new RelayCommand(() => windows.OpenDevice(neighbour.DeviceId));
         OpenPortCommand = new RelayCommand(() => windows.OpenPort(neighbour.DeviceId, neighbour.PortId), () => neighbour.PortId > 0);
     }
+
+    public int DeviceId { get; }
+
+    public int PortId { get; }
 
     public string DeviceName { get; }
 
@@ -656,9 +664,16 @@ public sealed class SubnetInterfaceViewModel
         AddressText = item.PrefixLength is { } p ? $"{item.Address}/{p.ToString(CultureInfo.InvariantCulture)}" : item.Address;
         Address = new CopyableValueViewModel(item.Address, windows, search);
         var deviceId = item.Port?.DeviceId ?? 0;
+        DeviceId = deviceId;
+        PortId = item.PortId;
         OpenPortCommand = new RelayCommand(() => windows.OpenPort(deviceId, item.PortId), () => deviceId > 0);
         OpenDeviceCommand = new RelayCommand(() => windows.OpenDevice(deviceId), () => deviceId > 0);
     }
+
+    /// <summary>0 when the account can't read the port, so its device isn't known.</summary>
+    public int DeviceId { get; }
+
+    public int PortId { get; }
 
     public string DeviceName { get; }
 

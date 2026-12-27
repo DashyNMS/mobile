@@ -18,6 +18,7 @@ internal sealed partial class ConnectionBoundClient
             => owner.ReadDetailsAsync(deviceId, apis => apis.Ports.ListIpAddressesAsync(deviceId, cancellationToken));
         public Task<IReadOnlyList<Port>> ListAllStatusAsync(CancellationToken cancellationToken = default) => throw new RefusedException(nameof(ListAllStatusAsync));
         public Task<IReadOnlyList<Port>> ListAllNamesAsync(CancellationToken cancellationToken = default) => throw new RefusedException(nameof(ListAllNamesAsync));
+        public Task<PortStatistics?> GetStatisticsAsync(int portId, CancellationToken cancellationToken = default) => throw new RefusedException(nameof(GetStatisticsAsync));
         public Task<Port?> GetAsync(int portId, CancellationToken cancellationToken = default) => throw new RefusedException(nameof(GetAsync));
         public Task<IReadOnlyList<Port>> FindByLearnedMacAsync(string mac, CancellationToken cancellationToken = default) => throw new RefusedException(nameof(FindByLearnedMacAsync));
     }

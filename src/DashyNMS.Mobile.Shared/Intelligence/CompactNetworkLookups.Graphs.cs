@@ -18,7 +18,8 @@ public sealed partial class CompactNetworkLookups
     {
         var data = found.Data;
         var heading = found.Unavailable.Count == 0 ? "" : "Incomplete graph listings: " + string.Join(", ", found.Unavailable.Select(Clean)) + ". ";
-        heading += found.Image is null ? found.Unavailable.Count > 0 ? "Requested graph availability is unknown." : Clean(found.Summary) : modelCanReadImages
+        // PoE history that was never collected: unknown, which mustn't read as no power drawn (#774).
+        heading += data.NoHistory is { } noHistory ? CleanText(noHistory) : found.Image is null ? found.Unavailable.Count > 0 ? "Requested graph availability is unknown." : Clean(found.Summary) : modelCanReadImages
             ? GraphVisionText : GraphMetadataText;
         var rows = new List<Row>();
         if (data.Graph is { } graph)

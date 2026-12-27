@@ -60,6 +60,17 @@ public static class AdvisoryPresentation
     public const string KevDisclaimer =
         "CISA KEV indicates known exploitation of this CVE in the wild, not proof that this device is compromised.";
 
+    /// <summary>How long after its first detection a match counts as new (#768).</summary>
+    public static readonly TimeSpan NewFor = TimeSpan.FromDays(7);
+
+    public static bool IsNew(DateTimeOffset? firstDetectedAt, DateTimeOffset now) =>
+        firstDetectedAt is { } at && now - at <= NewFor;
+
+    /// <summary>Devices whose firmware was compared, whether or not anything matched.</summary>
+    public static bool IsAssessed(DeviceAdvisoryStatus status) => status is DeviceAdvisoryStatus.PotentialMatches
+        or DeviceAdvisoryStatus.NoKnownMatches
+        or DeviceAdvisoryStatus.Unresolved;
+
     public static AdvisorySeverityInfo ResolveSeverity(ImmutableArray<AdvisoryScore> scores)
     {
         if (scores.IsDefaultOrEmpty)

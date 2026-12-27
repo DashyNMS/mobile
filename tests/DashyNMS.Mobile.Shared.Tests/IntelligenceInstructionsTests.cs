@@ -83,6 +83,8 @@ public sealed class IntelligenceInstructionsTests
     {
         var instructions = IntelligenceInstructions.Build("balanced", null, 2, 4096);
 
+        Assert.Contains("Call a lookup before you answer.", instructions, StringComparison.Ordinal);
+        Assert.Contains("# Before answering\nCall a lookup first", instructions, StringComparison.Ordinal);
         Assert.Contains("can't make changes", instructions, StringComparison.Ordinal);
         Assert.Contains("Never repeat a password", instructions, StringComparison.Ordinal);
         Assert.Contains("ask which", instructions, StringComparison.Ordinal);

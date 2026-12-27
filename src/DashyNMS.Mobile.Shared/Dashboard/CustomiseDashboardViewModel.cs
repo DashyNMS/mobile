@@ -40,6 +40,7 @@ public sealed partial class DashboardCardOption : ObservableObject
         DashboardLayout.Graph => Widget.GraphName is null ? "Graph · not chosen yet"
             : Widget.GraphPortIfName is { } port ? $"Graph · {Widget.GraphName} · {port}" // a port's (#172)
             : "Graph · " + Widget.GraphName,
+        DashboardLayout.Vulnerabilities => VulnerabilityCards.LabelOf(VulnerabilityCards.ViewOf(Widget)),
         _ when TopCards.IsTop(Widget.WidgetType) => TopCards.Summary(Widget),
         _ => Kind.Description,
     };

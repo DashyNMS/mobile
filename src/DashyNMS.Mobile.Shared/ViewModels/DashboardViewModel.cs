@@ -411,8 +411,10 @@ public sealed partial class DashboardViewModel : ViewModelBase, IRefreshable
         LastKnownData? lastKnown = null,
         Demo.DemoSession? demo = null,
         DiagnosticsLog? diagnostics = null,
-        TimeProvider? time = null)
+        TimeProvider? time = null,
+        Vulnerabilities.IMobileAdvisoryService? advisories = null)
     {
+        _advisories = advisories;
         _demo = demo;
         _diagnostics = diagnostics;
         _time = time ?? TimeProvider.System;
@@ -565,6 +567,11 @@ public sealed partial class DashboardViewModel : ViewModelBase, IRefreshable
                 card.GraphPage = GraphHtml.Build(svg, DarkTheme);
             }
         }
+
+        foreach (var card in CardsOf(DashboardLayout.Vulnerabilities))
+        {
+            card.RedrawVulnerabilities();
+        }
     }
 
     /// <summary>Pinned devices with their live state, as desktop's Pinned devices widget.</summary>
@@ -613,6 +620,7 @@ public sealed partial class DashboardViewModel : ViewModelBase, IRefreshable
             card.RefreshTitle();
         }
 
+        ShowVulnerabilities();
         Highlight();
         Welcome.RebuildSteps();
         OnPropertyChanged(nameof(ShowWelcome));
@@ -626,11 +634,21 @@ public sealed partial class DashboardViewModel : ViewModelBase, IRefreshable
         ApplyLayout();
 
         // The saved copy (#130) when the server can't be reached.
+        var advisoryScope = _advisories?.ActiveScopeKey;
         Func<Task<IReadOnlyList<Device>>> fetchDevices = () => _client.Devices.ListAsync();
         Func<Task<IReadOnlyList<Alert>>> fetchAlerts = () => _client.Alerts.ListAsync(AlertQuery.Open);
         var devicesTask = _lastKnown?.DevicesAsync(fetchDevices) ?? fetchDevices();
         var alertsTask = _lastKnown?.AlertsAsync(fetchAlerts) ?? fetchAlerts();
-        await Task.WhenAll(devicesTask, alertsTask);
+        try
+        {
+            await Task.WhenAll(devicesTask, alertsTask);
+        }
+        catch
+        {
+            // The page says what failed; these cards have results of their own to stand by or withdraw.
+            NoteAdvisoryDevices(devicesTask, advisoryScope);
+            throw;
+        }
 
         var devices = devicesTask.Result;
         DevicesTotal = devices.Count;
@@ -640,6 +658,7 @@ public sealed partial class DashboardViewModel : ViewModelBase, IRefreshable
 
         var byId = devices.ToDictionary(d => d.DeviceId);
         _devicesById = byId;
+        NoteAdvisoryDevices(devicesTask, advisoryScope);
 
         var alerts = alertsTask.Result;
         // Every open alert (#256): Alert checks' "Count alerts from" and

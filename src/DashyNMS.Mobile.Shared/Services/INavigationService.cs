@@ -28,6 +28,9 @@ public static class Routes
     /// <summary>Fleet firmware vulnerabilities (#765, #776): tab when pinned, pushed onto More when not.</summary>
     public const string Vulnerabilities = "//main/vulnerabilities";
 
+    /// <summary>Query attribute: a <c>VulnerabilityFilter</c>, for <see cref="Vulnerabilities"/> (#768).</summary>
+    public const string VulnerabilityFilterParameter = "vulnerabilityfilter";
+
     /// <summary>One vulnerability finding detail (#765) - with <see cref="AdvisoryFindingParameter"/>.</summary>
     public const string VulnerabilityDetail = "vulnerabilitydetail";
 
@@ -48,6 +51,9 @@ public static class Routes
 
     /// <summary>Query attribute: human-readable label for a <see cref="DeviceIdsParameter"/> filter (#776).</summary>
     public const string DeviceIdsLabelParameter = "deviceidslabel";
+
+    /// <summary>The Intelligence chat: tab when pinned, pushed onto More when not. Must match <see cref="AppPages.TabRoute"/>.</summary>
+    public const string Intelligence = "//main/tabintelligencepage";
 
     public const string Settings = "//main/settings";
 

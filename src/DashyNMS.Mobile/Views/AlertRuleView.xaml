@@ -7,6 +7,7 @@
     xmlns:views="clr-namespace:DashyNMS.Mobile.Views"
     xmlns:rules="clr-namespace:DashyNMS.Mobile.Rules;assembly=DashyNMS.Mobile.Shared"
     xmlns:vm="clr-namespace:DashyNMS.Mobile.ViewModels;assembly=DashyNMS.Mobile.Shared"
+    controls:AskIntelligence.Enabled="True"
     x:DataType="rules:AlertRuleViewModel">
 
     <!-- One rule, read-only (#22), laid out as an alert's page (#122): a header card with the

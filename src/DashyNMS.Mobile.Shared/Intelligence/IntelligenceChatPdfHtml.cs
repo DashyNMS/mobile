@@ -14,7 +14,11 @@ public static class IntelligenceChatPdfHtml
         {
             html.Append("<hr><h2>").Append(E(ExportedChat.Heading(message))).Append("</h2>");
             if (message.Note is { } note) html.Append("<blockquote>Note: ").Append(E(note)).Append("</blockquote>");
-            if (message.IsUser) html.Append("<p>").Append(E(message.Markdown).Replace("\n", "<br>")).Append("</p>");
+            if (message.IsUser)
+            {
+                html.Append("<p>").Append(E(message.Markdown).Replace("\n", "<br>")).Append("</p>");
+                foreach (var about in message.About) html.Append("<p><strong>About</strong> ").Append(E(about)).Append("</p>");
+            }
             else foreach (var block in IntelligenceMarkdown.Parse(message.Markdown, [])) Block(html, block);
             for (var i = 0; i < message.Images.Count; i++)
             {

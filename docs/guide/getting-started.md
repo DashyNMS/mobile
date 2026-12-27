@@ -50,6 +50,8 @@ The code contains the computer's API token, so keep it out of photos and shared 
 - **Devices**, **Alerts** and **Health** are pinned beside it by default.
 - **More** is the last tab and lists every page under Monitor, Network, Logs and App.
 
+![More tab with a tile and a pin for each page](images/more.png)
+
 To change the tabs, open **More** and tap the pin in the corner of a page's tile. You can pin up to three pages between Dashboard and More; unpin one to make room. Changes save straight away, and unpinned pages still open from More.
 
 On iPad, in landscape and on wider screens, lists and details sit side by side. Tap a row to view it beside the list.

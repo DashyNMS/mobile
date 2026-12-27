@@ -33,12 +33,19 @@ internal sealed partial class ConnectionBoundClient
 
     private static void PositiveTopologyId(int id)
     {
-        if (id <= 0) throw new RefusedException("A positive topology device ID is required");
+        if (id <= 0) throw new RefusedException("A positive topology ID is required");
     }
     private sealed class TopologyPortsOnly(ConnectionBoundClient owner) : IPortsApi
     {
         public Task<IReadOnlyList<Port>> ListForDeviceAsync(int deviceId, CancellationToken cancellationToken = default)
         { PositiveTopologyId(deviceId); return owner.Apis().Ports.ListForDeviceAsync(deviceId, cancellationToken); }
+        /// <summary>One port's last-poll discards (#774). The graph profile shares these reads and has no use for it.</summary>
+        public Task<PortStatistics?> GetStatisticsAsync(int portId, CancellationToken cancellationToken = default)
+        {
+            if (!owner.portProfile) throw new RefusedException(nameof(GetStatisticsAsync));
+            PositiveTopologyId(portId);
+            return owner.Apis().Ports.GetStatisticsAsync(portId, cancellationToken);
+        }
         public Task<IReadOnlyList<Port>> ListAllStatusAsync(CancellationToken cancellationToken = default) => throw new RefusedException(nameof(ListAllStatusAsync));
         public Task<IReadOnlyList<Port>> ListAllNamesAsync(CancellationToken cancellationToken = default) => throw new RefusedException(nameof(ListAllNamesAsync));
         public Task<IReadOnlyList<DeviceIpAddress>> ListIpAddressesAsync(int deviceId, CancellationToken cancellationToken = default) => throw new RefusedException(nameof(ListIpAddressesAsync));

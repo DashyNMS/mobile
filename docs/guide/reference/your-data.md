@@ -8,7 +8,8 @@ DashyNMS Mobile talks to your LibreNMS server, and to Graylog and Unimus if you 
 - Your settings, dashboard layout and pinned items.
 - What the app last saw, for offline viewing and widgets. Widgets never hold your API token.
 - Saved Intelligence chats, stored encrypted on the device.
-- Sensor definitions, if you use them.
+- Sensor definitions, if you use them, and vulnerability definitions.
+- Firmware vulnerability results, if you turn checks on. Turning them off deletes the results for that connection.
 - A local diagnostics log of recent app activity, which stays on your phone unless you share it.
 
 ## What leaves your phone
@@ -16,6 +17,8 @@ DashyNMS Mobile talks to your LibreNMS server, and to Graylog and Unimus if you 
 - Requests to your own LibreNMS, Graylog and Unimus servers.
 - Map areas you view, sent to OpenStreetMap's tile servers.
 - Requests to GitHub for sensor definitions, at most once a day. Nothing about you or your network is included, though GitHub sees your phone's IP address as any website would.
+- Requests to GitHub for vulnerability definitions, at most once a day, even if vulnerability checks are off. They include nothing about you or your network, though GitHub sees your phone's IP address. To stop them, turn off **Automatic updates** in **Settings → Vulnerability definitions**.
+- If you turn on [firmware vulnerability checks](../how-to/vulnerabilities.md), the vendor, product and firmware versions of your devices, sent directly to NIST's National Vulnerability Database (NVD). The app also downloads CISA's public list of known exploited vulnerabilities. Device names, network addresses, locations and API tokens are never sent, though both services see your phone's IP address.
 - Requests to GitHub (`raw.githubusercontent.com`) for this guide's public pages when you open **Help**. The app asks for files by name, with nothing about you or your network, though GitHub sees your phone's IP address. Once the app has a copy, it does not check again for 30 days. Searching help stays on your phone.
 - Error reports and usage data, only if you turn them on.
 
@@ -27,7 +30,7 @@ What you share goes to DashyNMS through Sentry. Reports never include your serve
 
 ## Intelligence
 
-On supported iPhones and iPads running iOS or iPadOS 26 and later, Apple Intelligence works out answers on the device. Your questions and the network data Intelligence reads stay on the device; nothing is sent to DashyNMS or to a third-party AI service. The app contacts your own LibreNMS, Graylog and Unimus servers to read network data. Using **Report this answer** opens an editable draft email containing your chosen reason, question and answer so you can remove any names or addresses before deciding whether to send it; nothing is sent automatically.
+On supported iPhones and iPads running iOS or iPadOS 26 and later, Apple Intelligence works out answers on the device. Your questions and the network data Intelligence reads stay on the device; nothing is sent to DashyNMS or to a third-party AI service. The app contacts your own LibreNMS, Graylog and Unimus servers to read network data. Questions about firmware vulnerabilities use the results saved on your phone, so they send nothing to NVD or CISA. Using **Report this answer** opens an editable draft email containing your chosen reason, question and answer so you can remove any names or addresses before deciding whether to send it; nothing is sent automatically.
 
 ## Remove your data
 

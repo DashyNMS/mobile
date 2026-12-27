@@ -4,7 +4,9 @@
     "query": "1/1/1",
     "portId": 101,
     "speedMbps": 10000,
-    "inMbps": 100
+    "inMbps": 100,
+    "inDiscardsLastPoll": 300,
+    "outDiscardsLastPoll": 0
   },
   "neighbours": {
     "deviceId": 1,

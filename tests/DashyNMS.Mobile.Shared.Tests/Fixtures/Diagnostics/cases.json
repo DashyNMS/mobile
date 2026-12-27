@@ -1,0 +1,58 @@
+{
+  "optics": {
+    "deviceId": 1,
+    "moduleOrder": [
+      "EXAMPLE0750",
+      "EXAMPLE0749",
+      null,
+      null,
+      null
+    ],
+    "modulesWithProblems": 1,
+    "criticalSensor": 513,
+    "criticalLane": 3,
+    "criticalHeadroomDb": -4.8,
+    "warningSensor": 512,
+    "warningHeadroomDb": -0.7,
+    "unmatched": [
+      521,
+      531
+    ]
+  },
+  "fleet": {
+    "opticalReadings": 9,
+    "devices": 2,
+    "noReading": 1,
+    "noLight": 1,
+    "withoutOwnLimits": 3,
+    "concerning": [
+      513,
+      601,
+      512
+    ]
+  },
+  "discards": {
+    "rising": {
+      "port": "1/1/49",
+      "inTotal": 18446744073709551000,
+      "inLastPoll": 300,
+      "outTotal": 0,
+      "outLastPoll": 0,
+      "pollSeconds": 300
+    },
+    "reset": {
+      "port": "1/1/50",
+      "inTotal": 12,
+      "outReported": false
+    },
+    "unreported": {
+      "port": "1/1/7"
+    }
+  },
+  "poe": {
+    "port": "1/1/7",
+    "path": "devices/1/ports/1%2F1%2F7/port_poe",
+    "missingStatus": 500,
+    "missingMessage": "No Data files"
+  }
+}

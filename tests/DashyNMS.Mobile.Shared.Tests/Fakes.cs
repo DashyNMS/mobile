@@ -123,6 +123,8 @@ internal static class Fakes
                 return (IReadOnlyList<T>)(object)await client.Devices.ListAsync(cancellationToken);
             if (relativeUrl == "resources/sensors" && typeof(T) == typeof(Sensor))
                 return (IReadOnlyList<T>)(object)await client.Sensors.ListAsync(cancellationToken);
+            if (relativeUrl == "rules" && typeof(T) == typeof(AlertRule))
+                return (IReadOnlyList<T>)(object)await client.Rules.ListAsync(cancellationToken);
             if (relativeUrl == "devicegroups" && typeof(T) == typeof(DeviceGroup))
                 return (IReadOnlyList<T>)(object)await client.DeviceGroups.ListAsync(cancellationToken);
             var path = relativeUrl.Split('?')[0];

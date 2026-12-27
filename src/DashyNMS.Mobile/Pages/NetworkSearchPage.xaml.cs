@@ -245,8 +245,16 @@ public partial class NetworkSearchPage : ContentPage, ISearchHost, IActivePage, 
         graphs.SetBinding(IconButton.CommandProperty, nameof(LocationItemViewModel.OpenPortCommand));
         graphs.SetBinding(SemanticProperties.DescriptionProperty, new Binding(nameof(LocationItemViewModel.PortName), stringFormat: "Open graphs for {0}"));
         grid.Add(graphs, 2, 0);
-        return grid;
+        return Askable(grid);
     });
+
+    /// <summary>The row with Ask Intelligence on its swipe, press-and-hold and accessibility actions (#821).</summary>
+    private static SwipeView Askable(View row)
+    {
+        var host = new SwipeView { Content = row };
+        AskIntelligence.SetEnabled(host, true);
+        return host;
+    }
 
     /// <summary>A switch port that learned the endpoint's MAC: the switch, the port, and whether it's where it plugs in.</summary>
     private static DataTemplate LocationTemplate() => new(() =>
@@ -289,7 +297,7 @@ public partial class NetworkSearchPage : ContentPage, ISearchHost, IActivePage, 
         graphs.SetBinding(IconButton.CommandProperty, nameof(LocationItemViewModel.OpenPortCommand));
         graphs.SetBinding(SemanticProperties.DescriptionProperty, new Binding(nameof(LocationItemViewModel.PortName), stringFormat: "Open graphs for {0}"));
         grid.Add(graphs, 2, 0);
-        return grid;
+        return Askable(grid);
     });
 
 #if IOS

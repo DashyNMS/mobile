@@ -95,7 +95,7 @@ internal sealed partial class ConnectionBoundClient : ILibreNmsClient, IDisposab
     /// <param name="history">Read-only event, alert and outage history (#645).</param>
     /// <param name="changes">History plus interface addresses for configured WhatChanged log coverage (#645).</param>
     /// <param name="graphs">Graph listings, device ports and sensors, with restricted image reads (#649).</param>
-    /// <param name="configs">Device list and group catalogue/membership for Unimus config reads (#647).</param>
+    /// <param name="configs">Device list and group catalogue/membership, for Unimus config reads (#647) and stored vulnerability results (#769).</param>
     /// <param name="logSearch">Only the device list and interface addresses for a configured Graylog query (#646).</param>
     /// <param name="health">The complete device-health profile (#634).</param>
     public ConnectionBoundClient(SessionScope scope, Func<SessionScope, ILibreNmsTransport> openTransport, bool overview = false, bool sensors = false, bool health = false, bool scopes = false, bool alertRules = false, bool portLookups = false, bool deviceDetails = false, bool fleetRankings = false, bool healthOverview = false, bool history = false, bool changes = false, bool logSearch = false, bool configs = false, bool graphs = false, bool objects = false)
@@ -283,6 +283,7 @@ internal sealed partial class ConnectionBoundClient : ILibreNmsClient, IDisposab
         public Task<IReadOnlyList<DeviceOutage>> GetOutagesAsync(int deviceId, CancellationToken cancellationToken = default)
             => owner.ReadHistoryDeviceAsync(deviceId, apis => apis.Devices.GetOutagesAsync(deviceId, cancellationToken));
         public Task<IReadOnlyList<InventoryEntry>> GetInventoryAsync(int deviceId, CancellationToken cancellationToken = default) => owner.ReadDetailsAsync(deviceId, apis => apis.Devices.GetInventoryAsync(deviceId, cancellationToken));
+        public Task<IReadOnlyList<Transceiver>?> GetTransceiversAsync(int deviceId, CancellationToken cancellationToken = default) => owner.ReadDetailsAsync(deviceId, apis => apis.Devices.GetTransceiversAsync(deviceId, cancellationToken));
         public Task<IReadOnlyList<WirelessSensor>> GetWirelessSensorsAsync(int deviceId, CancellationToken cancellationToken = default) => owner.ReadDetailsAsync(deviceId, apis => apis.Devices.GetWirelessSensorsAsync(deviceId, cancellationToken));
         public Task<string> DiscoverAsync(int deviceId, CancellationToken cancellationToken = default) => throw new RefusedException(nameof(DiscoverAsync));
         public Task<AddDeviceResult> AddAsync(AddDeviceRequest request, CancellationToken cancellationToken = default) => throw new RefusedException(nameof(AddAsync));

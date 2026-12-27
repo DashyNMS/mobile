@@ -87,7 +87,16 @@ public interface IMobileAdvisoryService : IDisposable
 
     DeviceAdvisoryResult? GetDeviceResult(int deviceId);
 
-    void UpdateVisibleDevices(IEnumerable<Device> devices, bool isComplete);
+    /// <summary>When this match was first found on this phone (#768), which is not when the CVE was published.</summary>
+    DateTimeOffset? GetFirstDetectedAt(int deviceId, string cveId) => null;
+
+    /// <param name="devices">The devices this account can see.</param>
+    /// <param name="isComplete">Whether that's all of them.</param>
+    /// <param name="scopeKey">
+    /// The <see cref="ActiveScopeKey"/> the list was read for. When the connection has changed since, the
+    /// list is dropped: device IDs mean other devices on another server. Null takes it as it comes.
+    /// </param>
+    void UpdateVisibleDevices(IEnumerable<Device> devices, bool isComplete, string? scopeKey = null);
 }
 
 internal sealed class CoreAdvisoryBackend : IAdvisoryBackend
@@ -436,10 +445,13 @@ public sealed class MobileAdvisoryService : IMobileAdvisoryService
     private readonly IAdvisoryBackendFactory _factory;
     private readonly VulnerabilityDefinitionStore? _definitionsStore;
     private readonly ILogger<MobileAdvisoryService> _logger;
+    private readonly string _dataDirectory;
+    private readonly TimeProvider _time;
     private readonly object _gate = new();
 
     private IAdvisoryBackend? _backend;
     private string? _activeScopeKey;
+    private AdvisoryFirstDetections? _firstDetections;
     private IReadOnlyList<Device> _latestDevices = [];
     private bool _hasInventory;
     private bool _inventoryComplete;
@@ -456,13 +468,16 @@ public sealed class MobileAdvisoryService : IMobileAdvisoryService
         VulnerabilityDefinitions? definitions = null,
         IAdvisoryBackendFactory? factory = null,
         string? dataDirectory = null,
-        ILogger<MobileAdvisoryService>? logger = null)
+        ILogger<MobileAdvisoryService>? logger = null,
+        TimeProvider? time = null)
     {
         _session = session;
         _polling = polling;
         _demo = demo;
         _definitionsStore = definitions?.Store;
-        _factory = factory ?? new DefaultAdvisoryBackendFactory(dataDirectory ?? AppPaths.DataDirectory, _definitionsStore);
+        _dataDirectory = dataDirectory ?? AppPaths.DataDirectory;
+        _time = time ?? TimeProvider.System;
+        _factory = factory ?? new DefaultAdvisoryBackendFactory(_dataDirectory, _definitionsStore);
         _logger = logger ?? NullLogger<MobileAdvisoryService>.Instance;
 
         _session.StateChanged += OnSessionStateChanged;
@@ -573,13 +588,33 @@ public sealed class MobileAdvisoryService : IMobileAdvisoryService
         return null;
     }
 
-    public void UpdateVisibleDevices(IEnumerable<Device> devices, bool isComplete)
+    public DateTimeOffset? GetFirstDetectedAt(int deviceId, string cveId)
+    {
+        lock (_gate)
+        {
+            return _firstDetections?.Get(deviceId, cveId);
+        }
+    }
+
+    /// <summary>Dates any match the backend's latest results add, before anyone is told about them.</summary>
+    private void RecordFirstDetections(IAdvisoryBackend backend)
+    {
+        lock (_gate)
+        {
+            if (!_disposed && ReferenceEquals(_backend, backend))
+            {
+                _firstDetections?.Record(backend.Snapshot, _time.GetUtcNow());
+            }
+        }
+    }
+
+    public void UpdateVisibleDevices(IEnumerable<Device> devices, bool isComplete, string? scopeKey = null)
     {
         var list = devices.ToList();
         IAdvisoryBackend? backend;
         lock (_gate)
         {
-            if (_disposed)
+            if (_disposed || (scopeKey is not null && !string.Equals(_activeScopeKey, scopeKey, StringComparison.Ordinal)))
             {
                 return;
             }
@@ -590,7 +625,12 @@ public sealed class MobileAdvisoryService : IMobileAdvisoryService
             backend = _backend;
         }
 
-        backend?.UpdateVisibleDevices(list, isComplete);
+        if (backend is not null)
+        {
+            backend.UpdateVisibleDevices(list, isComplete);
+            RecordFirstDetections(backend);
+        }
+
         RaiseChanged();
     }
 
@@ -621,10 +661,27 @@ public sealed class MobileAdvisoryService : IMobileAdvisoryService
             return;
         }
 
-        backend.EnableAfterDisclosure();
-        if (hasInventory)
+        // Enabling writes Core's advisory cache. Anything thrown here would reach the
+        // Enable button's command and close the app (#798), so it becomes an error
+        // on the consent card instead and checks stay off.
+        try
         {
-            backend.UpdateVisibleDevices(devices, inventoryComplete);
+            backend.EnableAfterDisclosure();
+            if (hasInventory)
+            {
+                backend.UpdateVisibleDevices(devices, inventoryComplete);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogError(ex, "Could not enable vulnerability checks");
+            lock (_gate)
+            {
+                _errorMessage = "Could not turn on vulnerability checks. Try again, or share diagnostics if it keeps happening.";
+            }
+
+            RaiseChanged();
+            return;
         }
 
         RaiseChanged();
@@ -710,6 +767,7 @@ public sealed class MobileAdvisoryService : IMobileAdvisoryService
             });
 
             newMatches = await backend.RefreshAsync(manual, progress, linkedToken).ConfigureAwait(false);
+            RecordFirstDetections(backend);
         }
         catch (OperationCanceledException)
         {
@@ -723,6 +781,19 @@ public sealed class MobileAdvisoryService : IMobileAdvisoryService
                 if (ReferenceEquals(_refreshCts, localCts))
                 {
                     _errorMessage = "Could not reach NVD or CISA KEV right now. Showing last cached results if available.";
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            // Refreshes run from buttons and pull-to-refresh, so an unexpected error
+            // from Core (such as a serialiser failure, #798) is shown, not rethrown.
+            _logger.LogError(ex, "Vulnerability refresh failed unexpectedly");
+            lock (_gate)
+            {
+                if (ReferenceEquals(_refreshCts, localCts))
+                {
+                    _errorMessage = "Vulnerability checks hit an error. Showing last cached results if available.";
                 }
             }
         }
@@ -785,6 +856,11 @@ public sealed class MobileAdvisoryService : IMobileAdvisoryService
         }
 
         backend?.Disable();
+        lock (_gate)
+        {
+            _firstDetections?.Clear();
+        }
+
         RaiseChanged();
     }
 
@@ -842,6 +918,7 @@ public sealed class MobileAdvisoryService : IMobileAdvisoryService
             backend.UpdateVisibleDevices(devices, inventoryComplete);
         }
 
+        RecordFirstDetections(backend);
         RaiseChanged();
     }
 
@@ -863,6 +940,8 @@ public sealed class MobileAdvisoryService : IMobileAdvisoryService
                 previousToDispose = _backend;
                 shouldSignOut = previousToDispose is not null;
                 _backend = null;
+                _firstDetections?.Clear();
+                _firstDetections = null;
                 _activeScopeKey = null;
                 _latestDevices = [];
                 _hasInventory = false;
@@ -879,6 +958,7 @@ public sealed class MobileAdvisoryService : IMobileAdvisoryService
                     _refreshCts?.Cancel();
                     previousToDispose = _backend;
                     _backend = _factory.Create(accountId, connectionId, _demo.IsActive);
+                    _firstDetections = AdvisoryFirstDetections.Open(_dataDirectory, scopeKey, _demo.IsActive);
                     _activeScopeKey = scopeKey;
                     _latestDevices = [];
                     _hasInventory = false;
@@ -894,6 +974,7 @@ public sealed class MobileAdvisoryService : IMobileAdvisoryService
                         _hasInventory = true;
                         _inventoryComplete = true;
                         _backend.UpdateVisibleDevices(_latestDevices, isComplete: true);
+                        RecordFirstDetections(_backend);
                     }
                 }
             }
@@ -917,6 +998,7 @@ public sealed class MobileAdvisoryService : IMobileAdvisoryService
 
         var (accountId, connectionId, scopeKey) = BuildScope(_session, _demo.IsActive);
         _backend = _factory.Create(accountId, connectionId, _demo.IsActive);
+        _firstDetections = AdvisoryFirstDetections.Open(_dataDirectory, scopeKey, _demo.IsActive);
         _activeScopeKey = scopeKey;
     }
 

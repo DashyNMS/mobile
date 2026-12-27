@@ -32,6 +32,14 @@ Set the warning and critical limits for optical power (dBm), signal, temperature
 
 Sensor definitions give state sensors names and colours, such as **Ready** or **Fan failed**. They come from a public catalogue on GitHub, checked at most once a day, and keep working offline. You can turn them off, or choose **Use my own repository**.
 
+## Vulnerability definitions
+
+Vulnerability definitions match LibreNMS device types to the product names that [vulnerability checks](vulnerabilities.md#unsupported-device-types-and-custom-definitions) look up. A copy comes with the app and works offline.
+
+- **Automatic updates** checks GitHub for a newer list at most once a day.
+- You can use your own public repository, or add a local file of extra mappings.
+- **Update now** checks straight away. Save any changes first.
+
 ## Help
 
 **Help** is this guide, kept in the app so it works with no signal. The line at the bottom of the contents says which version it describes. Tap the magnifier to search it. Other pages link straight to the part that explains them, such as **Help with alerts** on **Alerts**.

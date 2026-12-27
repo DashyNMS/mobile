@@ -44,6 +44,7 @@ public partial class GraylogPage : ContentPage, IQueryAttributable, IDetailHost,
 
 	public void ApplyQueryAttributes(IDictionary<string, object> query)
 	{
+		Rediscovery.Follow(query);
 		var deviceId = query.TryGetValue(Routes.DeviceIdParameter, out var id) && id is int value ? value : (int?)null;
 		query.TryGetValue(Routes.DeviceNameParameter, out var name);
 		_viewModel.Initialise(deviceId, name as string);
@@ -133,6 +134,7 @@ public partial class GraylogPage : ContentPage, IQueryAttributable, IDetailHost,
 		var left = gutters.Left;
 		var right = gutters.Right;
 		Header.Margin = new Thickness(left, 0, right, 0);
+		Rediscovery.Padding = new Thickness(left, 4, right, 8);
 		SearchField.Margin = new Thickness(left, 4, right, 8);
 #if IOS
 		ChipStripPlacement.Apply(this, FilterStrip, ListColumn, topMargin: 10);

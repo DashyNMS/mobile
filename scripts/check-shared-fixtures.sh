@@ -66,7 +66,7 @@ check AlertRules a9032220aa18c3234d920f0503eba6de0348d6ba \
   README.md cases.json routes.json
 
 # Port, neighbour and endpoint trace HTTP inputs.
-check PortLookups bcdbd8f9300ec3fccfe66d76cc553a9d6f528bce \
+check PortLookups b27d507266447aa9e8f8e5a8ac065b6691f3d458 \
   README.md cases.json routes.json
 
 # Device detail sections, paging and partial failures.
@@ -90,5 +90,9 @@ check ConfigLookups bcdbd8f9300ec3fccfe66d76cc553a9d6f528bce \
   README.md routes.json
 
 # Graph metadata, PNG/SVG envelopes and fixed MCP projections.
-check Graphs a9032220aa18c3234d920f0503eba6de0348d6ba \
+check Graphs b27d507266447aa9e8f8e5a8ac065b6691f3d458 \
   README.md routes.json expected-mcp.json
+
+# Optical modules, port discards and missing PoE history (DashyNMS/mcp#221).
+check Diagnostics b27d507266447aa9e8f8e5a8ac065b6691f3d458 \
+  README.md cases.json routes.json

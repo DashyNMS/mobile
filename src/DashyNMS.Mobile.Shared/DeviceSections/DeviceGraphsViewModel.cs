@@ -1,3 +1,4 @@
+using DashyNMS.Mobile.Intelligence;
 using System.Globalization;
 using System.Net;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -174,6 +175,7 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
     private string? _targetsError;
 
     public bool HasTargetsError => !string.IsNullOrEmpty(TargetsError);
+    public override bool HasReloadError => base.HasReloadError || HasTargetsError;
     partial void OnTargetsErrorChanged(string? value) => OnPropertyChanged(nameof(HasTargetsError));
 
     partial void OnSelectedTargetChanged(GraphTarget? value)
@@ -482,6 +484,19 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
     /// <param name="range">The range that graph was shown over, if any.</param>
     public Task LoadAsync(int deviceId, string? deviceName = null, string? graph = null, GraphTimeRangePreset? range = null) =>
         LoadContextAsync(deviceId, null, null, deviceName, graph, range);
+
+    /// <summary>Reads the ports, graph list and graph again, as rediscovery can change all three (#820), keeping what is on screen selected.</summary>
+    [RelayCommand]
+    private Task RefreshAsync()
+    {
+        if (DeviceId <= 0) return Task.CompletedTask;
+        _cache.Clear();
+        _sensors = null;
+        _ports = null;
+        _deviceGraphs = null;
+        _targetsDeviceId = null;
+        return LoadContextAsync(DeviceId, PortIfName, SelectedTarget?.Label, _deviceName, SelectedGraph?.Name, null);
+    }
 
     /// <summary>A port deep link starts on that port while retaining the device and other ports in Show.</summary>
     public Task LoadPortAsync(int deviceId, string ifName, string? portName = null, string? deviceName = null, string? graph = null, GraphTimeRangePreset? range = null) =>
@@ -1464,6 +1479,27 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
         OnPropertyChanged(nameof(ShowPoeResourcesAction));
         OnPropertyChanged(nameof(ShowPoeInspectorNote));
         OnPropertyChanged(nameof(ShowEmptySeriesNote));
+    }
+
+    /// <summary>
+    /// The graph on screen and the time it shows, for Explain this graph (#821),
+    /// or null while there is none. A graph has no ID, so it's described; its
+    /// device or port is looked up as usual.
+    /// </summary>
+    public IntelligenceSubject? IntelligenceSubject
+    {
+        get
+        {
+            if (DeviceId <= 0 || SelectedGraph is not { } graph) return null;
+            var port = PortIfName is { } name ? _ports?.FirstOrDefault(p => !p.Deleted && p.IfName == name) : null;
+            var kind = string.IsNullOrWhiteSpace(graph.Description) ? graph.Name : graph.Description;
+            var title = PortIfName is null ? kind : kind + " · " + (port?.DisplayName ?? PortIfName);
+            // One sensor left showing is that sensor's graph, not the device's.
+            var sensor = _entries is { Count: > 1 } entries && entries.Where(e => !_hidden.Contains(e.Name)).ToList() is [{ SensorId: not null } only] ? only : null;
+            if (sensor is not null) title += " · " + sensor.Label;
+            var attachment = IntelligenceAttachments.ForGraph(title, graph.Name, Window.ToFixedRange(), DeviceId, _deviceName, port, PortIfName, sensor);
+            return new(port is not null ? IntelligenceObjectTargets.From(port) : new("device", DeviceId), attachment, attachment.Title);
+        }
     }
 
     private PortStatistics? CachedPortStatistics(string ifName) =>

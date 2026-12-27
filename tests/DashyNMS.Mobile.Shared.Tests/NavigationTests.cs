@@ -78,6 +78,7 @@ public sealed class NavigationTests
     [InlineData(Routes.Alerts, Routes.Alerts)]
     [InlineData(Routes.Devices, Routes.Devices)]
     [InlineData(Routes.Settings, "//main/more/settingspage")]
+    [InlineData(Routes.Intelligence, "//main/more/intelligencepage")]
     [InlineData(Routes.AlertDetail, Routes.AlertDetail)]
     [InlineData(Routes.Main, Routes.Main)]
     public void Tab_routes_go_to_the_tab_when_pinned_and_through_More_when_not(string route, string expected)

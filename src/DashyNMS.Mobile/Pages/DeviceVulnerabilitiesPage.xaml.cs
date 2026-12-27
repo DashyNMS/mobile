@@ -40,6 +40,7 @@ public partial class DeviceVulnerabilitiesPage : ContentPage, IQueryAttributable
 
     public void ApplyQueryAttributes(IDictionary<string, object> query)
     {
+        Rediscovery.Follow(query);
         var deviceId = query.TryGetValue(Routes.DeviceIdParameter, out var idObj) && int.TryParse(idObj?.ToString(), out var parsed)
             ? parsed
             : 0;
@@ -89,6 +90,7 @@ public partial class DeviceVulnerabilitiesPage : ContentPage, IQueryAttributable
         var left = 16 + clear.Left;
         var right = 16 + clear.Right;
         Header.Margin = new Thickness(left, 0, right, 0);
+        Rediscovery.Padding = new Thickness(left, 4, right, 8);
         Notices.Padding = new Thickness(left, 0, right, 0);
         StatusCard.Margin = new Thickness(left, 6, right, 10);
         ListCard.Margin = new Thickness(left, 0, right, 0);

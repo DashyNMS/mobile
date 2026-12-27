@@ -163,7 +163,7 @@ public sealed class SharedGraphLookupHttpTests
     private sealed class TextBridgeModel(bool supportsImages = false, bool imagesProvided = false, int? rejectedImage = null) : IIntelligenceModel
     {
         public IntelligenceAvailability Availability => IntelligenceAvailability.Available;
-        public int? ContextSize => 8192;
+        public int? ContextSize { get; init; } = 8192;
         public bool SupportsLookupImages => supportsImages;
         public bool FailAfterLookup { get; init; }
         private bool ReportsImages => imagesProvided;
@@ -189,7 +189,7 @@ public sealed class SharedGraphLookupHttpTests
                         Assert.NotNull(result.MetadataOnlyText);
                         Assert.NotNull(result.ImageId);
                         Assert.InRange(result.MetadataOnlyText.Length, 1, CompactNetworkLookups.MaxCharacters);
-                        var accepted = owner.ReportsImages && i != owner.RejectedImage;
+                        var accepted = owner.ReportsImages && i != owner.RejectedImage && result.Images.Count > 0;
                         owner.Result = accepted ? result.Text : result.MetadataOnlyText;
                         if (accepted) provided.Add(result.ImageId);
                         else omitted.Add(result.ImageId);
@@ -280,6 +280,29 @@ public sealed class SharedGraphLookupHttpTests
         var restored = Assert.Single(IntelligenceSavedChats.Turns(new SavedIntelligenceChat { Messages = IntelligenceSavedChats.Messages(chat.Turns) }));
         Assert.Equal(turn.Answer, restored.Answer);
         Assert.Equal(2, restored.Images.Count);
+    }
+
+    [Theory]
+    [InlineData(7000, 1, "Graph image 2 was")]
+    [InlineData(5000, 0, "")]
+    public async Task Explaining_an_attached_graph_sends_only_the_images_that_fit(int context, int images, string notice)
+    {
+        using var server = Server();
+        using var mobile = new Mobile(server.Root);
+        var store = Substitute.For<ICheckedSettingsStore>();
+        store.Current.Returns(new AppSettings());
+        var saved = new InMemoryPreferences();
+        saved.Set(IntelligencePreferences.NoticeKey, "accepted");
+        // Two reads: the budget, not the model, decides how many arrive as pixels.
+        var model = new TextBridgeModel(true, true, 1) { ContextSize = context };
+        using var chat = new IntelligenceConversationViewModel(model, new IntelligencePreferences(store, saved), mobile.Provider, mobile.Session);
+        Assert.True(chat.Attach(IntelligenceAttachments.ForGraph("Ping response", "device_ping_perf", new(DesktopNMS.Core.Models.GraphTimeRangePreset.Custom, Now.UtcDateTime.AddDays(-1), Now.UtcDateTime), 1, "core-sw-02", null, null)));
+        Assert.True(await chat.AskAsync(IntelligenceSubjectQuestions.ExplainGraph));
+        var turn = Assert.Single(chat.Turns);
+        Assert.Equal(IntelligenceTurnState.Completed, turn.State);
+        Assert.Equal(images, model.Received.Count);
+        Assert.Equal(2, turn.Images.Count);
+        Assert.Contains(images == 0 ? IntelligenceConversationViewModel.GraphImageNotice : notice + " attached for you, but the model received metadata only", turn.Answer);
     }
 
     [Fact]

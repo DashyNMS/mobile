@@ -34,6 +34,9 @@ public sealed class NetworkNode
     /// </summary>
     public bool IsNeighbour { get; init; }
 
+    /// <summary>What its switch announced about it, for a node that isn't a device.</summary>
+    public Neighbour? Neighbour { get; init; }
+
     /// <summary>"192.0.2.33 · Aruba JL320A" - for the selected device's panel.</summary>
     public string Detail { get; set; } = string.Empty;
 
@@ -638,6 +641,7 @@ public sealed partial class NetworkMapViewModel : ViewModelBase, IRefreshable
                     X = point.X,
                     Y = point.Y,
                     IsNeighbour = true,
+                    Neighbour = first,
                     Name = first.IsUnnamed ? first.Mac ?? first.RemotePort ?? first.Name : first.Name,
                     State = NeighbourState(seen, byId),
                     Detail = string.Join(" · ", new[] { first.Description, first.Mac }.Where(s => !string.IsNullOrWhiteSpace(s))),
