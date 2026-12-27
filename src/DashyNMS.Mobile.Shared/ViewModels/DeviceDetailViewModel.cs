@@ -87,8 +87,10 @@ public sealed partial class DeviceDetailViewModel : ViewModelBase, IRefreshable
         Graylog.GraylogSetup? graylog = null,
         DeviceSectionLoader? sections = null,
         Unimus.UnimusSetup? unimus = null,
-        IDeviceLogoCache? logos = null)
+        IDeviceLogoCache? logos = null,
+        DeviceRediscoveries? rediscoveries = null)
     {
+        _rediscoveries = rediscoveries ?? new DeviceRediscoveries(client);
         _unimus = unimus;
         _logos = logos;
         _client = client;
@@ -103,6 +105,10 @@ public sealed partial class DeviceDetailViewModel : ViewModelBase, IRefreshable
     }
 
     private readonly DeviceSectionLoader? _sectionLoader;
+    private readonly DeviceRediscoveries _rediscoveries;
+
+    /// <summary>The device's <see cref="DeviceRediscovery.Refreshes"/> when it was last loaded here.</summary>
+    private int _refreshes;
     private readonly IDeviceLogoCache? _logos;
 
     /// <summary>The icon <see cref="LogoPage"/> is for, or being fetched for, so each refresh doesn't fetch it again.</summary>
@@ -621,6 +627,14 @@ public sealed partial class DeviceDetailViewModel : ViewModelBase, IRefreshable
     /// </summary>
     public async Task ShownAgainAsync()
     {
+        // Refresh details tapped on one of its sections: this page is as old as that one was.
+        if (Device is not null && _rediscoveries.For(DeviceId).Refreshes != _refreshes && RefreshCommand.CanExecute(null))
+        {
+            _maintenanceMayHaveChanged = false;
+            await RefreshCommand.ExecuteAsync(null);
+            return;
+        }
+
         if (!_maintenanceMayHaveChanged || Device is null)
         {
             return;
@@ -691,6 +705,7 @@ public sealed partial class DeviceDetailViewModel : ViewModelBase, IRefreshable
     [RelayCommand]
     private Task RefreshAsync() => RunAsync(async () =>
     {
+        var refreshes = _rediscoveries.For(DeviceId).Refreshes;
         var deviceTask = _client.Devices.GetAsync(DeviceId.ToString(CultureInfo.InvariantCulture));
         var alertsTask = _client.Alerts.ListAsync(AlertQuery.Open);
         var graylogTask = _graylog?.EnsureConfiguredAsync() ?? Task.FromResult(false);
@@ -708,6 +723,9 @@ public sealed partial class DeviceDetailViewModel : ViewModelBase, IRefreshable
         var answered = maintenanceTask.IsCompleted;
         ApplyMaintenance(check, deviceId, deviceTask.Result, answered ? maintenanceTask.Result : null);
         Device = deviceTask.Result;
+
+        // Only now: a failed read leaves the old details, still to be reloaded.
+        _refreshes = refreshes;
         LateMaintenance = answered ? Task.CompletedTask : ApplyLateMaintenanceAsync(check, deviceId, maintenanceTask);
         _ = ShowLogoAsync(Device?.Icon);
         OnPropertyChanged(nameof(MaintenanceRefusedText));
@@ -790,16 +808,14 @@ public sealed partial class DeviceDetailViewModel : ViewModelBase, IRefreshable
 
     /// <summary>
     /// Asks LibreNMS to rediscover the device now, as desktop's Rediscover -
-    /// straight away, as one device's rediscovery is harmless (#146).
+    /// straight away, as one device's rediscovery is harmless (#146). The card
+    /// under the header says what became of it (#820).
     /// </summary>
     [RelayCommand(CanExecute = nameof(HasDevice))]
     private async Task RediscoverAsync()
     {
-        string? message = null;
-        if (await RunAsync(async () => message = await _client.Devices.DiscoverAsync(DeviceId)))
-        {
-            await _dialogs.AlertAsync("Rediscover requested", string.IsNullOrWhiteSpace(message) ? $"{Title} will be rediscovered shortly." : message);
-        }
+        var deviceId = DeviceId;
+        await RunAsync(() => _rediscoveries.For(deviceId).RequestAsync(Device?.State == DeviceState.Disabled));
     }
 
     /// <summary>

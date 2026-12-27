@@ -33,6 +33,7 @@ public partial class UnimusBackupsPage : ContentPage, IQueryAttributable, IActiv
 
 	public void ApplyQueryAttributes(IDictionary<string, object> query)
 	{
+		Rediscovery.Follow(query);
 		if (query.TryGetValue(Routes.DeviceIdParameter, out var id) && id is int deviceId)
 		{
 			query.TryGetValue(Routes.DeviceNameParameter, out var name);

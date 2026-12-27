@@ -67,6 +67,15 @@ public sealed class IntelligenceSpotlightTests
     }
 
     [Fact]
+    public void An_empty_chat_is_not_kept_to_switch_back_to()
+    {
+        using var vm = Create();
+        _preferences.SetSingleChatMode(true);
+        Assert.True(vm.NewObjectChatRetainingDraft());
+        Assert.False(vm.HasPreviousObjectChat);
+    }
+
+    [Fact]
     public void A_connection_change_resets_privacy_for_the_new_empty_chat()
     {
         using var vm = Create();

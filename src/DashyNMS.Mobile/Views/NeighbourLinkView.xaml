@@ -4,6 +4,7 @@
  xmlns:controls="clr-namespace:DashyNMS.Mobile.Controls"
  xmlns:topo="clr-namespace:DashyNMS.Mobile.Topology;assembly=DashyNMS.Mobile.Shared"
  xmlns:sys="clr-namespace:System.Collections.Generic;assembly=System.Runtime"
+ controls:AskIntelligence.Enabled="True"
  x:DataType="topo:NeighbourLinkViewModel" SafeAreaEdges="None">
  <Grid x:Name="Root" RowDefinitions="Auto,*" SafeAreaEdges="None" BackgroundColor="{AppThemeBinding Light={StaticResource BackgroundLight}, Dark={StaticResource BackgroundDark}}">
   <controls:BackBar x:Name="TopBar" />

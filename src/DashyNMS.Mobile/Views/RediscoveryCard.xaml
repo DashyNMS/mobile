@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView
+    x:Class="DashyNMS.Mobile.Views.RediscoveryCard"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:DashyNMS.Mobile.Controls"
+    xmlns:shapes="clr-namespace:Microsoft.Maui.Controls.Shapes;assembly=Microsoft.Maui.Controls"
+    SafeAreaEdges="None"
+    IsVisible="False">
+
+    <!-- A device's rediscovery, asked for and then done (#820). -->
+    <Border x:Name="Card" Style="{StaticResource Card}" Padding="14,6,4,6" VerticalOptions="Start" SafeAreaEdges="None">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12" SafeAreaEdges="None">
+            <Grid WidthRequest="24" HeightRequest="24" VerticalOptions="Center" InputTransparent="True" SafeAreaEdges="None">
+                <shapes:Path x:Name="WaitingIcon" WidthRequest="24" HeightRequest="24" Aspect="None"
+                             StrokeThickness="1.8" StrokeLineCap="Round" StrokeLineJoin="Round" AutomationProperties.IsInAccessibleTree="False"
+                             Stroke="{AppThemeBinding Light={StaticResource PrimaryTextLight}, Dark={StaticResource PrimaryTextDark}}" />
+                <shapes:Path x:Name="FinishedIcon" WidthRequest="24" HeightRequest="24" Aspect="None"
+                             StrokeThickness="2.2" StrokeLineCap="Round" StrokeLineJoin="Round" AutomationProperties.IsInAccessibleTree="False"
+                             Stroke="{AppThemeBinding Light={StaticResource OkTextLight}, Dark={StaticResource OkTextDark}}" />
+            </Grid>
+            <VerticalStackLayout x:Name="Words" Grid.Column="1" Spacing="2" Padding="0,6" VerticalOptions="Center" SafeAreaEdges="None"
+                                 AutomationProperties.IsInAccessibleTree="True">
+                <Label x:Name="TitleLabel" FontFamily="BodySemibold" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
+                <Label x:Name="DetailLabel" Style="{StaticResource Caption}" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
+            </VerticalStackLayout>
+            <Button x:Name="RefreshButton" Grid.Row="1" Grid.ColumnSpan="4" Margin="0,4,10,8" Style="{StaticResource SecondaryButton}"
+                    Text="Refresh details" Clicked="OnRefresh" />
+            <controls:IconButton x:Name="DismissButton" Grid.Column="3" Kind="Plain" Icon="{x:Static controls:Icons.Close}" VerticalOptions="Start"
+                                 SemanticProperties.Description="Dismiss" />
+        </Grid>
+    </Border>
+</ContentView>

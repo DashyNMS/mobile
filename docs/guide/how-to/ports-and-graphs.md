@@ -33,6 +33,8 @@ When a graph does not expose a recognisable time axis, DashyNMS hides the rail a
 
 Graphs with several lines list their series under **Series**. Tap a series to hide or show it, choose **Only** (or press and hold it) to isolate that series, and choose **Show all** to bring the rest back. When viewing a historical window, live current readings are omitted so they are not mistaken for values from the past.
 
+On iPhones and iPads with [Intelligence](intelligence.md#ask-about-something-on-screen) turned on, choose **Explain this graph** to ask about the graph and time on screen.
+
 If a graph is empty, try a longer time range and check that LibreNMS collects it.
 
 ## Keep a graph or reading in view

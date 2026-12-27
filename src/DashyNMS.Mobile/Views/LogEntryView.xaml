@@ -5,6 +5,7 @@
     xmlns:controls="clr-namespace:DashyNMS.Mobile.Controls"
     xmlns:logs="clr-namespace:DashyNMS.Mobile.Logs;assembly=DashyNMS.Mobile.Shared"
     xmlns:sys="clr-namespace:System.Collections.Generic;assembly=System.Runtime"
+    controls:AskIntelligence.Enabled="True"
     x:DataType="logs:LogEntryViewModel">
     <Grid x:Name="Root" SafeAreaEdges="None">
         <ScrollView x:Name="Scroller">

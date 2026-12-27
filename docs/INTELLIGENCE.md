@@ -44,6 +44,8 @@ is listed here with its reason. Anything else is a gap and needs an issue.
 | No Full report detail level on the device | Too long for the on-device answer budget. |
 | No web search | It's ChatGPT's hosted tool, and arrives with #577. |
 | Graph image input depends on the native model route and context | iOS 27 models advertising vision receive typed image tool output within a 1,536-token image reserve. iOS 26, failed decoding and images over the reserve use the same metadata rows with a truthful notice. The person and saved chat retain the graph. |
+| Attached text is shortened, and graph images give way, when they don't fit | A question can carry eight attachments of up to 2,000 characters a field, which alone would overflow 4,096 tokens. Fields are cut evenly, to 120 characters at the shortest, and marked `[shortened]`; the chat keeps them whole. When two graph images don't fit, the model gets one, or none at 4,096 tokens, with the rest as text (#821). |
+| A configuration comparison and a line on the network map can't be attached | The phone has no row or card for either. A backup, a neighbour link and each device on the map can be (#821). |
 | Report this answer, and the Private Cloud Compute notice | Store rules for the phone (#574, #575). |
 
 Where the phone is more accurate than MCP, it keeps its value and the fix goes
@@ -530,7 +532,9 @@ Foundation Models Prompt tool output containing the correlated image. C# passes
 NSData alongside text, never base64 in the text or an ambient shared image buffer.
 The conversation reserves 1,536 extra tokens per result when graph is offered
 on an image-capable route. Native counts the image as an Attachment before
-submitting it. Invalid decoding, encoded data over Core's 2 MiB limit, decoded
+submitting it. When two images don't fit beside the question, the conversation
+keeps room for one, then none: images past that count reach the model as their
+metadata text, and the notice says so. Invalid decoding, encoded data over Core's 2 MiB limit, decoded
 dimensions over 2048×1024, token-count failure or cost above that reserve uses
 the metadata-only text. That fallback keeps exactly the same rows and evidence,
 and stays within 900 characters. Native reports submission by an attempt-local
@@ -1161,11 +1165,29 @@ Rows use `IntelligenceObjectTargets` for typed identity, shared by swipe,
 long-press and accessibility actions. Section rows retain sensor/port or
 scope identity explicitly; rankings keep ports and map pins carry a verified
 LibreNMS location ID separately from their map-local index. Without that ID a
-map location is not offered as an object. Log and Graylog rows use their
-resolved device, and neighbour links use the local device.
+map location is not offered as an object. Alert rules, Network Search results
+and network map nodes are objects too.
+
+Things with no ID to look up become Core `IntelligenceAttachment`s (#821): log
+lines, Graylog messages, neighbours, addresses that match no device,
+configuration backups, and the graph on screen with its type and time range.
+Their device, port or alert is still looked up as an object when there is one.
+A backup carries its dates and never its text, and isn't offered while
+**Configuration text** is Off.
+
+An attachment goes with one question, as a chip that can be removed first.
+Core's `Describe` writes it after the question as JSON, labelled as data and
+never instructions; nothing in it reaches the instructions or chooses a tool.
+Fixed words for its kind do that instead. Each question keeps what it was about
+through retry, edit, saving, reopening and export.
+
+`IntelligenceSubjectQuestions` offers two or three questions suited to the kind
+in place of the starters. A menu asks whether it goes in a new chat or the open
+one, only when the open one has something in it. Nothing is sent until the
+person asks.
 
 The entry captures the row's connection generation. `AskIntelligenceService`
-revalidates the exact object before starting a new chat. Saved mode uses the
+revalidates the exact object before changing any chat. Saved mode uses the
 existing save-before-leaving flow. Single-chat mode retains preceding chats
 and drafts in memory only; Switch to previous chat cycles back without writing
 them, and a connection change clears them. Delete saved chats marks the current
@@ -1271,12 +1293,13 @@ the same guide, and its lookups would spend the context a network question needs
 
 ## Shared 2.1 packages (#769, #774)
 
-Mobile pins Shared `2.1.0-nightly.28`, protected `main` commit
-`78c7db83bdbbc5ec0fa366bf777bfc7864f71e00`, published by `shared-package.yml` in
-Nightly build run 51996916643, and Core `2.1.0-nightly.29` (DashyNMS/core
-`0d14065c3c011d3cb7cf6e2f3fb766af699f284f`), its minimum Core. Both are expected to
-become 2.1.0. The Shared package SHA-256 is
-`a0026af18ef02aca28ce4c82e2063fb025a0417e7609ff28f00ae155df579f7c`.
+Mobile pins the 2.1.0 releases of both packages (#819). Shared `2.1.0` comes from
+DashyNMS/mcp's protected `main` commit
+`e14a7525eece62b27265246aa9921f25ed9a65c4`, published by `shared-package.yml` in
+Release build run 52028519548. Core is `2.1.0` (DashyNMS/core
+`0d14065c3c011d3cb7cf6e2f3fb766af699f284f`), its minimum Core. The Shared package
+SHA-256 is
+`40aa331d76a8e72953fb3e087fbf5b441794ef905812869be613bc3ad052f404`.
 Its GitHub-hosted provenance attestation was verified against that commit and
 `shared-package.yml` before pinning. MCP changed no shared fixtures since edge.31
 (`b27d507266447aa9e8f8e5a8ac065b6691f3d458`), where the PortLookups, Graphs and

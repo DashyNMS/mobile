@@ -15,6 +15,7 @@ public sealed class GraylogMessageItem
     public GraylogMessageItem(GraylogMessage message, TimeZoneInfo? zone, Func<string?, (string Name, int? DeviceId)> device, DateTimeOffset? now = null)
     {
         Id = message.Id;
+        Timestamp = message.Timestamp;
         Level = message.Level;
         LevelText = GraylogQuery.LevelText(message.Level);
 
@@ -52,6 +53,9 @@ public sealed class GraylogMessageItem
     }
 
     public string? Id { get; }
+
+    /// <summary>The time as Graylog gave it, for anything that needs more than the row's text.</summary>
+    public DateTimeOffset? Timestamp { get; }
 
     public int? Level { get; }
 

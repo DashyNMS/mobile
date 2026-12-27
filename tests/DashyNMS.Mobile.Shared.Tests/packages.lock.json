@@ -59,16 +59,16 @@
       },
       "DashyNMS.Agent.Shared": {
         "type": "Transitive",
-        "resolved": "2.1.0-nightly.28",
-        "contentHash": "sVl1oyuZNvMSfK7IzPkwlS/mc9tLRKVYwaTaELjndhu/xHJ5Bwar9BUDj+TgJAEbe/cLC6eRwM+u736ZzkcFmw==",
+        "resolved": "2.1.0",
+        "contentHash": "IHfLY98iimpno1rIqom+5kthVvudgME5g2LzBqa8XeCaXZMSFJsjKHKpV8XmNg+v+UzrRzWR9Mu+ET45W+EFhQ==",
         "dependencies": {
-          "DashyNMS.Core": "2.1.0-nightly.29"
+          "DashyNMS.Core": "2.1.0"
         }
       },
       "DashyNMS.Core": {
         "type": "Transitive",
-        "resolved": "2.1.0-nightly.29",
-        "contentHash": "iWma9wWYwDCahj9dOd+DmmUxKevnGT+gFSDAu04pe5EhFKpyvUod/Ja8gSRTmSB1UKFXA2B4rwPmpMg/5Pb90A==",
+        "resolved": "2.1.0",
+        "contentHash": "KDnIVY4m6cVGgi7WAS7XT8KZY/Sv+Fve+gcDq9YQhZdubjh3+7sOVEMQqMyhJDYrYqUotR3yt8JJV8wAwUP67g==",
         "dependencies": {
           "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.16",
           "Microsoft.Extensions.Logging.Abstractions": "10.0.16"
@@ -162,8 +162,8 @@
         "type": "Project",
         "dependencies": {
           "CommunityToolkit.Mvvm": "[8.4.2, )",
-          "DashyNMS.Agent.Shared": "[2.1.0-nightly.28, )",
-          "DashyNMS.Core": "[2.1.0-nightly.29, )",
+          "DashyNMS.Agent.Shared": "[2.1.0, )",
+          "DashyNMS.Core": "[2.1.0, )",
           "Microsoft.Extensions.DependencyInjection": "[10.0.16, )",
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.16, )"
         }

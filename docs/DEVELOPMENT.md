@@ -263,10 +263,10 @@ release is 2.1.1.
 
 ### Moving the Core and Shared pins
 
-Both DashyNMS packages are exact nightly or edge builds from GitHub Packages:
-`DashyNMS.Core` from DashyNMS/core's main and `DashyNMS.Agent.Shared` from
-DashyNMS/mcp's, each `2.1.0-nightly.N` or `2.1.0-edge.N`. Both are
-pinned in `Directory.Build.props`.
+Both DashyNMS packages are exact builds from GitHub Packages:
+`DashyNMS.Core` from DashyNMS/core and `DashyNMS.Agent.Shared` from
+DashyNMS/mcp, each a release (`2.1.0`), or an `-edge.N` or `-nightly.N` build
+between releases. Both are pinned in `Directory.Build.props`.
 The shared and test projects commit `packages.lock.json`. The explicit restore
 step of every CI, Android and iOS job runs in locked mode (#609), before
 anything builds. A package replaced on the feed, or any change to the resolved

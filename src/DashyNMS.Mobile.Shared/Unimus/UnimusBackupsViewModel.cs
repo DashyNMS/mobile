@@ -151,6 +151,8 @@ public sealed partial class UnimusBackupsViewModel : ViewModelBase, IRefreshable
                 _loadedRevision = revision;
                 Backups.ReplaceAll(ordered.Select((b, i) => new UnimusBackupItem(b, isCurrent: i == 0 && b.ValidSince is not null)
                 {
+                    DeviceId = _deviceId,
+                    DeviceName = DeviceName,
                     IsSelected = selected.ContainsKey(b.Id),
                     SelectedAt = selected.TryGetValue(b.Id, out var previous) ? previous.SelectedAt : 0,
                 }));
@@ -283,6 +285,11 @@ public sealed partial class UnimusBackupItem : ObservableObject
     public UnimusBackup Backup { get; }
 
     public bool IsCurrent { get; }
+
+    /// <summary>The LibreNMS device it belongs to: Intelligence looks a backup up by device, not by its Unimus ID.</summary>
+    public int DeviceId { get; init; }
+
+    public string? DeviceName { get; init; }
 
     /// <summary>When it was chosen in Compare mode, so a third choice replaces the earliest.</summary>
     internal long SelectedAt { get; set; }

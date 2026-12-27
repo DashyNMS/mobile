@@ -327,6 +327,9 @@ public sealed partial class AlertRuleViewModel : ViewModelBase, IRefreshable
     private int _ruleId;
     private string _ruleName = string.Empty;
 
+    /// <summary>The loaded rule's name, for asking Intelligence about it.</summary>
+    public string RuleName => _ruleName;
+
     public bool CanChangeNotifications => _rules is not null && _dialogs is not null && HasLoaded;
 
     /// <summary>"Notifies you", "Notifies you, except on core-sw", and so on - from the notification rules (#167).</summary>
@@ -375,6 +378,7 @@ public sealed partial class AlertRuleViewModel : ViewModelBase, IRefreshable
     {
         _ruleId = rule.Id;
         _ruleName = RuleText.Name(rule);
+        OnPropertyChanged(nameof(RuleName));
         OnPropertyChanged(nameof(NotificationsText));
         OnPropertyChanged(nameof(CanChangeNotifications));
     }

@@ -187,6 +187,7 @@ public partial class DeviceSectionPage : ContentPage, IQueryAttributable, ISearc
 
 	public void ApplyQueryAttributes(IDictionary<string, object> query)
 	{
+		Rediscovery.Follow(query);
 		if (query.TryGetValue(Routes.DeviceIdParameter, out var id) && id is int deviceId
 			&& query.TryGetValue(Routes.SectionParameter, out var value) && value is DeviceSection section)
 		{
@@ -349,6 +350,7 @@ public partial class DeviceSectionPage : ContentPage, IQueryAttributable, ISearc
 		NeighbourGraph.Margin = new Thickness(left, 8, wideNeighbours ? 8 : right, wideNeighbours ? overlayBottom : 8);
 
 		Header.Margin = new Thickness(left, 0, right, 0);
+		Rediscovery.Padding = new Thickness(left, 4, right, 8);
 		var field = new Thickness(left, 4, right, 8);
 		if (SearchField.Margin != field)
 		{

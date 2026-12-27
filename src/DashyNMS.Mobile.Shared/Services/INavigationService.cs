@@ -52,6 +52,9 @@ public static class Routes
     /// <summary>Query attribute: human-readable label for a <see cref="DeviceIdsParameter"/> filter (#776).</summary>
     public const string DeviceIdsLabelParameter = "deviceidslabel";
 
+    /// <summary>The Intelligence chat: tab when pinned, pushed onto More when not. Must match <see cref="AppPages.TabRoute"/>.</summary>
+    public const string Intelligence = "//main/tabintelligencepage";
+
     public const string Settings = "//main/settings";
 
     /// <summary>The More tab (#68): every page, and which are pinned to the tab bar.</summary>

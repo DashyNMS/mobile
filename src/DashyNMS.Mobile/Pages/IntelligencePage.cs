@@ -35,7 +35,6 @@ public sealed partial class IntelligencePage : ContentPage, IActivePage, IPrivat
     private readonly ScrollView _scroll = new() { SafeAreaEdges = SafeAreaEdges.None };
     private readonly VerticalStackLayout _transcript = new() { Spacing = 16, Padding = new Thickness(0, 12, 0, 16) };
     private readonly VerticalStackLayout _starters = new() { Spacing = 8 };
-    private readonly HelpButton _help = new() { Text = "Help with Intelligence", Topic = Help.HelpTopics.Intelligence, Margin = new Thickness(0, 8, 0, 0) };
     private readonly Label _notice = new();
     private readonly IconButton _jump = new() { Icon = "M12 4V20 M5 13 12 20 19 13", Kind = IconButtonKind.Filled, HorizontalOptions = LayoutOptions.End, IsVisible = false };
     private readonly Editor _question = new() { Placeholder = "Ask about your network…", MinimumHeightRequest = 48, MaximumHeightRequest = 140, AutoSize = EditorAutoSizeOption.TextChanges, BackgroundColor = Colors.Transparent };
@@ -225,6 +224,9 @@ public sealed partial class IntelligencePage : ContentPage, IActivePage, IPrivat
             _conversation.PropertyChanged += OnConversationChanged;
             _conversation.Turns.CollectionChanged += OnTurnsChanged;
             _chats.PropertyChanged += OnChatsChanged;
+            // Something may have been added to the open chat while this page was hidden,
+            // which changes the questions without changing the chat (#821).
+            _starterRevision = -1;
             if (_cards.Count != _conversation.Turns.Count || _cards.Where((card, index) => !ReferenceEquals(card.Turn, _conversation.Turns[index])).Any()
                 || _transcript.Children.Count == 0) Rebuild();
             else
@@ -258,7 +260,7 @@ public sealed partial class IntelligencePage : ContentPage, IActivePage, IPrivat
     {
         if (!_showing) return;
         // Replacement publishes this only after draft and detail are installed.
-        if (e.PropertyName == nameof(IntelligenceConversationViewModel.StarterQuestions)) { _starterRevision = -1; RefreshStarters(); }
+        if (e.PropertyName is nameof(IntelligenceConversationViewModel.StarterQuestions) or nameof(IntelligenceConversationViewModel.SubjectQuestions)) { _starterRevision = -1; RefreshStarters(); }
         if (e.PropertyName == nameof(IntelligenceConversationViewModel.ChatRevision)) { SynchroniseComposer(); RefreshStarters(); }
         UpdateControls();
         if (e.PropertyName is nameof(_conversation.IsRunning) or nameof(_conversation.ChatRevision)
@@ -274,7 +276,7 @@ public sealed partial class IntelligencePage : ContentPage, IActivePage, IPrivat
     {
         if (e.Action == NotifyCollectionChangedAction.Add && e.NewItems is not null)
         {
-            _starters.IsVisible = _help.IsVisible = false;
+            _starters.IsVisible = false;
             foreach (IntelligenceTurn turn in e.NewItems) AddTurn(turn);
         }
         else Rebuild();
@@ -286,11 +288,12 @@ public sealed partial class IntelligencePage : ContentPage, IActivePage, IPrivat
         foreach (var card in _cards) card.Dispose();
         _cards.Clear();
         _transcript.Children.Clear();
-        RefreshStarters();
         _transcript.Children.Add(_starters);
-        _transcript.Children.Add(_help);
         foreach (var turn in _conversation.Turns) AddTurn(turn);
         _scrollPending = _following;
+        // Last, as questions about a subject go after the turns.
+        _starterRevision = -1;
+        RefreshStarters();
     }
 
     private void RefreshStarters()
@@ -299,7 +302,15 @@ public sealed partial class IntelligencePage : ContentPage, IActivePage, IPrivat
         if (_starterRevision == _conversation.ChatRevision) return;
         _starterRevision = _conversation.ChatRevision;
         _starters.Children.Clear();
-        foreach (var starter in _conversation.StarterQuestions)
+        // Questions about what was just added replace the usual ones, and in a chat
+        // already under way they follow its last answer (#821).
+        var about = _conversation.SubjectQuestions.Count > 0;
+        if (about && _cards.Count > 0 && _transcript.Children.LastOrDefault() != _starters && _transcript.Children.Remove(_starters))
+        {
+            _transcript.Children.Add(_starters);
+            _following = _scrollPending = true;
+        }
+        foreach (var starter in about ? _conversation.SubjectQuestions : _conversation.StarterQuestions)
         {
             var revision = _conversation.ChatRevision;
             var button = new ChatActionButton { Text = "", MinimumHeightRequest = 48, CornerRadius = 22, BorderWidth = 1 };
@@ -309,7 +320,7 @@ public sealed partial class IntelligencePage : ContentPage, IActivePage, IPrivat
             {
                 if (!_showing || !ActivePage.IsCurrent(this) || !string.IsNullOrWhiteSpace(_question.Text)) return;
                 _following = true;
-                await _conversation.AskStarterAsync(starter, revision);
+                await (about ? _conversation.AskSubjectQuestionAsync(starter, revision) : _conversation.AskStarterAsync(starter, revision));
                 Flush();
             };
             var star = new Label
@@ -348,7 +359,12 @@ public sealed partial class IntelligencePage : ContentPage, IActivePage, IPrivat
             host.Children.Add(labelRow);
             _starters.Children.Add(host);
         }
-        _starters.IsVisible = _help.IsVisible = _conversation.Turns.Count == 0;
+        ShowStarters();
+    }
+
+    private void ShowStarters()
+    {
+        _starters.IsVisible = string.IsNullOrWhiteSpace(_question.Text) && !_conversation.IsRunning && (_conversation.Turns.Count == 0 || _conversation.SubjectQuestions.Count > 0);
     }
 
     private void AddTurn(IntelligenceTurn turn)
@@ -427,6 +443,8 @@ public sealed partial class IntelligencePage : ContentPage, IActivePage, IPrivat
             _following = true;
             _scrollPending = true;
         }
+        // Explain this graph fills the box of the chat that's already open (#821).
+        else if (_conversation.IsTranscriptCurrent && (_question.Text ?? "") != _conversation.Draft) _question.Text = _conversation.Draft;
 
         // Every time, not only for another chat: the Settings default may have
         // changed while this page was away, and a chat without its own pick follows it.
@@ -453,8 +471,7 @@ public sealed partial class IntelligencePage : ContentPage, IActivePage, IPrivat
         _detail.IsEnabled = !_conversation.IsRunning;
         _export.IsEnabled = !_exporting && _conversation.IsTranscriptCurrent && _conversation.Turns.Count > 0;
         _starters.IsEnabled = _conversation.CanAsk;
-        // Not part of the starters, which are disabled while Intelligence is unavailable - when help is wanted most.
-        _starters.IsVisible = _help.IsVisible = _conversation.Turns.Count == 0 && string.IsNullOrWhiteSpace(_question.Text);
+        ShowStarters();
         var notices = string.Join("\n", new[] { _chats.Status, _conversation.Notice }.Where(text => !string.IsNullOrEmpty(text)));
         _notice.Text = notices.Length > 0 ? notices
             : !_preferences.Enabled ? "Turn on Intelligence in Settings to ask a question."
@@ -720,9 +737,23 @@ public sealed partial class IntelligencePage : ContentPage, IActivePage, IPrivat
             Spacing = 12;
             var question = new Label { Text = turn.Question, LineBreakMode = LineBreakMode.WordWrap };
             SemanticProperties.SetDescription(question, "You. " + turn.Question);
+            View asked = question;
+            if (turn.Attachments.Count > 0)
+            {
+                // What it was about, as the chips showed it when it was asked.
+                var stack = new VerticalStackLayout { Spacing = 6 };
+                foreach (var attachment in turn.Attachments)
+                {
+                    var about = new Label { Text = attachment.Kind + " · " + attachment.Title, Style = ResourceStyle("Caption"), LineBreakMode = LineBreakMode.WordWrap };
+                    SemanticProperties.SetDescription(about, "About " + attachment.Kind.ToLowerInvariant() + ". " + attachment.Title);
+                    stack.Children.Add(about);
+                }
+                stack.Children.Add(question);
+                asked = stack;
+            }
             _questionBubble = new Border
             {
-                Content = question, Padding = new Thickness(14, 10), StrokeThickness = 0,
+                Content = asked, Padding = new Thickness(14, 10), StrokeThickness = 0,
                 StrokeShape = new RoundRectangle { CornerRadius = 16 }, HorizontalOptions = LayoutOptions.End,
             };
             _questionBubble.SetAppThemeColor(BackgroundColorProperty, ThemeColour("SurfaceAltLight"), ThemeColour("SurfaceAltDark"));

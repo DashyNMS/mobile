@@ -62,7 +62,7 @@ public static class IntelligenceSavedChats
         var messages = new List<SavedIntelligenceMessage>();
         foreach (var turn in turns)
         {
-            messages.Add(new SavedIntelligenceMessage { IsUser = true, CreatedAt = turn.AskedAt, Text = turn.Question });
+            messages.Add(new SavedIntelligenceMessage { IsUser = true, CreatedAt = turn.AskedAt, Text = turn.Question, Attachments = turn.Attachments.ToList() });
             var filters = turn.Evidence
                 .Where(e => e.Filter is { Length: > 0 } && e.Reference.Object is { Kind: "group" or "location" })
                 .Select(e => new IntelligenceStatusRow(e.Filter!, "", "", "") { Object = e.Reference.Object })
@@ -125,6 +125,7 @@ public static class IntelligenceSavedChats
         if (detail == IntelligenceDetail.Full) detail = IntelligenceDetail.Detailed;
         var turn = new IntelligenceTurn(question.Text ?? "", detail)
         {
+            Attachments = IntelligenceAttachments.Valid(question.Attachments),
             AskedAt = question.CreatedAt ?? answer?.CreatedAt ?? DateTimeOffset.UnixEpoch,
         };
         var closedMidAnswer = answer is null || answer.IsIncomplete || answer.Outcome is null or IntelligenceReplyOutcome.Generating;
