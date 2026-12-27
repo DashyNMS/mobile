@@ -316,9 +316,9 @@ Read these when they apply:
 
 This is desktop's console, carried with you. The navy surfaces, the blue for action and the status colours are the ones an engineer already knows from the desktop app, so a red dot means the same thing on call as it does at a desk.
 
-A phone gets a glance, often one-handed and in the middle of an incident. Each page has one strong title, quiet captions and generous space, and shows one thing at a time. Targets are at least 44pt, content scrolls continuously behind the tab bar, and page actions sit in Liquid Glass within reach of a thumb.
+A phone gets a glance, often one-handed and in the middle of an incident. Each page has one strong title, quiet captions and generous space. Targets are at least 44pt, content scrolls continuously behind the tab bar, and page actions sit in Liquid Glass within reach of a thumb.
 
-Light and dark are equal. The app follows the system theme, and every colour role has a value for each.
+Light and dark are equal. The app follows the system theme unless the user picks one in Settings, and every colour role has a value for each.
 
 **Key Characteristics:**
 
@@ -384,7 +384,7 @@ Configure every native web view as non-opaque with a clear or themed background 
 
 **The Fill Is Not the Accent Rule.** White text goes on `ButtonPrimary` (5.17:1), never on `Primary` (3.68:1).
 
-**The Status Means Status Rule.** Critical, warning, OK, maintenance and inactive colours report network state or the outcome of an action. They are never decoration or branding.
+**The Status Means Status Rule.** Critical, warning, OK, maintenance and inactive colours report network state or the outcome of an action, or warn of a destructive one. They are never decoration or branding.
 
 **The Two Signals Rule.** Status never relies on colour alone. Pair every dot, bar or tint with a word.
 
@@ -495,13 +495,13 @@ Whole-width or clearly bounded, with at most one primary per page. [Forms and ac
 - **Secondary** (`SecondaryButton`): primary text on `SurfaceAlt*`, for an action beside or below the primary.
 - **Danger** (`DangerButton`): `CriticalText*` on the card surface with a 1pt stroke and a 48pt minimum height. It is outlined, never a red slab.
 - **Link** (`LinkButton`): `PrimaryText*` with no fill, for "See all" and similar.
-- **Icon** (`src/DashyNMS.Mobile/Controls/IconButton.cs`): a 44pt square with 12pt corners, always with an accessible name.
-- **Pressed and Focused** lower the opacity slightly. **Disabled** is 45% opacity on the named styles.
+- **Icon** (`src/DashyNMS.Mobile/Controls/IconButton.cs`): an icon with an optional label, at least 44x44pt with 12pt corners, always with an accessible name. Disabled is 40% opacity.
+- **Pressed and Focused** lower the opacity slightly on the button styles above. **Disabled** is 45% opacity on the named ones. Chips and segments shrink slightly on focus instead.
 
 ### Chips and segments
 
 - **Filter chip** (`Chip`): a transparent pill with a 1pt stroke and `TextSecondary*` text. Selected, it takes the status tint, stroke and text colour, or the primary ones when it isn't a status.
-- **Status filter** (`src/DashyNMS.Mobile/Controls/StatusFilterBar.cs`): the same colours with the count and "Included" or "Excluded" in words. Corners are 22pt on one row and 14pt when the filters wrap into a grid.
+- **Status filter** (`src/DashyNMS.Mobile/Controls/StatusFilterBar.cs`): the same colours with the count. In a grid, corners are 14pt and each filter also says "Included" or "Excluded"; on one row they are 22pt and only VoiceOver says it. When space is short, the filters collapse into one control that opens a picker.
 - **Segmented control** (`SegmentBar`, `Segment`): one choice from a few on a `SurfaceAlt*` bar. The page raises the chosen segment onto the card colour.
 
 ### Status
@@ -545,7 +545,7 @@ The native tab bar uses `PrimaryText*` for the current tab. Back, search and pag
 - **Don't** use a dot-fill colour for text; use the matching `<Name>Text*` key.
 - **Don't** add a shadow to anything that doesn't float over content.
 - **Don't** give a page a second primary action or a second `PageTitle`.
-- **Don't** imitate Liquid Glass, or move page actions from glass into the content.
+- **Don't** imitate Liquid Glass, or move page actions from glass into the content. The only exception is the shared fallback for when no glass fits.
 - **Don't** shorten a scrolling viewport to clear the tab bar; pad its footer instead.
 - **Don't** use the Intelligence page's gradient backdrop on any other page.
 

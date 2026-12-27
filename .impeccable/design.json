@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-27T10:51:12Z",
+  "generatedAt": "2026-12-27T10:53:33Z",
   "title": "Design System: DashyNMS Mobile",
   "extensions": {
     "colorMeta": {
@@ -979,7 +979,7 @@
       "refersTo": "button-primary",
       "description": "The one commit action on a page.",
       "html": "<button class=\"ds-btn-primary\">Save</button>",
-      "css": ".ds-btn-primary { font: 600 14px 'IBM Plex Sans', system-ui, sans-serif; min-height: 44px; padding: 10px 14px; border: 0; border-radius: 12px; cursor: pointer; background: #2563EB; color: #FFFFFF; } .ds-btn-primary:active { opacity: 0.8; } .ds-btn-primary:disabled { background: #404040; color: #C8C8C8; } .ds-btn-primary:focus-visible { outline: 2px solid #E8EEF6; outline-offset: 2px; }"
+      "css": ".ds-btn-primary { font: 600 14px 'IBM Plex Sans', system-ui, sans-serif; min-height: 44px; padding: 10px 14px; border: 0; border-radius: 12px; cursor: pointer; background: #2563EB; color: #FFFFFF; } .ds-btn-primary:active { opacity: 0.82; } .ds-btn-primary:disabled { background: #404040; color: #C8C8C8; } .ds-btn-primary:focus-visible { outline: 2px solid #3B82F6; outline-offset: 2px; }"
     },
     {
       "name": "Secondary button",
@@ -987,7 +987,7 @@
       "refersTo": "button-secondary-dark",
       "description": "An action beside or below the primary.",
       "html": "<button class=\"ds-btn-secondary\">Test connection</button>",
-      "css": ".ds-btn-secondary { font: 600 14px 'IBM Plex Sans', system-ui, sans-serif; min-height: 44px; padding: 10px 14px; border: 0; border-radius: 12px; cursor: pointer; background: #1E2430; color: #E8EEF6; } .ds-btn-secondary:active { opacity: 0.8; } .ds-btn-secondary:disabled { opacity: 0.45; } .ds-btn-secondary:focus-visible { outline: 2px solid #E8EEF6; outline-offset: 2px; }"
+      "css": ".ds-btn-secondary { font: 600 14px 'IBM Plex Sans', system-ui, sans-serif; min-height: 44px; padding: 10px 14px; border: 0; border-radius: 12px; cursor: pointer; background: #1E2430; color: #E8EEF6; } .ds-btn-secondary:active { opacity: 0.78; } .ds-btn-secondary:disabled { opacity: 0.45; } .ds-btn-secondary:focus-visible { outline: 2px solid #3B82F6; outline-offset: 2px; }"
     },
     {
       "name": "Danger button",
@@ -995,7 +995,7 @@
       "refersTo": "button-danger-dark",
       "description": "Opens a confirmation that names what will be lost.",
       "html": "<button class=\"ds-btn-danger\">Sign out</button>",
-      "css": ".ds-btn-danger { font: 600 14px 'IBM Plex Sans', system-ui, sans-serif; min-height: 48px; padding: 10px 14px; border: 1px solid #232A36; border-radius: 12px; cursor: pointer; background: #171B23; color: #FF7B72; } .ds-btn-danger:active { opacity: 0.8; } .ds-btn-danger:disabled { opacity: 0.45; } .ds-btn-danger:focus-visible { outline: 2px solid #E8EEF6; outline-offset: 2px; }"
+      "css": ".ds-btn-danger { font: 600 14px 'IBM Plex Sans', system-ui, sans-serif; min-height: 48px; padding: 10px 14px; border: 1px solid #232A36; border-radius: 12px; cursor: pointer; background: #171B23; color: #FF7B72; } .ds-btn-danger:active { opacity: 0.78; } .ds-btn-danger:disabled { opacity: 0.45; } .ds-btn-danger:focus-visible { outline: 2px solid #3B82F6; outline-offset: 2px; }"
     },
     {
       "name": "Filter chip",
@@ -1003,7 +1003,7 @@
       "refersTo": "chip-dark",
       "description": "Filters a list by status, with a count. Selected chips take the status colours.",
       "html": "<button class=\"ds-chip ds-chip-on\" aria-pressed=\"true\">Critical 3</button> <button class=\"ds-chip\" aria-pressed=\"false\">Warning 5</button>",
-      "css": ".ds-chip { font: 600 14px 'IBM Plex Sans', system-ui, sans-serif; min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid #3A4250; background: transparent; color: #A3ADBB; cursor: pointer; } .ds-chip-on { background: #DA363329; border-color: #DA3633; color: #FF7B72; } .ds-chip:active { opacity: 0.72; } .ds-chip:focus-visible { outline: 2px solid #E8EEF6; outline-offset: 2px; }"
+      "css": ".ds-chip { font: 600 14px 'IBM Plex Sans', system-ui, sans-serif; min-height: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid #3A4250; background: transparent; color: #A3ADBB; cursor: pointer; } .ds-chip-on { background: #DA363329; border-color: #DA3633; color: #FF7B72; } .ds-chip:active { opacity: 0.72; } .ds-chip:focus-visible { outline: 2px solid #3B82F6; outline-offset: 2px; }"
     },
     {
       "name": "Segmented control",
@@ -1011,7 +1011,7 @@
       "refersTo": "segment-bar-dark",
       "description": "One choice from a few.",
       "html": "<div class=\"ds-segments\" role=\"group\" aria-label=\"Log type\"><button class=\"ds-segment ds-segment-on\" aria-pressed=\"true\">Event log</button><button class=\"ds-segment\" aria-pressed=\"false\">Alert log</button></div>",
-      "css": ".ds-segments { display: inline-flex; padding: 4px; border-radius: 14px; background: #1E2430; } .ds-segment { font: 600 13px 'IBM Plex Sans', system-ui, sans-serif; min-height: 44px; min-width: 96px; padding: 0 6px; border: 0; border-radius: 10px; background: transparent; color: #A3ADBB; cursor: pointer; } .ds-segment-on { background: #171B23; color: #E8EEF6; } .ds-segment:active { opacity: 0.72; } .ds-segment:focus-visible { outline: 2px solid #E8EEF6; outline-offset: 2px; }"
+      "css": ".ds-segments { display: inline-flex; padding: 4px; border-radius: 14px; background: #1E2430; } .ds-segment { font: 600 13px 'IBM Plex Sans', system-ui, sans-serif; min-height: 44px; min-width: 96px; padding: 0 6px; border: 0; border-radius: 10px; background: transparent; color: #A3ADBB; cursor: pointer; } .ds-segment-on { background: #171B23; color: #E8EEF6; } .ds-segment:active { opacity: 0.72; } .ds-segment:focus-visible { outline: 2px solid #3B82F6; outline-offset: 2px; }"
     },
     {
       "name": "Status pill",
@@ -1043,12 +1043,12 @@
       "refersTo": "search-field-dark",
       "description": "Opened from the glass search button on list pages.",
       "html": "<label class=\"ds-search\"><svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\" fill=\"none\" stroke=\"#8E99A9\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M10.5 4A6.5 6.5 0 1 0 10.5 17A6.5 6.5 0 1 0 10.5 4Z M15.5 15.5 20 20\"/></svg><input type=\"search\" placeholder=\"Search devices\" aria-label=\"Search devices\"></label>",
-      "css": ".ds-search { display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 4px 0 14px; border: 1px solid #3A4250; border-radius: 23px; background: #1E2430; box-sizing: border-box; } .ds-search input { flex: 1; min-width: 0; font: 14px 'IBM Plex Sans', system-ui, sans-serif; border: 0; outline: 0; background: transparent; color: #E8EEF6; } .ds-search input::placeholder { color: #8E99A9; } .ds-search:focus-within { outline: 2px solid #E8EEF6; outline-offset: 2px; }"
+      "css": ".ds-search { display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 4px 0 14px; border: 1px solid #3A4250; border-radius: 23px; background: #1E2430; box-sizing: border-box; } .ds-search input { flex: 1; min-width: 0; font: 14px 'IBM Plex Sans', system-ui, sans-serif; border: 0; outline: 0; background: transparent; color: #E8EEF6; } .ds-search input::placeholder { color: #8E99A9; } .ds-search:focus-within { outline: 2px solid #3B82F6; outline-offset: 2px; }"
     }
   ],
   "narrative": {
     "northStar": "The Pocket Console",
-    "overview": "This is desktop's console, carried with you. The navy surfaces, the blue for action and the status colours are the ones an engineer already knows from the desktop app, so a red dot means the same thing on call as it does at a desk.\n\nA phone gets a glance, often one-handed and in the middle of an incident. Each page has one strong title, quiet captions and generous space, and shows one thing at a time. Targets are at least 44pt, content scrolls continuously behind the tab bar, and page actions sit in Liquid Glass within reach of a thumb.\n\nLight and dark are equal. The app follows the system theme, and every colour role has a value for each.",
+    "overview": "This is desktop's console, carried with you. The navy surfaces, the blue for action and the status colours are the ones an engineer already knows from the desktop app, so a red dot means the same thing on call as it does at a desk.\n\nA phone gets a glance, often one-handed and in the middle of an incident. Each page has one strong title, quiet captions and generous space. Targets are at least 44pt, content scrolls continuously behind the tab bar, and page actions sit in Liquid Glass within reach of a thumb.\n\nLight and dark are equal. The app follows the system theme unless the user picks one in Settings, and every colour role has a value for each.",
     "keyCharacteristics": [
       "Outlined cards on a toned page, with no shadows at rest.",
       "One blue for action and selection; five status colours that only ever mean status.",
@@ -1064,7 +1064,7 @@
       },
       {
         "name": "The Status Means Status Rule",
-        "body": "Critical, warning, OK, maintenance and inactive colours report network state or the outcome of an action. They are never decoration or branding.",
+        "body": "Critical, warning, OK, maintenance and inactive colours report network state or the outcome of an action, or warn of a destructive one. They are never decoration or branding.",
         "section": "colors"
       },
       {
@@ -1106,7 +1106,7 @@
       "**Don't** use a dot-fill colour for text; use the matching `<Name>Text*` key.",
       "**Don't** add a shadow to anything that doesn't float over content.",
       "**Don't** give a page a second primary action or a second `PageTitle`.",
-      "**Don't** imitate Liquid Glass, or move page actions from glass into the content.",
+      "**Don't** imitate Liquid Glass, or move page actions from glass into the content. The only exception is the shared fallback for when no glass fits.",
       "**Don't** shorten a scrolling viewport to clear the tab bar; pad its footer instead.",
       "**Don't** use the Intelligence page's gradient backdrop on any other page."
     ]
