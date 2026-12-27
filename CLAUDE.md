@@ -6,7 +6,7 @@
 - `src/DashyNMS.Mobile.Shared` holds view models and services in plain .NET; `src/DashyNMS.Mobile` is the MAUI head with pages and platform adapters only.
 - Use sealed classes and XML doc comments explaining why.
 - Before changing Intelligence tools, lookup results, model instructions or chat features, read [Intelligence](docs/INTELLIGENCE.md). The 2.0.0 target is desktop parity on Apple Intelligence, with the allowed differences recorded there. Build order is the Order section of #236, the only 2.0.0 Intelligence epic: take its first unchecked item.
-- Before creating, changing or reviewing a mobile page, read [Page design](docs/DESIGN.md), including layout, navigation, forms, pickers, accessibility and motion.
+- Before creating, changing or reviewing a mobile page, read [PRODUCT.md](PRODUCT.md) for who the app is for and [DESIGN.md](DESIGN.md) for its colours, type, components, layout, navigation, forms, pickers, accessibility and motion.
 
 ## Repository conventions
 
