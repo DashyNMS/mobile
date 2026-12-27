@@ -1493,7 +1493,10 @@ public sealed partial class DeviceGraphsViewModel : ViewModelBase
             var port = PortIfName is { } name ? _ports?.FirstOrDefault(p => !p.Deleted && p.IfName == name) : null;
             var kind = string.IsNullOrWhiteSpace(graph.Description) ? graph.Name : graph.Description;
             var title = PortIfName is null ? kind : kind + " · " + (port?.DisplayName ?? PortIfName);
-            var attachment = IntelligenceAttachments.ForGraph(title, graph.Name, Window.ToFixedRange(), DeviceId, _deviceName, port, PortIfName);
+            // One sensor left showing is that sensor's graph, not the device's.
+            var sensor = _entries is { Count: > 1 } entries && entries.Where(e => !_hidden.Contains(e.Name)).ToList() is [{ SensorId: not null } only] ? only : null;
+            if (sensor is not null) title += " · " + sensor.Label;
+            var attachment = IntelligenceAttachments.ForGraph(title, graph.Name, Window.ToFixedRange(), DeviceId, _deviceName, port, PortIfName, sensor);
             return new(port is not null ? IntelligenceObjectTargets.From(port) : new("device", DeviceId), attachment, attachment.Title);
         }
     }

@@ -15,7 +15,7 @@
         <!-- One row for both, so the card has no gap of its own while there is nothing to say (#820). -->
         <VerticalStackLayout x:Name="HeaderRow" SafeAreaEdges="None">
             <controls:PageHeader x:Name="Header" Title="Vulnerabilities" Note="{Binding Subtitle}" Margin="16,0" />
-            <views:RediscoveryCard x:Name="Rediscovery" Padding="16,4,16,8" RefreshCommand="{Binding RefreshCommand}" />
+            <views:RediscoveryCard x:Name="Rediscovery" Padding="16,4,16,8" RefreshCommand="{Binding RefreshCommand}" CanRefresh="{Binding IsEnabled}" />
         </VerticalStackLayout>
 
         <!-- Consent card if vulnerability checks are not enabled yet. -->

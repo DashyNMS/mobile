@@ -2,6 +2,7 @@
 using System.Globalization;
 using DashyNMS.Mobile.Graylog;
 using DashyNMS.Mobile.Logs;
+using DesktopNMS.Core.Graphs;
 using DesktopNMS.Core.Intelligence;
 using DesktopNMS.Core.Models;
 using DesktopNMS.Core.Topology;
@@ -77,10 +78,12 @@ public static class IntelligenceAttachments
     }
 
     /// <summary>A graph and the window it shows. The times are in UTC, as the network lookups take them.</summary>
-    internal static IntelligenceAttachment ForGraph(string title, string graphType, GraphTimeRange window, int deviceId, string? deviceName, Port? port, string? portName)
+    internal static IntelligenceAttachment ForGraph(string title, string graphType, GraphTimeRange window, int deviceId, string? deviceName, Port? port, string? portName,
+        GraphLegendEntry? sensor = null)
         => Attach(Graph, title, ("graph", title), ("graph_type", graphType),
             ("from", window.Start?.ToUniversalTime()), ("to", window.End?.ToUniversalTime()),
-            ("device_id", deviceId), ("device", deviceName), ("port_id", port?.PortId), ("port", port?.DisplayName ?? portName));
+            ("device_id", deviceId), ("device", deviceName), ("port_id", port?.PortId), ("port", port?.DisplayName ?? portName),
+            ("sensor_id", sensor?.SensorId), ("sensor", sensor?.Label));
 
     /// <summary>
     /// The question with what it's about after it as labelled data. The phone's

@@ -163,8 +163,9 @@ public sealed class IntelligenceAttachmentTests : IDisposable
             Title = "192.0.2.20", Addresses = ["192.0.2.20"], Macs = [], Names = [], MonitoredDevice = device, MonitoredInterface = port,
             Locations = [], Neighbours = [], Conflicts = [],
         };
-        Assert.Equal((new IntelligenceObjectReference("device", 9), (IntelligenceAttachment?)null),
-            (IntelligenceObjectTargets.Subject(Record(new Device { DeviceId = 9, Hostname = "fw-01" }))!.Target, null));
+        var monitored = IntelligenceObjectTargets.Subject(Record(new Device { DeviceId = 9, Hostname = "fw-01" }))!;
+        Assert.Equal(new("device", 9), monitored.Target);
+        Assert.Null(monitored.Attachment);
         Assert.Equal(new("port", 70, 7), IntelligenceObjectTargets.Subject(Record(null, new Port { PortId = 70, DeviceId = 7 }))!.Target);
         var unknown = IntelligenceObjectTargets.Subject(Record(null))!;
         Assert.Null(unknown.Target);
@@ -342,6 +343,36 @@ public sealed class IntelligenceAttachmentTests : IDisposable
         Assert.True(_conversation.RemoveAttachment(_conversation.Attachments[0]));
         Assert.True(_conversation.TryEditQuestion(_conversation.Turns[0]));
         Assert.Equal("Kept with the question", Assert.Single(_conversation.Attachments).Title);
+    }
+
+    [Fact]
+    public async Task Editing_a_question_with_no_room_for_what_it_was_about_changes_nothing()
+    {
+        _conversation.Attach(Line("Kept with the question"));
+        await _conversation.AskAsync("Is this message a problem?");
+        for (var i = 0; i < IntelligenceAttachment.MaxPerQuestion; i++) Assert.True(_conversation.Attach(Line("Line", i + 10)));
+        Assert.False(_conversation.TryEditQuestion(_conversation.Turns[0]));
+        Assert.Empty(_conversation.Draft);
+        Assert.Contains("8 attachments", _conversation.Notice);
+        Assert.Equal(IntelligenceAttachment.MaxPerQuestion, _conversation.Attachments.Count);
+    }
+
+    [Fact]
+    public async Task What_was_asked_about_leaves_the_question_box_before_the_turn_is_saved()
+    {
+        _conversation.Attach(Line("Asked about"));
+        int? left = null;
+        _conversation.Turns.CollectionChanged += (_, _) => left ??= _conversation.Attachments.Count;
+        await _conversation.AskAsync("Is this message a problem?");
+        Assert.Equal(0, left);
+    }
+
+    [Fact]
+    public async Task Failing_to_open_the_chat_says_it_was_added()
+    {
+        _navigation.GoToAsync(Routes.Intelligence).Returns(Task.FromException(new InvalidOperationException()));
+        Assert.Equal(AskIntelligenceService.NotOpened, await _ask.StartAsync(Scope, IntelligenceObjectTargets.Subject(Event())!));
+        Assert.Single(_conversation.Attachments);
     }
 
     [Fact]

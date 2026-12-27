@@ -176,6 +176,21 @@ public sealed class DeviceRediscoveryTests
     }
 
     [Fact]
+    public async Task Another_connection_is_never_asked_to_rediscover_the_old_ones_device()
+    {
+        var read = new TaskCompletionSource<Device?>();
+        _client.Devices.GetAsync("7", Arg.Any<CancellationToken>()).Returns(read.Task);
+        var request = Rediscovery.RequestAsync();
+
+        _session.ConnectionGeneration.Returns(2);
+        read.SetResult(_device);
+        await request;
+
+        await _client.Devices.DidNotReceive().DiscoverAsync(Arg.Any<int>(), Arg.Any<CancellationToken>());
+        Assert.False(Rediscovery.IsVisible);
+    }
+
+    [Fact]
     public async Task A_request_answered_on_another_connection_is_not_shown()
     {
         var answer = new TaskCompletionSource<string>();
@@ -282,6 +297,63 @@ public sealed class DeviceRediscoveryTests
 
         await vm.ShownAgainAsync();
         Assert.Equal(reads + 1, _reads);
+    }
+
+    [Fact]
+    public async Task A_failed_refresh_keeps_the_card_and_a_good_one_puts_it_away()
+    {
+        var vm = Details(Substitute.For<IDialogService>());
+        await vm.LoadAsync(7);
+        await FinishAsync();
+
+        _failure = new InvalidOperationException("Unreachable");
+        await Rediscovery.RefreshAsync(vm, vm.RefreshCommand);
+        Assert.True(Rediscovery.IsFinished);
+
+        _failure = null;
+        await Rediscovery.RefreshAsync(vm, vm.RefreshCommand);
+        Assert.False(Rediscovery.IsVisible);
+
+        // It has just reloaded, so showing it again needs nothing more.
+        var reads = _reads;
+        await vm.ShownAgainAsync();
+        Assert.Equal(reads, _reads);
+    }
+
+    [Fact]
+    public async Task Asking_again_during_a_refresh_keeps_the_new_request()
+    {
+        await FinishAsync();
+        var page = Details(Substitute.For<IDialogService>());
+        await Rediscovery.RefreshAsync(page, new CommunityToolkit.Mvvm.Input.AsyncRelayCommand(() => Rediscovery.RequestAsync()));
+        Assert.True(Rediscovery.IsWaiting);
+        Assert.Equal(0, Rediscovery.Refreshes);
+    }
+
+    [Fact]
+    public async Task Device_details_tries_again_when_its_reload_failed()
+    {
+        var vm = Details(Substitute.For<IDialogService>());
+        await vm.LoadAsync(7);
+        Rediscovery.Refreshed();
+        _failure = new InvalidOperationException("Unreachable");
+        await vm.ShownAgainAsync();
+        Assert.True(vm.HasError);
+
+        _failure = null;
+        await vm.ShownAgainAsync();
+        Assert.False(vm.HasError);
+        var reads = _reads;
+        await vm.ShownAgainAsync();
+        Assert.Equal(reads, _reads);
+    }
+
+    private async Task FinishAsync()
+    {
+        await Rediscovery.RequestAsync();
+        _device.LastDiscovered = Before.AddHours(4);
+        await CheckAsync(DeviceRediscovery.FirstCheck);
+        await Eventually(() => Rediscovery.IsFinished);
     }
 
     private DeviceDetailViewModel Details(IDialogService dialogs)

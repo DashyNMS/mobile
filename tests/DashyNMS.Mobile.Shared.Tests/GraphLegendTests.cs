@@ -208,6 +208,21 @@ public sealed class GraphLegendTests
     }
 
     [Fact]
+    public async Task Explain_this_graph_names_the_only_sensor_shown()
+    {
+        var vm = await OpenAsync();
+        Assert.False(vm.IntelligenceSubject!.Attachment!.Fields.ContainsKey("sensor_id"));
+
+        vm.Series[1].OnlyCommand.Execute(null);
+        var second = vm.IntelligenceSubject!.Attachment!;
+        vm.Series[0].OnlyCommand.Execute(null);
+        var first = vm.IntelligenceSubject!.Attachment!;
+
+        Assert.EndsWith(" · " + second.Fields["sensor"], second.Title);
+        Assert.NotEqual(first.Fields["sensor_id"], second.Fields["sensor_id"]);
+    }
+
+    [Fact]
     public async Task Hidden_series_stay_hidden_when_the_device_is_opened_again()
     {
         _appSettings.GraphHiddenSeries["7:device_temperature"] = ["Outlet", "Gone since"];

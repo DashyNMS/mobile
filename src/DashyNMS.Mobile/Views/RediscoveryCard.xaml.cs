@@ -1,8 +1,9 @@
 using System.ComponentModel;
-using System.Windows.Input;
+using CommunityToolkit.Mvvm.Input;
 using DashyNMS.Mobile.Controls;
 using DashyNMS.Mobile.DeviceSections;
 using DashyNMS.Mobile.Services;
+using DashyNMS.Mobile.ViewModels;
 
 namespace DashyNMS.Mobile.Views;
 
@@ -27,8 +28,13 @@ public partial class RediscoveryCard : ContentView
 	private const double WideWidth = 520;
 
 	public static readonly BindableProperty RefreshCommandProperty = BindableProperty.Create(
-		nameof(RefreshCommand), typeof(ICommand), typeof(RediscoveryCard),
-		propertyChanged: (view, old, value) => ((RediscoveryCard)view).CommandChanged(old as ICommand, value as ICommand));
+		nameof(RefreshCommand), typeof(IAsyncRelayCommand), typeof(RediscoveryCard),
+		propertyChanged: (view, old, value) => ((RediscoveryCard)view).CommandChanged(old as IAsyncRelayCommand, value as IAsyncRelayCommand));
+
+	/// <summary>False on a page with nothing to reload, such as vulnerabilities while checks are off.</summary>
+	public static readonly BindableProperty CanRefreshProperty = BindableProperty.Create(
+		nameof(CanRefresh), typeof(bool), typeof(RediscoveryCard), true,
+		propertyChanged: (view, _, _) => ((RediscoveryCard)view).Apply(animate: true));
 
 	/// <summary>The spacing of the stack it's in, which appears and goes all at once unless the card takes it up.</summary>
 	public static readonly BindableProperty StackSpacingProperty = BindableProperty.Create(
@@ -36,6 +42,7 @@ public partial class RediscoveryCard : ContentView
 
 	private DeviceRediscoveries? _all;
 	private DeviceRediscovery? _rediscovery;
+	private ViewModelBase? _page;
 	private int _deviceId;
 	private bool _shown;
 
@@ -56,10 +63,16 @@ public partial class RediscoveryCard : ContentView
 	}
 
 	/// <summary>The page's own reload.</summary>
-	public ICommand? RefreshCommand
+	public IAsyncRelayCommand? RefreshCommand
 	{
-		get => (ICommand?)GetValue(RefreshCommandProperty);
+		get => (IAsyncRelayCommand?)GetValue(RefreshCommandProperty);
 		set => SetValue(RefreshCommandProperty, value);
+	}
+
+	public bool CanRefresh
+	{
+		get => (bool)GetValue(CanRefreshProperty);
+		set => SetValue(CanRefreshProperty, value);
 	}
 
 	public double StackSpacing
@@ -93,6 +106,13 @@ public partial class RediscoveryCard : ContentView
 		}
 
 		StopListening();
+		_page = BindingContext as ViewModelBase;
+		if (_page is not null)
+		{
+			_page.PropertyChanged += OnPageChanged;
+		}
+
+		OnCanRefreshChanged(this, EventArgs.Empty);
 		if (_deviceId > 0)
 		{
 			_rediscovery = _all.For(_deviceId);
@@ -103,8 +123,28 @@ public partial class RediscoveryCard : ContentView
 		Apply(animate: false);
 	}
 
+	protected override void OnBindingContextChanged()
+	{
+		base.OnBindingContextChanged();
+		Listen();
+	}
+
+	private void OnPageChanged(object? sender, PropertyChangedEventArgs e)
+	{
+		if (e.PropertyName == nameof(ViewModelBase.IsBusy))
+		{
+			OnCanRefreshChanged(this, EventArgs.Empty);
+		}
+	}
+
 	private void StopListening()
 	{
+		if (_page is not null)
+		{
+			_page.PropertyChanged -= OnPageChanged;
+			_page = null;
+		}
+
 		if (_rediscovery is not null)
 		{
 			_rediscovery.PropertyChanged -= OnRediscoveryChanged;
@@ -158,7 +198,7 @@ public partial class RediscoveryCard : ContentView
 		SemanticProperties.SetDescription(Words, $"{rediscovery.Title}. {rediscovery.Detail}");
 		WaitingIcon.IsVisible = rediscovery.IsWaiting;
 		FinishedIcon.IsVisible = rediscovery.IsFinished;
-		RefreshButton.IsVisible = rediscovery.IsFinished;
+		RefreshButton.IsVisible = rediscovery.IsFinished && CanRefresh;
 		FitButton();
 	}
 
@@ -285,7 +325,7 @@ public partial class RediscoveryCard : ContentView
 		RefreshButton.Margin = wide ? new Thickness(0, 4) : new Thickness(0, 4, 10, 8);
 	}
 
-	private void CommandChanged(ICommand? old, ICommand? command)
+	private void CommandChanged(IAsyncRelayCommand? old, IAsyncRelayCommand? command)
 	{
 		if (old is not null)
 		{
@@ -301,16 +341,13 @@ public partial class RediscoveryCard : ContentView
 	}
 
 	/// <summary>Unavailable while the page is already loading: that load may have started before discovery finished.</summary>
-	private void OnCanRefreshChanged(object? sender, EventArgs e) => RefreshButton.IsEnabled = RefreshCommand?.CanExecute(null) == true;
+	private void OnCanRefreshChanged(object? sender, EventArgs e) => RefreshButton.IsEnabled = RefreshCommand?.CanExecute(null) == true && _page?.IsBusy != true;
 
-	private void OnRefresh(object? sender, EventArgs e)
+	private async void OnRefresh(object? sender, EventArgs e)
 	{
-		if (RefreshCommand is not { } command || !command.CanExecute(null))
+		if (_rediscovery is { } rediscovery && _page is { } page && RefreshCommand is { } command)
 		{
-			return;
+			await rediscovery.RefreshAsync(page, command);
 		}
-
-		_rediscovery?.Refreshed();
-		command.Execute(null);
 	}
 }

@@ -705,7 +705,7 @@ public sealed partial class DeviceDetailViewModel : ViewModelBase, IRefreshable
     [RelayCommand]
     private Task RefreshAsync() => RunAsync(async () =>
     {
-        _refreshes = _rediscoveries.For(DeviceId).Refreshes;
+        var refreshes = _rediscoveries.For(DeviceId).Refreshes;
         var deviceTask = _client.Devices.GetAsync(DeviceId.ToString(CultureInfo.InvariantCulture));
         var alertsTask = _client.Alerts.ListAsync(AlertQuery.Open);
         var graylogTask = _graylog?.EnsureConfiguredAsync() ?? Task.FromResult(false);
@@ -723,6 +723,9 @@ public sealed partial class DeviceDetailViewModel : ViewModelBase, IRefreshable
         var answered = maintenanceTask.IsCompleted;
         ApplyMaintenance(check, deviceId, deviceTask.Result, answered ? maintenanceTask.Result : null);
         Device = deviceTask.Result;
+
+        // Only now: a failed read leaves the old details, still to be reloaded.
+        _refreshes = refreshes;
         LateMaintenance = answered ? Task.CompletedTask : ApplyLateMaintenanceAsync(check, deviceId, maintenanceTask);
         _ = ShowLogoAsync(Device?.Icon);
         OnPropertyChanged(nameof(MaintenanceRefusedText));

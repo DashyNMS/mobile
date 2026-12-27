@@ -380,8 +380,9 @@ public sealed partial class IntelligenceConversationViewModel : ObservableObject
         turn.AddEvidence(Turns.SelectMany(t => t.Carried));
         var run = new Run(turn, scope, generation);
         if (Interlocked.CompareExchange(ref _active, run, null) is not null) { run.Stop.Dispose(); return false; }
-        Turns.Add(turn);
+        // Before the turn is added, which saves the chat: they belong to the turn now, not the question box.
         if (about is null) Attachments = [];
+        Turns.Add(turn);
         OfferQuestions([]);
         Notice = "";
         Notify();
@@ -773,6 +774,11 @@ public sealed partial class IntelligenceConversationViewModel : ObservableObject
     public bool TryEditQuestion(IntelligenceTurn turn)
     {
         if (!CanEditQuestion(turn)) return false;
+        if (_attachments.Count + turn.Attachments.Count(t => !_attachments.Any(a => IntelligenceAttachments.Same(a, t))) > IntelligenceAttachment.MaxPerQuestion)
+        {
+            Notice = $"A question can carry {IntelligenceAttachment.MaxPerQuestion} attachments. Remove some to edit this one.";
+            return false;
+        }
         Draft = turn.Question;
         foreach (var attachment in turn.Attachments) Attach(attachment);
         return true;

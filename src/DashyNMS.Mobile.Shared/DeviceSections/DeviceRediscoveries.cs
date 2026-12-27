@@ -3,6 +3,7 @@ using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DashyNMS.Mobile.Services;
+using DashyNMS.Mobile.ViewModels;
 using DesktopNMS.Core.Api;
 using DesktopNMS.Core.Models;
 using DesktopNMS.Core.Services;
@@ -144,6 +145,12 @@ public sealed partial class DeviceRediscovery : ObservableObject
 
         // Read first: servers that don't clear the time still change it.
         var before = await ReadAsync(cancellationToken).ConfigureAwait(true);
+        if (!IsCurrent(scope))
+        {
+            // The client follows the connection, and this ID is another device there.
+            return;
+        }
+
         await _client.Devices.DiscoverAsync(_deviceId, cancellationToken).ConfigureAwait(true);
         if (!IsCurrent(scope))
         {
@@ -175,8 +182,39 @@ public sealed partial class DeviceRediscovery : ObservableObject
         Show(waiting: false, finished: false, announce: false);
     }
 
-    /// <summary>Puts the card away as the page beneath reloads what discovery may have changed.</summary>
-    public void Refreshed()
+    /// <summary>
+    /// Reloads the page beneath, then puts the card away. It stays when the reload
+    /// fails, or when another rediscovery was asked for or finished meanwhile, as the
+    /// details are still from before.
+    /// </summary>
+    public async Task RefreshAsync(ViewModelBase page, IAsyncRelayCommand reload)
+    {
+        // A load already running may have started before discovery finished.
+        if (!IsFinished || page.IsBusy || !reload.CanExecute(null))
+        {
+            return;
+        }
+
+        var finishedAt = _finishedAt;
+        await reload.ExecuteAsync(null).ConfigureAwait(true);
+        if (page.HasError || !IsFinished || _finishedAt != finishedAt)
+        {
+            return;
+        }
+
+        if (page is DeviceDetailViewModel)
+        {
+            // Nothing beneath it is older.
+            Dismiss();
+        }
+        else
+        {
+            Refreshed();
+        }
+    }
+
+    /// <summary>Puts the card away once a section has reloaded, leaving Device Details beneath it to do the same.</summary>
+    internal void Refreshed()
     {
         Refreshes++;
         Dismiss();

@@ -16,6 +16,9 @@ public sealed class AskIntelligenceService(IntelligenceConversationViewModel con
 {
     internal const string NotChecked = "This couldn't be checked on this connection, or the chat changed. Your existing chat was kept.";
 
+    /// <summary>It's in the chat by then, so <see cref="NotChecked"/> would be untrue.</summary>
+    internal const string NotOpened = "This was added to the chat, but Intelligence couldn't be opened. Open it from More.";
+
     private bool _busy;
     public bool IsAvailable => !_busy && conversation.CanAsk;
     public bool IsCurrent(SessionScope scope) => scope.IsCurrent(session);
@@ -48,6 +51,7 @@ public sealed class AskIntelligenceService(IntelligenceConversationViewModel con
     {
         if (!IsAvailable || !scope.IsCurrent(session) || !CanAskAbout(subject) || subject.Target is { IsValid: false }) return NotChecked;
         _busy = true;
+        var added = false;
         var revision = openChatRevision ?? conversation.ChatRevision;
         try
         {
@@ -70,7 +74,7 @@ public sealed class AskIntelligenceService(IntelligenceConversationViewModel con
                 var created = preferences.SingleChatMode || conversation.IsMemoryOnlyChat
                     ? conversation.NewObjectChatRetainingDraft()
                     : await chats.NewChatAsync();
-                if (!created || !scope.IsCurrent(session) || !conversation.CanAsk) return NotChecked;
+                if (!created || !scope.IsCurrent(session) || !conversation.CanAsk || !CanAskAbout(subject)) return NotChecked;
             }
 
             // The object was checked before leaving. Installation still uses the normal ownership
@@ -82,10 +86,11 @@ public sealed class AskIntelligenceService(IntelligenceConversationViewModel con
             if (subject.Attachment is { } attachment && !conversation.Attach(attachment)) return NotChecked;
             if (draft is not null && string.IsNullOrWhiteSpace(conversation.Draft)) conversation.Draft = draft;
             conversation.OfferQuestions(IntelligenceSubjectQuestions.For(subject.Kind));
+            added = true;
             await navigation.GoToAsync(Routes.Intelligence);
             return null;
         }
-        catch { return NotChecked; }
+        catch { return added ? NotOpened : NotChecked; }
         finally { _busy = false; }
     }
 }
