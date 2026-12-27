@@ -104,6 +104,7 @@ public sealed partial class DeviceVulnerabilitiesViewModel : ViewModelBase, IDis
     public bool ShowConsentCard => !IsEnabled;
     public bool ShowEnabledContent => IsEnabled;
     public bool IsRefreshing => _advisories.IsRefreshing;
+    public override bool IsReloading => IsBusy || IsRefreshing;
     public string? ProgressText => _advisories.ProgressText;
     public bool HasProgress => !string.IsNullOrWhiteSpace(ProgressText);
     public bool ShowRefreshProgress => HasProgress && _hasDeviceResult;
@@ -336,6 +337,7 @@ public sealed partial class DeviceVulnerabilitiesViewModel : ViewModelBase, IDis
         OnPropertyChanged(nameof(ShowConsentCard));
         OnPropertyChanged(nameof(ShowEnabledContent));
         OnPropertyChanged(nameof(IsRefreshing));
+        OnPropertyChanged(nameof(IsReloading));
         OnPropertyChanged(nameof(ProgressText));
         OnPropertyChanged(nameof(HasProgress));
         OnPropertyChanged(nameof(ShowRefreshProgress));

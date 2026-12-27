@@ -131,7 +131,7 @@ public partial class RediscoveryCard : ContentView
 
 	private void OnPageChanged(object? sender, PropertyChangedEventArgs e)
 	{
-		if (e.PropertyName == nameof(ViewModelBase.IsBusy))
+		if (e.PropertyName is nameof(ViewModelBase.IsBusy) or nameof(ViewModelBase.IsReloading))
 		{
 			OnCanRefreshChanged(this, EventArgs.Empty);
 		}
@@ -341,7 +341,7 @@ public partial class RediscoveryCard : ContentView
 	}
 
 	/// <summary>Unavailable while the page is already loading: that load may have started before discovery finished.</summary>
-	private void OnCanRefreshChanged(object? sender, EventArgs e) => RefreshButton.IsEnabled = RefreshCommand?.CanExecute(null) == true && _page?.IsBusy != true;
+	private void OnCanRefreshChanged(object? sender, EventArgs e) => RefreshButton.IsEnabled = RefreshCommand?.CanExecute(null) == true && _page?.IsReloading != true;
 
 	private async void OnRefresh(object? sender, EventArgs e)
 	{

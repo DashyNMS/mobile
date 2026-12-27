@@ -321,6 +321,40 @@ public sealed class DeviceRediscoveryTests
     }
 
     [Fact]
+    public async Task The_card_says_the_details_are_loading_and_ignores_a_second_tap()
+    {
+        await FinishAsync();
+        var page = Details(Substitute.For<IDialogService>());
+        var reload = new TaskCompletionSource();
+        var refresh = Rediscovery.RefreshAsync(page, new CommunityToolkit.Mvvm.Input.AsyncRelayCommand(() => reload.Task));
+        Assert.Equal("Loading the details again…", Rediscovery.Detail);
+
+        await Rediscovery.RefreshAsync(page, page.RefreshCommand);
+        Assert.True(Rediscovery.IsFinished);
+
+        reload.SetResult();
+        await refresh;
+        Assert.False(Rediscovery.IsVisible);
+    }
+
+    [Fact]
+    public async Task Graphs_that_could_not_list_the_ports_keep_the_card()
+    {
+        await FinishAsync();
+        _client.Graphs.ListAsync(7, Arg.Any<CancellationToken>()).Returns(Array.Empty<GraphType>());
+        _client.Graphs.ListHealthAsync(7, Arg.Any<CancellationToken>()).Returns(Array.Empty<GraphType>());
+        _client.Graphs.ListWirelessAsync(7, Arg.Any<CancellationToken>()).Returns(Array.Empty<GraphType>());
+        var graphs = new DeviceGraphsViewModel(_client);
+        await graphs.LoadAsync(7);
+        _client.Ports.ListForDeviceAsync(7, Arg.Any<CancellationToken>()).Returns(Task.FromException<IReadOnlyList<Port>>(new LibreNmsApiException("Unreachable")));
+
+        await Rediscovery.RefreshAsync(graphs, graphs.RefreshCommand);
+
+        Assert.False(graphs.HasError);
+        Assert.True(Rediscovery.IsFinished);
+    }
+
+    [Fact]
     public async Task Asking_again_during_a_refresh_keeps_the_new_request()
     {
         await FinishAsync();
