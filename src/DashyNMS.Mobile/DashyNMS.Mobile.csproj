@@ -86,7 +86,7 @@
 
 	<ItemGroup>
 		<PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
-		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.15" />
+		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.16" />
 	</ItemGroup>
 
 	<!-- Background alert checks on Android (see AndroidAlertScheduler).
