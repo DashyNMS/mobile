@@ -1271,12 +1271,13 @@ the same guide, and its lookups would spend the context a network question needs
 
 ## Shared 2.1 packages (#769, #774)
 
-Mobile pins Shared `2.1.0-nightly.28`, protected `main` commit
-`78c7db83bdbbc5ec0fa366bf777bfc7864f71e00`, published by `shared-package.yml` in
-Nightly build run 51996916643, and Core `2.1.0-nightly.29` (DashyNMS/core
-`0d14065c3c011d3cb7cf6e2f3fb766af699f284f`), its minimum Core. Both are expected to
-become 2.1.0. The Shared package SHA-256 is
-`a0026af18ef02aca28ce4c82e2063fb025a0417e7609ff28f00ae155df579f7c`.
+Mobile pins the 2.1.0 releases of both packages (#819). Shared `2.1.0` comes from
+DashyNMS/mcp's protected `main` commit
+`e14a7525eece62b27265246aa9921f25ed9a65c4`, published by `shared-package.yml` in
+Release build run 52028519548. Core is `2.1.0` (DashyNMS/core
+`0d14065c3c011d3cb7cf6e2f3fb766af699f284f`), its minimum Core. The Shared package
+SHA-256 is
+`40aa331d76a8e72953fb3e087fbf5b441794ef905812869be613bc3ad052f404`.
 Its GitHub-hosted provenance attestation was verified against that commit and
 `shared-package.yml` before pinning. MCP changed no shared fixtures since edge.31
 (`b27d507266447aa9e8f8e5a8ac065b6691f3d458`), where the PortLookups, Graphs and
