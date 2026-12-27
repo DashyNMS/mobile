@@ -58,7 +58,7 @@ public static class AskIntelligence
         private SessionScope? scope;
         private object? row;
         private IntelligenceSubject? subject;
-        private readonly SwipeItem swipe = new() { Text = "Ask Intelligence" };
+        private readonly SwipeItemView swipe;
         private readonly AccessibilityActions action;
         private bool watching;
         private Button? shown;
@@ -71,7 +71,7 @@ public static class AskIntelligence
         {
             this.view = view;
             action = new(view, "Ask Intelligence", () => { _ = AskAsync(); return true; });
-            swipe.Invoked += async (_, _) => await AskAsync();
+            swipe = Tile(new Command(async () => await AskAsync()));
             view.BindingContextChanged += (_, _) => Capture();
             view.Loaded += (_, _) => Attach();
             view.Unloaded += (_, _) => { if (conversation is not null) conversation.PropertyChanged -= Changed;
@@ -85,6 +85,27 @@ public static class AskIntelligence
             button.IsVisible = false;
             button.Clicked += async (_, _) => await AskAsync();
             Refresh();
+        }
+
+        /// <summary>The same tile as Acknowledge: a plain swipe item cuts its name short on black.</summary>
+        private static SwipeItemView Tile(Command ask)
+        {
+            Color Resource(string key) => (Color)Application.Current!.Resources[key];
+            var tile = new Grid
+            {
+                WidthRequest = 112, BackgroundColor = Resource("PrimaryTextLight"), RowSpacing = 4, Padding = new Thickness(6, 10),
+                RowDefinitions = [new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto), new(GridLength.Star)],
+            };
+            tile.Add(new Microsoft.Maui.Controls.Shapes.Path
+            {
+                Data = (Microsoft.Maui.Controls.Shapes.Geometry)new Microsoft.Maui.Controls.Shapes.PathGeometryConverter().ConvertFromInvariantString(Icons.Ask)!,
+                Stroke = Colors.White, StrokeThickness = 2, WidthRequest = 26, HeightRequest = 26, Aspect = Stretch.Uniform,
+                HorizontalOptions = LayoutOptions.Center,
+            }, 0, 1);
+            tile.Add(new Label { Text = "Ask", TextColor = Colors.White, FontSize = 12, HorizontalOptions = LayoutOptions.Center }, 0, 2);
+            var item = new SwipeItemView { Content = tile, Command = ask };
+            SemanticProperties.SetDescription(item, "Ask Intelligence");
+            return item;
         }
 
         private void Attach()
@@ -112,6 +133,9 @@ public static class AskIntelligence
             if (row is INotifyPropertyChanged notify) { notify.PropertyChanged -= RowChanged; notify.PropertyChanged += RowChanged; }
             // Keep existing hold-to-select behaviour; its row still offers the swipe and rotor action.
 #if IOS
+            // A row covered by its own button would open as well when the swipe ends over it.
+            if (view is SwipeView && view.Handler.PlatformView is UIKit.UIView { GestureRecognizers: { } gestures })
+                foreach (var pan in gestures.OfType<UIKit.UIPanGestureRecognizer>()) pan.CancelsTouchesInView = true;
             var holdTarget = view is SwipeView swipeHost && swipeHost.Content is { } body ? body : view;
             if (!hasOwnLongPress)
             {

@@ -92,7 +92,8 @@ On an iPhone or iPad with Apple Intelligence and iOS or iPadOS 26 or later, ask 
 Swipe or press and hold a device, port, alert or log line to ask about it, or have a graph explained. Read more in the [Intelligence guide](docs/guide/how-to/intelligence.md).
 
 <p align="center">
-  <img src="docs/guide/images/intelligence.png" alt="Intelligence answering which devices are down with three devices and their locations" width="250">
+  <img src="docs/guide/images/intelligence.png" alt="Intelligence answering which devices are down with three devices and their locations" width="250">&nbsp;
+  <img src="docs/guide/images/intelligence-ask.png" alt="Intelligence with a log line above the question box and two suggested questions" width="250">
 </p>
 
 ## And more

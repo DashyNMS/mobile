@@ -50,7 +50,7 @@ A potential match means the installed version is in the published range. It does
 
 ## Ask about something on screen
 
-1. Swipe a row, or press and hold it, and choose **Ask Intelligence**. With VoiceOver, use the **Ask Intelligence** action.
+1. Swipe a row and tap **Ask**, or press and hold it. With VoiceOver, use the **Ask Intelligence** action.
 2. If a chat is already open, choose **New chat** or add it to that chat.
 3. Tap a suggested question, or type your own. Nothing is sent until you do.
 
@@ -59,6 +59,8 @@ You can ask about devices, ports, sensors, alerts, alert rules, event and alert 
 On a graph, choose **Explain this graph**. The question carries the graph's name and the time you are looking at. On models with less room, Intelligence reads the graph's details rather than the picture, and the answer says so.
 
 What you are asking about appears above the question. Tap it to remove it. It goes with that one question; the device it came from stays in **Spotlight** for the rest of the chat. Very long messages are shortened to fit the on-device model.
+
+![Intelligence with a log line above the question box and two suggested questions](../images/intelligence-ask.png)
 
 Backups are only offered while **Configuration text** is on, and only their dates are attached.
 
