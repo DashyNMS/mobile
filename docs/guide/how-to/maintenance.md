@@ -16,6 +16,6 @@ Going back discards the form without scheduling anything. If LibreNMS refuses on
 
 After changing a device's hardware or ports, open it and choose **Rediscover**. A card under the device's header says when you asked, and stays there on the device's section pages too. LibreNMS runs discovery when it is next able to, so this can take several minutes.
 
-When LibreNMS reports a newer discovery, the card says it has finished. Choose **Refresh details** to load what changed, or **×** to put the card away. LibreNMS doesn't discover a disabled device, and the card says so. Closing the card stops DashyNMS checking, but LibreNMS still runs the discovery.
+When LibreNMS reports a newer discovery, the card says it has finished. Choose **Refresh details** to load what changed, or **×** to put the card away. **Vulnerabilities** has no **Refresh details**: it uses new firmware once the app next updates its device list. LibreNMS doesn't discover a disabled device, and the card says so. Closing the card stops DashyNMS checking, but LibreNMS still runs the discovery.
 
 For several devices, press and hold one in **Devices**, tick the others and choose **Rediscover**. This shows how many were requested rather than a card for each.

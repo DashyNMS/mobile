@@ -90,7 +90,6 @@ public sealed partial class DeviceRediscovery : ObservableObject
     private bool _cleared;
     private bool _disabled;
     private bool _wasAway;
-    private bool _reloading;
     private DateTimeOffset _requestedAt;
     private DateTimeOffset _finishedAt;
     private string? _announcement;
@@ -111,6 +110,9 @@ public sealed partial class DeviceRediscovery : ObservableObject
     /// <summary>LibreNMS has reported a discovery since the request.</summary>
     public bool IsFinished { get; private set; }
 
+    /// <summary>A page is loading its details again from the card. Every page's card shows it, as they share one.</summary>
+    public bool IsReloading { get; private set; }
+
     /// <summary>Whether there is anything to say.</summary>
     public bool IsVisible => IsWaiting || IsFinished;
 
@@ -124,7 +126,7 @@ public sealed partial class DeviceRediscovery : ObservableObject
 
     /// <summary>What it means for the page beneath.</summary>
     public string Detail => IsWaiting ? _disabled ? "LibreNMS won't run it while this device is disabled." : "Waiting for LibreNMS to run it."
-        : IsFinished ? _reloading ? "Loading the details again…" : "Details below are from before it ran."
+        : IsFinished ? IsReloading ? "Loading the details again…" : "Details below are from before it ran."
         : string.Empty;
 
     /// <summary>How many times the details were reloaded from here, so Device Details beneath a section knows its own are old.</summary>
@@ -191,7 +193,7 @@ public sealed partial class DeviceRediscovery : ObservableObject
     public async Task RefreshAsync(ViewModelBase page, IAsyncRelayCommand reload)
     {
         // A load already running may have started before discovery finished.
-        if (!IsFinished || page.IsReloading || _reloading || !reload.CanExecute(null))
+        if (!IsFinished || page.IsBusy || IsReloading || !reload.CanExecute(null))
         {
             return;
         }
@@ -226,8 +228,8 @@ public sealed partial class DeviceRediscovery : ObservableObject
     /// <summary>The card waits for the reload, so it says that one is under way.</summary>
     private void Reloading(bool value)
     {
-        _reloading = value;
-        OnPropertyChanged(nameof(Detail));
+        IsReloading = value;
+        OnPropertyChanged(string.Empty);
     }
 
     /// <summary>Puts the card away once a section has reloaded, leaving Device Details beneath it to do the same.</summary>

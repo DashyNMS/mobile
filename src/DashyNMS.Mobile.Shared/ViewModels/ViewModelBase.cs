@@ -86,9 +86,6 @@ public abstract partial class ViewModelBase : ObservableObject
 
     public bool HasError => !string.IsNullOrEmpty(ErrorMessage);
 
-    /// <summary>A load is running that a refresh asked for now would join or be ignored for (#820).</summary>
-    public virtual bool IsReloading => IsBusy;
-
     /// <summary>Something a refresh reads couldn't be read, whether or not it's the page's main error (#820).</summary>
     public virtual bool HasReloadError => HasError;
 

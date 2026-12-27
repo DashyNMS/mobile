@@ -328,6 +328,7 @@ public sealed class DeviceRediscoveryTests
         var reload = new TaskCompletionSource();
         var refresh = Rediscovery.RefreshAsync(page, new CommunityToolkit.Mvvm.Input.AsyncRelayCommand(() => reload.Task));
         Assert.Equal("Loading the details again…", Rediscovery.Detail);
+        Assert.True(Rediscovery.IsReloading);
 
         await Rediscovery.RefreshAsync(page, page.RefreshCommand);
         Assert.True(Rediscovery.IsFinished);

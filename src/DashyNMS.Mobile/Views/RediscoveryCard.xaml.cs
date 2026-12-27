@@ -31,7 +31,7 @@ public partial class RediscoveryCard : ContentView
 		nameof(RefreshCommand), typeof(IAsyncRelayCommand), typeof(RediscoveryCard),
 		propertyChanged: (view, old, value) => ((RediscoveryCard)view).CommandChanged(old as IAsyncRelayCommand, value as IAsyncRelayCommand));
 
-	/// <summary>False on a page with nothing to reload, such as vulnerabilities while checks are off.</summary>
+	/// <summary>False on a page whose own refresh doesn't read the device again, such as vulnerabilities.</summary>
 	public static readonly BindableProperty CanRefreshProperty = BindableProperty.Create(
 		nameof(CanRefresh), typeof(bool), typeof(RediscoveryCard), true,
 		propertyChanged: (view, _, _) => ((RediscoveryCard)view).Apply(animate: true));
@@ -131,7 +131,7 @@ public partial class RediscoveryCard : ContentView
 
 	private void OnPageChanged(object? sender, PropertyChangedEventArgs e)
 	{
-		if (e.PropertyName is nameof(ViewModelBase.IsBusy) or nameof(ViewModelBase.IsReloading))
+		if (e.PropertyName == nameof(ViewModelBase.IsBusy))
 		{
 			OnCanRefreshChanged(this, EventArgs.Empty);
 		}
@@ -199,6 +199,7 @@ public partial class RediscoveryCard : ContentView
 		WaitingIcon.IsVisible = rediscovery.IsWaiting;
 		FinishedIcon.IsVisible = rediscovery.IsFinished;
 		RefreshButton.IsVisible = rediscovery.IsFinished && CanRefresh;
+		OnCanRefreshChanged(this, EventArgs.Empty);
 		FitButton();
 	}
 
@@ -341,7 +342,7 @@ public partial class RediscoveryCard : ContentView
 	}
 
 	/// <summary>Unavailable while the page is already loading: that load may have started before discovery finished.</summary>
-	private void OnCanRefreshChanged(object? sender, EventArgs e) => RefreshButton.IsEnabled = RefreshCommand?.CanExecute(null) == true && _page?.IsReloading != true;
+	private void OnCanRefreshChanged(object? sender, EventArgs e) => RefreshButton.IsEnabled = RefreshCommand?.CanExecute(null) == true && _page?.IsBusy != true && _rediscovery?.IsReloading != true;
 
 	private async void OnRefresh(object? sender, EventArgs e)
 	{
