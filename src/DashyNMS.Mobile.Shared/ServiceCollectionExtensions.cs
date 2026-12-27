@@ -74,6 +74,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<DesktopNMS.Core.Services.IDashboardLayoutService>(sp => sp.GetRequiredService<CorePolling>().Layout);
         services.AddSingleton<DeviceBookmarks>();
         services.AddSingleton<MaintenanceScan>();
+        services.AddSingleton<DeviceSections.DeviceRediscoveries>();
 
         // On the backup address, and the way back (#114) - the dashboard's pill and Settings' Server card.
         services.AddSingleton<BackupAddressStatus>();

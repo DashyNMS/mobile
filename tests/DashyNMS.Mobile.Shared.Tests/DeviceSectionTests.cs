@@ -2024,18 +2024,6 @@ public sealed class DeviceDetailActionTests
     }
 
     [Fact]
-    public async Task Rediscover_asks_first_then_shows_librenms_reply()
-    {
-        await _vm.LoadAsync(7);
-        _dialogs.ConfirmAsync(default!, default!, default!, default!).ReturnsForAnyArgs(true);
-        _client.Devices.DiscoverAsync(7, Arg.Any<CancellationToken>()).Returns("Device will be rediscovered");
-
-        await _vm.RediscoverCommand.ExecuteAsync(null);
-
-        await _dialogs.Received(1).AlertAsync("Rediscover requested", "Device will be rediscovered");
-    }
-
-    [Fact]
     public async Task Rediscover_goes_ahead_without_asking()
     {
         await _vm.LoadAsync(7);

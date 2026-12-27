@@ -32,7 +32,7 @@ On iPhones and iPads with [Intelligence](intelligence.md#ask-about-firmware-vuln
 
 ## Unsupported device types and custom definitions
 
-Tap **Coverage** on the Vulnerabilities screen (or view the breakdown shown when no devices can be assessed) to see:
+The built-in definitions cover 167 LibreNMS operating systems. Tap **Coverage** on the Vulnerabilities screen (or view the breakdown shown when no devices can be assessed) to see:
 
 - Each unsupported LibreNMS OS with its device count.
 - Devices with a **Missing firmware version**.

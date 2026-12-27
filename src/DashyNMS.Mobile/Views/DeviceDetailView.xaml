@@ -9,6 +9,7 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:controls="clr-namespace:DashyNMS.Mobile.Controls"
+    xmlns:views="clr-namespace:DashyNMS.Mobile.Views"
     xmlns:shapes="clr-namespace:Microsoft.Maui.Controls.Shapes;assembly=Microsoft.Maui.Controls"
     xmlns:vm="clr-namespace:DashyNMS.Mobile.ViewModels;assembly=DashyNMS.Mobile.Shared"
     xmlns:sections="clr-namespace:DashyNMS.Mobile.DeviceSections;assembly=DashyNMS.Mobile.Shared"
@@ -358,6 +359,8 @@
                                    IsVisible="{Binding MaintenanceRefusedText, Converter={StaticResource IsNotNull}}" />
                         </VerticalStackLayout>
                     </Border>
+
+                    <views:RediscoveryCard x:Name="Rediscovery" StackSpacing="12" RefreshCommand="{Binding RefreshCommand}" />
 
                     <!-- ==================== Stat tiles ==================== -->
                     <!-- Compact separate tiles: 2x2 on narrow portrait phones, 1x4 from 504 pt

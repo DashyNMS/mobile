@@ -59,6 +59,12 @@ public static class Icons
 
     /// <summary>Counter-clockwise arrow: reset graph window (#766).</summary>
     public const string Reset = "M4 12A8 8 0 1 0 6.3 6.3 M4 4V10H10";
+
+    /// <summary>A cross: put a card away.</summary>
+    public const string Close = "M7 7 17 17 M17 7 7 17";
+
+    /// <summary>A tick: something asked for has finished.</summary>
+    public const string Tick = "M5 12.5 10 17.5 19 7";
 }
 
 /// <summary>How an <see cref="IconButton"/> draws.</summary>

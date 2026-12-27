@@ -75,6 +75,7 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 
 	public void ApplyQueryAttributes(IDictionary<string, object> query)
 	{
+		Rediscovery.Follow(query);
 		if (query.TryGetValue(Routes.DeviceIdParameter, out var id) && id is int deviceId)
 		{
 			query.TryGetValue(Routes.DeviceNameParameter, out var name);
@@ -375,6 +376,7 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 		var left = 16 + clear.Left;
 		var right = 16 + clear.Right;
 		Header.Margin = new Thickness(left, 0, right, 0);
+		Rediscovery.Padding = new Thickness(left, 4, right, 8);
 
 		var sideBar = false;
 		var bottomObstruction = clear.Bottom;
@@ -397,7 +399,7 @@ public partial class DeviceGraphsPage : ContentPage, IQueryAttributable, IActive
 		var fadeCovered = sideBar ? 0 : bottomObstruction;
 
 		var usableWidth = Math.Max(0, Width - left - right);
-		var headerHeight = Header.Height > 0 ? Header.Height : 64;
+		var headerHeight = HeaderRow.Height > 0 ? HeaderRow.Height : 64;
 		var bodyHeight = WorkspaceGrid.Height > 0 ? WorkspaceGrid.Height : Math.Max(0, Height - headerHeight);
 		var mode = GraphInspectorLayout.ResolveMode(usableWidth, CurrentTextScale(), bodyHeight);
 		var selectorsOverhead = (CompactSelectorsHost.Height > 0 ? CompactSelectorsHost.Height : 52)

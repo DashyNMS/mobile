@@ -212,6 +212,7 @@ public partial class DeviceDetailView : ContentView
 		{
 			// The ping graph is drawn for the phone's theme, as the dashboard's.
 			ViewModel.DarkTheme = Application.Current?.RequestedTheme == AppTheme.Dark;
+			Rediscovery.Follow(deviceId);
 			_ = ViewModel.LoadAsync(deviceId);
 		}
 	}

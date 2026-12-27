@@ -4,6 +4,7 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:controls="clr-namespace:DashyNMS.Mobile.Controls"
+    xmlns:views="clr-namespace:DashyNMS.Mobile.Views"
     xmlns:unimus="clr-namespace:DashyNMS.Mobile.Unimus;assembly=DashyNMS.Mobile.Shared"
     x:DataType="unimus:UnimusBackupsViewModel"
     SafeAreaEdges="Container"
@@ -12,12 +13,16 @@
     <!-- A device's Unimus backups (#21), newest first, in one card. Compare
          turns taps into choices, and diffs the two chosen. -->
     <Grid x:Name="Body" RowDefinitions="Auto,Auto,Auto,*,Auto" Padding="16,0,16,0" SafeAreaEdges="None">
-        <controls:PageHeader x:Name="Header" SafeAreaEdges="None" Title="Config backups">
-            <controls:PageHeader.Actions>
-                <Button x:Name="CompareToggle" Style="{StaticResource LinkButton}" Text="{Binding CompareText}" Command="{Binding ToggleCompareCommand}"
-                        IsVisible="{Binding CanCompare}" IsEnabled="{Binding IsNotBusy}" MinimumHeightRequest="44" />
-            </controls:PageHeader.Actions>
-        </controls:PageHeader>
+        <!-- One row for both, so the card has no gap of its own while there is nothing to say (#820). -->
+        <VerticalStackLayout x:Name="HeaderRow" SafeAreaEdges="None">
+            <controls:PageHeader x:Name="Header" SafeAreaEdges="None" Title="Config backups">
+                <controls:PageHeader.Actions>
+                    <Button x:Name="CompareToggle" Style="{StaticResource LinkButton}" Text="{Binding CompareText}" Command="{Binding ToggleCompareCommand}"
+                            IsVisible="{Binding CanCompare}" IsEnabled="{Binding IsNotBusy}" MinimumHeightRequest="44" />
+                </controls:PageHeader.Actions>
+            </controls:PageHeader>
+            <views:RediscoveryCard x:Name="Rediscovery" Padding="0,4,0,8" RefreshCommand="{Binding RefreshCommand}" />
+        </VerticalStackLayout>
 
         <VerticalStackLayout Grid.Row="1" Spacing="4" Margin="4,0,4,12">
             <Label Text="{Binding DeviceName}" Style="{StaticResource RowTitle}" LineBreakMode="WordWrap" />

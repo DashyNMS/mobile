@@ -4,6 +4,7 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:controls="clr-namespace:DashyNMS.Mobile.Controls"
+    xmlns:views="clr-namespace:DashyNMS.Mobile.Views"
     xmlns:logs="clr-namespace:DashyNMS.Mobile.Logs;assembly=DashyNMS.Mobile.Shared"
     x:DataType="logs:LogsViewModel"
     HideSoftInputOnTapped="True"
@@ -27,11 +28,15 @@
     <Grid x:Name="ListColumn" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,*" SafeAreaEdges="None">
 
         <!-- Graylog has its own page in More, so it isn't repeated here. -->
-        <controls:PageHeader x:Name="Header" Margin="16,0" Title="{Binding Title}">
-            <controls:PageHeader.Actions>
-                <controls:IconButton x:Name="SearchButton" Kind="Plain" Icon="{x:Static controls:Icons.Search}" SemanticProperties.Description="Search the log" />
-            </controls:PageHeader.Actions>
-        </controls:PageHeader>
+        <!-- One row for both, so the card has no gap of its own while there is nothing to say (#820). -->
+        <VerticalStackLayout x:Name="HeaderRow" SafeAreaEdges="None">
+            <controls:PageHeader x:Name="Header" Margin="16,0" Title="{Binding Title}">
+                <controls:PageHeader.Actions>
+                    <controls:IconButton x:Name="SearchButton" Kind="Plain" Icon="{x:Static controls:Icons.Search}" SemanticProperties.Description="Search the log" />
+                </controls:PageHeader.Actions>
+            </controls:PageHeader>
+            <views:RediscoveryCard x:Name="Rediscovery" Padding="16,4,16,8" RefreshCommand="{Binding RefreshCommand}" />
+        </VerticalStackLayout>
 
         <!-- A device's Event log is the event log only. -->
         <Border x:Name="LogSwitch" Grid.Row="1" Margin="16,0" Style="{StaticResource SegmentBar}" IsVisible="{Binding ShowsLogSwitch}">

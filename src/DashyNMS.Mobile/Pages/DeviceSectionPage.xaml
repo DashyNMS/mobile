@@ -10,6 +10,7 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:controls="clr-namespace:DashyNMS.Mobile.Controls"
+    xmlns:views="clr-namespace:DashyNMS.Mobile.Views"
     xmlns:sections="clr-namespace:DashyNMS.Mobile.DeviceSections;assembly=DashyNMS.Mobile.Shared"
     x:DataType="sections:DeviceSectionViewModel"
     HideSoftInputOnTapped="True"
@@ -30,21 +31,25 @@
 
         <!-- The app's own header, as every page: the title, "‹ Back" when pushed (#142).
              On iOS 26 and later Back is glass by the tab bar instead. -->
-        <controls:PageHeader x:Name="Header" Title="{Binding Title}" Margin="16,0,16,0" SafeAreaEdges="None">
-            <controls:PageHeader.Actions>
-                <!-- Where there's no glass by the tab bar (Android, iOS before 26): search, and Ports' Sort &amp; filter. -->
-                <HorizontalStackLayout x:Name="HeaderActions" Spacing="4" SafeAreaEdges="None">
-                    <controls:IconButton x:Name="SearchButton" Kind="Plain" Icon="{x:Static controls:Icons.Search}"
-                                         IsOn="{Binding IsSearchOpen}" SemanticProperties.Description="{Binding SearchLabel}" />
-                    <controls:IconButton Kind="Plain" Icon="{x:Static controls:Icons.Filter}" Command="{Binding ToggleFilterPanelCommand}"
-                                         IsOn="{Binding HasPanelFilters}" IsVisible="{Binding IsPorts}" SemanticProperties.Description="Sort and filter" />
-                    <controls:IconButton Kind="Plain" Icon="{x:Static controls:Icons.Filter}" Command="{Binding OpenTreeOptionsCommand}"
-                                         IsVisible="{Binding HasTreeOptions}" SemanticProperties.Description="Tree options" />
-                    <controls:IconButton Kind="Plain" Icon="{x:Static controls:Icons.Export}" Command="{Binding ExportTransceiversCsvCommand}"
-                                         IsVisible="{Binding CanExportTransceivers}" SemanticProperties.Description="Export transceivers as CSV" />
-                </HorizontalStackLayout>
-            </controls:PageHeader.Actions>
-        </controls:PageHeader>
+        <!-- One row for both, so the card has no gap of its own while there is nothing to say (#820). -->
+        <VerticalStackLayout x:Name="HeaderRow" SafeAreaEdges="None">
+            <controls:PageHeader x:Name="Header" Title="{Binding Title}" Margin="16,0,16,0" SafeAreaEdges="None">
+                <controls:PageHeader.Actions>
+                    <!-- Where there's no glass by the tab bar (Android, iOS before 26): search, and Ports' Sort &amp; filter. -->
+                    <HorizontalStackLayout x:Name="HeaderActions" Spacing="4" SafeAreaEdges="None">
+                        <controls:IconButton x:Name="SearchButton" Kind="Plain" Icon="{x:Static controls:Icons.Search}"
+                                             IsOn="{Binding IsSearchOpen}" SemanticProperties.Description="{Binding SearchLabel}" />
+                        <controls:IconButton Kind="Plain" Icon="{x:Static controls:Icons.Filter}" Command="{Binding ToggleFilterPanelCommand}"
+                                             IsOn="{Binding HasPanelFilters}" IsVisible="{Binding IsPorts}" SemanticProperties.Description="Sort and filter" />
+                        <controls:IconButton Kind="Plain" Icon="{x:Static controls:Icons.Filter}" Command="{Binding OpenTreeOptionsCommand}"
+                                             IsVisible="{Binding HasTreeOptions}" SemanticProperties.Description="Tree options" />
+                        <controls:IconButton Kind="Plain" Icon="{x:Static controls:Icons.Export}" Command="{Binding ExportTransceiversCsvCommand}"
+                                             IsVisible="{Binding CanExportTransceivers}" SemanticProperties.Description="Export transceivers as CSV" />
+                    </HorizontalStackLayout>
+                </controls:PageHeader.Actions>
+            </controls:PageHeader>
+            <views:RediscoveryCard x:Name="Rediscovery" Padding="16,4,16,8" RefreshCommand="{Binding RefreshCommand}" />
+        </VerticalStackLayout>
 
         <!-- Search when asked for (#349), as on Devices and Alerts: a field that
              slides down from beneath the title, the list easing down with it,

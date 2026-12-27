@@ -4,6 +4,7 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:controls="clr-namespace:DashyNMS.Mobile.Controls"
+    xmlns:views="clr-namespace:DashyNMS.Mobile.Views"
     xmlns:graylog="clr-namespace:DashyNMS.Mobile.Graylog;assembly=DashyNMS.Mobile.Shared"
     x:DataType="graylog:GraylogViewModel"
     SafeAreaEdges="Container"
@@ -24,11 +25,15 @@
          filter choices, a summary and status in fixed rows, then the messages in one card. -->
     <Grid x:Name="ListColumn" RowDefinitions="Auto,Auto,Auto,Auto,Auto,*" SafeAreaEdges="None">
 
-        <controls:PageHeader x:Name="Header" Margin="16,0" Title="Graylog">
-            <controls:PageHeader.Actions>
-                <controls:IconButton x:Name="SearchButton" IsVisible="{Binding IsConfigured}" Kind="Plain" Icon="{x:Static controls:Icons.Search}" SemanticProperties.Description="Search messages" />
-            </controls:PageHeader.Actions>
-        </controls:PageHeader>
+        <!-- One row for both, so the card has no gap of its own while there is nothing to say (#820). -->
+        <VerticalStackLayout x:Name="HeaderRow" SafeAreaEdges="None">
+            <controls:PageHeader x:Name="Header" Margin="16,0" Title="Graylog">
+                <controls:PageHeader.Actions>
+                    <controls:IconButton x:Name="SearchButton" IsVisible="{Binding IsConfigured}" Kind="Plain" Icon="{x:Static controls:Icons.Search}" SemanticProperties.Description="Search messages" />
+                </controls:PageHeader.Actions>
+            </controls:PageHeader>
+            <views:RediscoveryCard x:Name="Rediscovery" Padding="16,4,16,8" RefreshCommand="{Binding RefreshCommand}" />
+        </VerticalStackLayout>
 
         <Grid x:Name="SearchSlot" Grid.Row="1" HeightRequest="0" IsClippedToBounds="True" SafeAreaEdges="None">
             <controls:SearchField x:Name="SearchField" Margin="16,4,16,8" VerticalOptions="Start" IsVisible="False">
