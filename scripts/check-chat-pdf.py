@@ -41,7 +41,7 @@ def desktop_reference():
 
 def native_pdf():
     run("dotnet", "build", "tests/ChatPdf.Native", "-c", "Debug")
-    app = next((ROOT / "tests/ChatPdf.Native/bin/Debug/net10.0-ios/iossimulator-arm64").glob("*.app"))
+    app = next((ROOT / "tests/ChatPdf.Native/bin/Debug/net11.0-ios/iossimulator-arm64").glob("*.app"))
     # Let the .NET SDK sign the executable and runtime dependencies in build order.
     # This is simulator-only ad-hoc signing, with no distribution credentials.
     run("codesign", "--verify", "--deep", "--strict", str(app))

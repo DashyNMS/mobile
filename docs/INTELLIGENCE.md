@@ -387,8 +387,8 @@ Additional synthetic HTTP cases cover MAC formats, observations, empty ARP and
 refused ARP/group reads without changing the upstream fixture bundle. The fixture
 README lists what isn't compared.
 
-**CI.** Android Release and `iOS Release (device, unsigned)` (`ios-arm64`, Mono
-AOT, shipping defaults, no `PublishAot`) fail on trim, AOT or NuGet warnings
+**CI.** Android Release and `iOS Release (device, unsigned)` (`ios-arm64`, CoreCLR
+with ReadyToRun, shipping defaults, no `PublishAot`) fail on trim, AOT or NuGet warnings
 naming the package. They record evaluated properties and sizes, and the iOS job
 keeps the Foundation Models weak-link check. These prove compilation, not
 execution; runtime and device checks are #607.
@@ -1291,17 +1291,17 @@ Core's guide loader (Help, #668). Its catalogue also lists MCP's `dashynms_help`
 (DashyNMS/mcp#164), which the phone doesn't offer the model: Help in Settings shows
 the same guide, and its lookups would spend the context a network question needs.
 
-## Shared 2.1 packages (#769, #774)
+## Shared 2.2 packages (#854)
 
-Mobile pins the 2.1.0 releases of both packages (#819). Shared `2.1.0` comes from
-DashyNMS/mcp's protected `main` commit
-`e14a7525eece62b27265246aa9921f25ed9a65c4`, published by `shared-package.yml` in
-Release build run 52028519548. Core is `2.1.0` (DashyNMS/core
-`0d14065c3c011d3cb7cf6e2f3fb766af699f284f`), its minimum Core. The Shared package
-SHA-256 is
-`40aa331d76a8e72953fb3e087fbf5b441794ef905812869be613bc3ad052f404`.
+Mobile pins edge builds of both packages until their 2.2.0 releases. Shared
+`2.2.0-edge.37` comes from DashyNMS/mcp's protected `main` commit
+`b7f12c60ab54deab53d3a6e0774ab8517162dcae`, published by `shared-package.yml` in
+Edge build run 52800831277. Core is `2.2.0-edge.44` (DashyNMS/core
+`2e8f6771b7aef80924520de5aac5bdc341c5b8be`), one build above Shared's minimum, for
+the certificate fix in DashyNMS/core#230. Both are built for .NET 11 only. The Shared package SHA-256 is
+`47d48ea56c0b0633b94302268a15af5868591b89ed3c44b40a7ed01f14f7f6e1`.
 Its GitHub-hosted provenance attestation was verified against that commit and
-`shared-package.yml` before pinning. MCP changed no shared fixtures since edge.31
+`shared-package.yml` before pinning. MCP changed no shared fixtures since 2.1.0-edge.31
 (`b27d507266447aa9e8f8e5a8ac065b6691f3d458`), where the PortLookups, Graphs and
 Diagnostics fixtures stay pinned.
 

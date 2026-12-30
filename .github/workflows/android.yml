@@ -112,7 +112,7 @@ jobs:
         run: >
           dotnet publish src/DashyNMS.Mobile
           -p:MobilePlatform=android
-          -f net10.0-android
+          -f net11.0-android
           -c Release
           -p:AndroidKeyStore=true
           -p:AndroidSigningKeyStore="$RUNNER_TEMP/upload.jks"

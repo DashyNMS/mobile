@@ -15,14 +15,14 @@
     <Authors>Thomas Pickup</Authors>
     <Copyright>Copyright (c) 2026 Thomas Pickup</Copyright>
     <!-- The version being built towards, and the one the stores show for every
-         build of it. Edge and nightly builds are 2.1.1-edge.N and 2.1.1-nightly.N. -->
-    <Version>2.1.1</Version>
+         build of it. Edge and nightly builds are 2.2.0-edge.N and 2.2.0-nightly.N. -->
+    <Version>2.2.0</Version>
     <NeutralLanguage>en-GB</NeutralLanguage>
-    <!-- Both from GitHub Packages (see nuget.config), on their 2.1.0 releases:
-         Core from DashyNMS/core commit 0d14065 and Shared from DashyNMS/mcp
-         commit e14a752. -->
-    <DashyNMSCoreVersion>2.1.0</DashyNMSCoreVersion>
-    <DashyNMSSharedVersion>2.1.0</DashyNMSSharedVersion>
+    <!-- Both from GitHub Packages (see nuget.config), on edge builds of 2.2.0:
+         Core from DashyNMS/core commit 2e8f677 and Shared from DashyNMS/mcp
+         commit b7f12c6. -->
+    <DashyNMSCoreVersion>2.2.0-edge.44</DashyNMSCoreVersion>
+    <DashyNMSSharedVersion>2.2.0-edge.37</DashyNMSSharedVersion>
   </PropertyGroup>
 
 </Project>

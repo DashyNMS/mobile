@@ -52,7 +52,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 60
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       # The home-screen widget ships only once its profile is in secrets
       # (docs/DEVELOPMENT.md, "Builds and releases"); until then builds are
       # the app alone, exactly as before.
@@ -66,10 +66,10 @@ jobs:
         with:
           global-json-file: global.json
 
-      # iOS 27.1 enables the full Duo display and vertical system bars.
+      # iOS 27.1 and later enable the full Duo display and vertical system bars.
       # Keep the .NET workload paired with Xcode instead of runner defaults.
       - name: Install MAUI iOS workload
-        run: dotnet workload install maui-ios --version 10.0.402.1
+        run: dotnet workload install maui-ios --version 11.0.101.1
 
       - name: Report iOS toolchain
         run: |
@@ -190,7 +190,7 @@ jobs:
         run: >
           dotnet publish src/DashyNMS.Mobile
           -p:MobilePlatform=ios
-          -f net10.0-ios
+          -f net11.0-ios
           -c Release
           -p:RuntimeIdentifier=ios-arm64
           -p:ArchiveOnBuild=true

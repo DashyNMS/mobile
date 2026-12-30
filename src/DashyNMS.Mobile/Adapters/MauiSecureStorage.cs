@@ -54,7 +54,7 @@ public sealed class MauiSecureStorage : Security.ISecureStorage
 
 #if IOS
     /// <summary>
-    /// MAUI 10.0.120 maps every failed query to null. A chat key may only be
+    /// MAUI 11.0.20 maps every failed query to null. A chat key may only be
     /// created after confirmed absence, so preserve native read failures here.
     /// The service matches MAUI's pinned preferences alias, retaining existing
     /// entries and the this-device-only migration above.
@@ -107,7 +107,7 @@ public sealed class MauiSecureStorage : Security.ISecureStorage
 
 #if ANDROID
     /// <summary>
-    /// Uses MAUI 10.0.120's existing encrypted store and Keystore alias, without
+    /// Uses MAUI 11.0.20's existing encrypted store and Keystore alias, without
     /// its destructive recovery on read failure. Only the chat key uses this
     /// checked-commit path; other credentials retain their existing behaviour.
     /// </summary>
