@@ -103,10 +103,10 @@ jobs:
 
       - name: Build
         shell: bash
-        run: dotnet build src/DashyNMS.Mobile -f net10.0-android -c Release -bl:"$RUNNER_TEMP/android.binlog" | tee "$RUNNER_TEMP/android-build.log"
+        run: dotnet build src/DashyNMS.Mobile -f net11.0-android -c Release -bl:"$RUNNER_TEMP/android.binlog" | tee "$RUNNER_TEMP/android-build.log"
 
-      # The shared package (#596, #601) goes through the Release trimmer and AOT
-      # like everything else; any trim, AOT or packaging warning naming it fails here.
+      # The shared package (#596, #601) goes through the Release trimmer and
+      # ReadyToRun like everything else; any trim, AOT or packaging warning naming it fails here.
       - name: Check the shared package in the Release build
         run: |
           if grep -E "warning (IL[0-9]{4}|XA[0-9]{4}|NU[0-9]{4})" "$RUNNER_TEMP/android-build.log" | grep -i "DashyNMS.Agent.Shared"; then
@@ -114,15 +114,15 @@ jobs:
           fi
           find src/DashyNMS.Mobile/obj/Release -name "DashyNMS.Agent.Shared.dll" -printf "%s bytes  %p\n" | tee "$RUNNER_TEMP/shared-dlls.txt"
           test -s "$RUNNER_TEMP/shared-dlls.txt"
-          APK=$(ls src/DashyNMS.Mobile/bin/Release/net10.0-android/*-Signed.apk | head -1)
+          APK=$(ls src/DashyNMS.Mobile/bin/Release/net11.0-android/*-Signed.apk | head -1)
           {
             echo "### Android Release"
             echo "- APK: $(stat -c %s "$APK") bytes ($(basename "$APK"))"
             echo "- DashyNMS.Agent.Shared.dll in obj:"
             sed 's/^/  - /' "$RUNNER_TEMP/shared-dlls.txt"
             echo "- Effective properties:"
-            dotnet msbuild src/DashyNMS.Mobile -p:MobilePlatform=android -p:TargetFramework=net10.0-android -p:Configuration=Release \
-              -getProperty:PublishTrimmed -getProperty:TrimMode -getProperty:RunAOTCompilation -getProperty:AndroidEnableProfiledAot \
+            dotnet msbuild src/DashyNMS.Mobile -p:MobilePlatform=android -p:TargetFramework=net11.0-android -p:Configuration=Release \
+              -getProperty:PublishTrimmed -getProperty:TrimMode -getProperty:UseMonoRuntime -getProperty:PublishReadyToRun \
               -getProperty:PublishAot -getProperty:UseInterpreter | sed 's/^/      /'
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -130,7 +130,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dashynms-android
-          path: src/DashyNMS.Mobile/bin/Release/net10.0-android/*-Signed.apk
+          path: src/DashyNMS.Mobile/bin/Release/net11.0-android/*-Signed.apk
           if-no-files-found: error
           retention-days: 7
 
@@ -138,7 +138,7 @@ jobs:
     name: iOS (simulator)
     runs-on: xcode-27
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -148,10 +148,10 @@ jobs:
         with:
           global-json-file: global.json
 
-      # iOS 27.1 enables the full Duo display and vertical system bars.
+      # iOS 27.1 and later enable the full Duo display and vertical system bars.
       # Keep the .NET workload paired with Xcode instead of runner defaults.
       - name: Install MAUI iOS workload
-        run: dotnet workload install maui-ios --version 10.0.402.1
+        run: dotnet workload install maui-ios --version 11.0.101.1
 
       - name: Report iOS toolchain
         run: |
@@ -197,7 +197,7 @@ jobs:
 
       - name: Check the widget is embedded
         run: |
-          APP=$(find src/DashyNMS.Mobile/bin/Debug/net10.0-ios -maxdepth 3 -type d -name "*.app" | head -1)
+          APP=$(find src/DashyNMS.Mobile/bin/Debug/net11.0-ios -maxdepth 3 -type d -name "*.app" | head -1)
           echo "App bundle: $APP"
           ls "$APP/PlugIns"
           test -d "$APP/PlugIns/DashyNMSWidget.appex"
@@ -207,7 +207,7 @@ jobs:
       # loads it weakly, the app can't launch there at all (#570).
       - name: Check the Intelligence bridge is embedded and weak-linked
         run: |
-          APP=$(find src/DashyNMS.Mobile/bin/Debug/net10.0-ios -maxdepth 3 -type d -name "*.app" | head -1)
+          APP=$(find src/DashyNMS.Mobile/bin/Debug/net11.0-ios -maxdepth 3 -type d -name "*.app" | head -1)
           BRIDGE="$APP/Frameworks/DashyNMSIntelligence.framework/DashyNMSIntelligence"
           test -f "$BRIDGE"
           otool -l "$BRIDGE" | grep -A 3 LC_LOAD_WEAK_DYLIB | tee "$RUNNER_TEMP/weak.txt"
@@ -217,7 +217,7 @@ jobs:
           fi
           otool -l "$BRIDGE" | grep -A 4 -E "LC_BUILD_VERSION|LC_VERSION_MIN" | grep -E "minos|version" || true
 
-  # The shipping configuration TestFlight publishes (Release, ios-arm64: Mono AOT
+  # The shipping configuration TestFlight publishes (Release, ios-arm64: CoreCLR, ReadyToRun
   # and the SDK's default trimming), built unsigned on every pull request so the
   # shared package (#596, #601) and anything else reflection-sensitive is proved
   # through the device toolchain, not only the simulator's interpreter build.
@@ -227,7 +227,7 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: xcode-27
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -238,7 +238,7 @@ jobs:
           global-json-file: global.json
 
       - name: Install MAUI iOS workload
-        run: dotnet workload install maui-ios --version 10.0.402.1
+        run: dotnet workload install maui-ios --version 11.0.101.1
 
       - name: Report iOS toolchain
         run: |
@@ -265,36 +265,38 @@ jobs:
       - name: Build
         shell: bash
         run: >
-          dotnet build src/DashyNMS.Mobile -p:MobilePlatform=ios -f net10.0-ios -c Release
+          dotnet build src/DashyNMS.Mobile -p:MobilePlatform=ios -f net11.0-ios -c Release
           -p:RuntimeIdentifier=ios-arm64 -p:EnableCodeSigning=false
           -bl:"$RUNNER_TEMP/ios-release.binlog" | tee "$RUNNER_TEMP/ios-release.log"
 
-      - name: Check the shared package was trimmed and AOT-compiled
+      - name: Check the shared package was trimmed and compiled ahead of time
         run: |
           if grep -E "warning (IL[0-9]{4}|MT[0-9]{4}|NU[0-9]{4})" "$RUNNER_TEMP/ios-release.log" | grep -i "DashyNMS.Agent.Shared"; then
             echo "Warnings name DashyNMS.Agent.Shared"; exit 1
           fi
-          APP=$(find src/DashyNMS.Mobile/bin/Release/net10.0-ios/ios-arm64 -maxdepth 2 -type d -name "*.app" | head -1)
+          APP=$(find src/DashyNMS.Mobile/bin/Release/net11.0-ios/ios-arm64 -maxdepth 2 -type d -name "*.app" | head -1)
           echo "App bundle: $APP"
           test -f "$APP/DashyNMS.Agent.Shared.dll"
-          find src/DashyNMS.Mobile/obj/Release -iname "*DashyNMS.Agent.Shared*" \( -name "*.o" -o -name "*.s" -o -name "*.aotdata*" -o -name "*.dll" \) \
-            -exec stat -f "%z bytes  %N" {} \; | tee "$RUNNER_TEMP/shared-aot.txt"
-          grep -E "\.(o|s)$" "$RUNNER_TEMP/shared-aot.txt"
+          find src/DashyNMS.Mobile/obj/Release -iname "*DashyNMS.Agent.Shared*" -name "*.dll" \
+            -exec stat -f "%z bytes  %N" {} \; | tee "$RUNNER_TEMP/shared-builds.txt"
+          # ReadyToRun's copy, and the framework the app loads that code from.
+          grep "/R2R/DashyNMS.Agent.Shared.dll$" "$RUNNER_TEMP/shared-builds.txt"
+          test -d "$APP/Frameworks/DashyNMS.Mobile.r2r.framework"
           {
             echo "### iOS Release (ios-arm64, unsigned)"
             echo "- .app: $(du -sk "$APP" | cut -f1) KiB"
             echo "- DashyNMS.Agent.Shared.dll in .app: $(stat -f %z "$APP/DashyNMS.Agent.Shared.dll") bytes"
             echo "- Shared package build outputs:"
-            sed 's/^/  - /' "$RUNNER_TEMP/shared-aot.txt"
+            sed 's/^/  - /' "$RUNNER_TEMP/shared-builds.txt"
             echo "- Effective properties:"
-            dotnet msbuild src/DashyNMS.Mobile -p:MobilePlatform=ios -p:TargetFramework=net10.0-ios -p:Configuration=Release -p:RuntimeIdentifier=ios-arm64 \
+            dotnet msbuild src/DashyNMS.Mobile -p:MobilePlatform=ios -p:TargetFramework=net11.0-ios -p:Configuration=Release -p:RuntimeIdentifier=ios-arm64 \
               -getProperty:PublishTrimmed -getProperty:TrimMode -getProperty:MtouchLink -getProperty:MtouchInterpreter \
-              -getProperty:UseInterpreter -getProperty:PublishAot -getProperty:RunAOTCompilation | sed 's/^/      /'
+              -getProperty:UseInterpreter -getProperty:PublishAot -getProperty:UseMonoRuntime -getProperty:PublishReadyToRun | sed 's/^/      /'
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Check the Intelligence bridge is weak-linked in Release
         run: |
-          APP=$(find src/DashyNMS.Mobile/bin/Release/net10.0-ios/ios-arm64 -maxdepth 2 -type d -name "*.app" | head -1)
+          APP=$(find src/DashyNMS.Mobile/bin/Release/net11.0-ios/ios-arm64 -maxdepth 2 -type d -name "*.app" | head -1)
           BRIDGE="$APP/Frameworks/DashyNMSIntelligence.framework/DashyNMSIntelligence"
           test -f "$BRIDGE"
           otool -l "$BRIDGE" | grep -A 3 LC_LOAD_WEAK_DYLIB | grep -q "FoundationModels.framework"
@@ -307,7 +309,7 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 30
     env:
-      DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       GH_TOKEN: ${{ github.token }}
       TZ: UTC
     steps:
@@ -318,7 +320,7 @@ jobs:
         with:
           global-json-file: global.json
       - name: Install the pinned iOS workload
-        run: dotnet workload install maui-ios --version 10.0.402.1
+        run: dotnet workload install maui-ios --version 11.0.101.1
       - name: Restore and verify the shared package
         run: |
           dotnet restore src/DashyNMS.Mobile.Shared --locked-mode

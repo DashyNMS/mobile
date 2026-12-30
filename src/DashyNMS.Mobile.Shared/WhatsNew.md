@@ -1,9 +1,4 @@
-# 2.1.1
-
-## New
-- **Ask about anything.** Press and hold a log line, rule or neighbour to ask Intelligence. {intelligence}
-- **Explain this graph.** Ask about the graph and time on screen. {health}
-- **Rediscovery.** See when you asked and when it's done. {devices}
+# 2.2.0
 
 ## Improved
-- **Firmware vulnerabilities.** Checks cover 167 operating systems, up from 12. {devices}
+- **Built on .NET 11.** The app moves to Microsoft's latest .NET. {dashboard}

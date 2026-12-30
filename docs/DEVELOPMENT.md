@@ -250,7 +250,7 @@ Swift extension ignore older snapshots until the next alert check replaces them.
 ## How the code is shared with desktop
 
 Mobile consumes the pinned `DashyNMS.Core` package from
-[DashyNMS/core](https://github.com/DashyNMS/core), targeting net10.0.
+[DashyNMS/core](https://github.com/DashyNMS/core), targeting net11.0.
 Core's own repository runs its tests. The pinned 2.0.0-ci.49 package includes
 LibreNMS 26.10 fault identities, grouping, recovery state, scope-aware actions,
 fault history and per-resource permissions. Nullable reported device values keep
@@ -259,7 +259,7 @@ results so untouched siblings do not appear as failures. It reads and writes the
 sign-in link desktop shows as a QR code (#171). Mobile's versioned
 notification baseline must accompany these APIs before a build ships.
 Mobile's app version stays independent of Core and desktop; the next mobile
-release is 2.1.1.
+release is 2.2.0.
 
 ### Moving the Core and Shared pins
 
@@ -360,19 +360,19 @@ The app itself:
 ```sh
 # Android (Windows, macOS or Linux; needs the Android SDK + JDK 17+)
 dotnet workload install maui-android
-dotnet build src/DashyNMS.Mobile -f net10.0-android -t:Run
+dotnet build src/DashyNMS.Mobile -f net11.0-android -t:Run
 
 # iOS (macOS with a matching Xcode, and xcodegen for the Swift bridge)
-dotnet workload install maui-ios --version 10.0.402.1
+dotnet workload install maui-ios --version 11.0.101.1
 (cd ios-intelligence && xcodegen generate)
-DEVELOPER_DIR=/Applications/Xcode_27.1.app/Contents/Developer dotnet build src/DashyNMS.Mobile -p:MobilePlatform=ios -t:Run
+DEVELOPER_DIR=/Applications/Xcode_27.2.app/Contents/Developer dotnet build src/DashyNMS.Mobile -p:MobilePlatform=ios -t:Run
 ```
 
 Or open `DashyNMS.Mobile.slnx` in Visual Studio or Rider.
 
-iOS builds use Xcode 27.1 and workload set `10.0.402.1`, matching the
-[.NET for iOS 27.1 release](https://github.com/dotnet/macios/releases/tag/dotnet-10.0.1xx-xcode27.1-10018). Both CI and TestFlight
-select this toolchain explicitly. The iOS 27.1 SDK enables the Duo's full
+iOS builds use Xcode 27.2 and workload set `11.0.101.1`, matching the
+[.NET for iOS 27.2 release](https://github.com/dotnet/macios/releases/tag/dotnet-11.0.1xx-xcode27.2.11078). Both CI and TestFlight
+select this toolchain explicitly. The iOS 27.1 SDK and later enable the Duo's full
 display and vertical system bars; changing page padding cannot remove the
 compatibility strip produced by older SDKs. The minimum supported iOS
 version remains 15.0.
@@ -402,8 +402,8 @@ rotation) is not yet accepted on a device. The renderer now settles a wide
 tab bar: `TabSettlePolicy` checks for UIKit's pill over about a second and
 nudges harder each time (refresh the items, hide and show the bar, flip the
 horizontal size class for one pass), then gives up until the size changes.
-MAUI is pinned to 10.0.120 in the app's csproj, newer than the 10.0.110 the
-workload set ships: 10.0.110's iOS `ShellItemRenderer` never passes
+MAUI is pinned to 11.0.20 in the app's csproj, newer than the 11.0.0 the
+workload set ships, and must not go below 10.0.120: 10.0.110's iOS `ShellItemRenderer` never passes
 `traitCollectionDidChange:` to UIKit's tab controller, the likely cause of
 #372 (dotnet/maui#39263, fixed by #39264). If a Duo cold launch shows the
 pill without rotating and also no longer logs "Initial tabs: nudged",
@@ -702,14 +702,14 @@ Every DashyNMS repository builds the same way.
 | Workflow | When | Version | Where it goes |
 | --- | --- | --- | --- |
 | **CI** (`ci.yml`) | every pull request, and first in each build below | none | nowhere |
-| **Edge build** (`edge-build.yml`) | every commit to `main` | `2.1.1-edge.<build>` | TestFlight, Play internal testing, and the APK on a prerelease |
-| **Nightly build** (`nightly-build.yml`) | 00:00 UTC (GitHub may start it late) if `main` changed since the last nightly, or by hand | `2.1.1-nightly.<build>` | the same two, and the APK on a prerelease |
-| **Release build** (`release-build.yml`) | a tag `v2.1.1` is pushed | `2.1.1` | TestFlight, and a draft on Play's production track |
+| **Edge build** (`edge-build.yml`) | every commit to `main` | `2.2.0-edge.<build>` | TestFlight, Play internal testing, and the APK on a prerelease |
+| **Nightly build** (`nightly-build.yml`) | 00:00 UTC (GitHub may start it late) if `main` changed since the last nightly, or by hand | `2.2.0-nightly.<build>` | the same two, and the APK on a prerelease |
+| **Release build** (`release-build.yml`) | a tag `v2.2.0` is pushed | `2.2.0` | TestFlight, and a draft on Play's production track |
 | **CodeQL** and **Dependency submission** | as their names say | none | nowhere |
 | **Wiki** (`wiki.yml`) | the guide changes on `main` | none | the [repository wiki](https://github.com/DashyNMS/mobile/wiki) |
 
 The builds share `ios.yml` and `android.yml`. Stores only take numeric
-versions, so all of them show `2.1.1` and the build number tells them apart:
+versions, so all of them show `2.2.0` and the build number tells them apart:
 the minutes since 2026 began, which keeps rising whichever workflow made the
 build. The three builds share one queue, because a store refuses a number that
 isn't above the last one uploaded. A nightly's release says which TestFlight build it is. Google Play
@@ -728,7 +728,7 @@ update each other but not an app installed from Play.
 2. Tag `main`'s newest commit and push only the tag:
 
    ```bash
-   git tag v2.1.1 origin/main && git push origin v2.1.1
+   git tag v2.2.0 origin/main && git push origin v2.2.0
    ```
 
    It has to match `<Version>` in `Directory.Build.props`. Don't create the
@@ -744,8 +744,8 @@ If it fails there's no release:
 - **Nothing on `main` has to change:** run **Release build** by hand with the
   tag. The stores get another build number.
 - **It needs a fix:** the tag has to be on `main`'s newest commit, so merge the
-  fix, then move the tag: `git push --delete origin v2.1.1`, `git fetch origin`,
-  `git tag -f v2.1.1 origin/main` and `git push origin v2.1.1`.
+  fix, then move the tag: `git push --delete origin v2.2.0`, `git fetch origin`,
+  `git tag -f v2.2.0 origin/main` and `git push origin v2.2.0`.
 
 ### Release notes
 
@@ -756,7 +756,7 @@ If it fails there's no release:
 - If a user of this repository would notice it, add or update its line in that file. A `feat`, `fix` or `perf` nearly always needs one. `ci`, `test`, `docs`, `chore`, `refactor` and dependency updates don't, unless someone would notice.
 - Put it under `## Breaking`, `## New`, `## Changed` or `## Fixed`, in that order, as a list item: `- **What you can do.** Why it helps, in plain words.` Other headings fail CI.
 - Write for someone deciding whether to update. Say what they gain, not how it was built, and combine related changes into one entry. Leave out issue and PR numbers.
-- When a change merits highlighting to app users, add or update it in `src/DashyNMS.Mobile.Shared/WhatsNew.md`, with a `{icon}` from the tab glyphs, under New, Improved or Fixed. Each is a quick point: a name and one short sentence on what changed. Not every release-note entry belongs here. Keep the version's `# 2.1.1` heading, or What's new won't show.
+- When a change merits highlighting to app users, add or update it in `src/DashyNMS.Mobile.Shared/WhatsNew.md`, with a `{icon}` from the tab glyphs, under New, Improved or Fixed. Each is a quick point: a name and one short sentence on what changed. Not every release-note entry belongs here. Keep the version's `# 2.2.0` heading, or What's new won't show.
 - Say what's true of the release as a whole. If a later change alters or undoes something that hasn't been released, edit its line rather than adding another. A fix to something that has never been released has no line.
 - Breaking changes say what the reader has to do.
 - Never edit a released version's file. Never put download tables, filenames or build numbers in it: they differ for each build.

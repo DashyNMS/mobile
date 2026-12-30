@@ -3,11 +3,11 @@
   <!--
     Everything in the mobile app that isn't a page or a platform API: view
     models, session handling and secret storage over an abstract secure store.
-    Plain net10.0, so it builds and tests anywhere without the MAUI workloads.
+    Plain net11.0, so it builds and tests anywhere without the MAUI workloads.
   -->
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <RootNamespace>DashyNMS.Mobile</RootNamespace>
     <AssemblyName>DashyNMS.Mobile.Shared</AssemblyName>
     <!-- Restore records every resolved package and its content hash in packages.lock.json,
@@ -18,8 +18,8 @@
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
-    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.1" />
   </ItemGroup>
 
   <ItemGroup>

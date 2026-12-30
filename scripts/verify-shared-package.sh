@@ -14,10 +14,10 @@ set -euo pipefail
 
 # Pins: the version in Directory.Build.props, the SHA-256 the publish run
 # attested, the DashyNMS/mcp commit it was built from, and the workflow that built it
-# (DashyNMS/mcp release run).
-SHARED_VERSION="2.1.0"
-SHARED_SHA256="40aa331d76a8e72953fb3e087fbf5b441794ef905812869be613bc3ad052f404"
-SHARED_COMMIT="e14a7525eece62b27265246aa9921f25ed9a65c4"
+# (DashyNMS/mcp edge run).
+SHARED_VERSION="2.2.0-edge.37"
+SHARED_SHA256="47d48ea56c0b0633b94302268a15af5868591b89ed3c44b40a7ed01f14f7f6e1"
+SHARED_COMMIT="b7f12c60ab54deab53d3a6e0774ab8517162dcae"
 SHARED_REPO="DashyNMS/mcp"
 SHARED_WORKFLOW="$SHARED_REPO/.github/workflows/shared-package.yml"
 
@@ -85,8 +85,8 @@ for extra in build buildTransitive analyzers tools; do
   [ ! -e "$DIR/$extra" ] || fail "unexpected extracted folder $extra"
 done
 
-DLL="$DIR/lib/net10.0/DashyNMS.Agent.Shared.dll"
-[ -f "$DLL" ] || fail "no net10.0 assembly"
+DLL="$DIR/lib/net11.0/DashyNMS.Agent.Shared.dll"
+[ -f "$DLL" ] || fail "no net11.0 assembly"
 echo "DashyNMS.Agent.Shared $SHARED_VERSION verified: SHA-256, attestation ($SHARED_WORKFLOW @ $SHARED_COMMIT, refs/heads/main), nuspec, extracted files."
 
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
