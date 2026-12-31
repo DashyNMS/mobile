@@ -252,6 +252,37 @@ public sealed class PollingPagesTests
     }
 
     [Fact]
+    public async Task Clearing_a_link_remembers_the_chips_it_shows_as_on()
+    {
+        (await PollingPage()).Filters[0].IsIncluded = false; // Overdue, saved as off
+        var page = new DevicePollingViewModel(_client, _settings, _navigation, _preferences);
+        page.ShowOverdueIn("2", "Bristol");
+        await Shown(page);
+
+        page.ClearFiltersCommand.Execute(null);
+
+        Assert.False((await PollingPage()).HasActiveFilters);
+    }
+
+    [Fact]
+    public async Task Another_servers_poller_group_is_forgotten_before_anything_was_read()
+    {
+        var held = new TaskCompletionSource<IReadOnlyList<DevicePoll>>();
+        IReadOnlyList<DevicePoll> polls = [Poll("core-sw-01", 0, 19, 31.2), Poll("bristol-rtr-01", 2, 19, 12.4)];
+        _client.Pollers.ListDevicePollsAsync(Arg.Any<bool>(), Arg.Any<CancellationToken>()).Returns(_ => held.Task, _ => Task.FromResult(polls));
+        var page = new DevicePollingViewModel(_client, _settings, _navigation, _preferences);
+        page.ShowOverdueIn("2", "Bristol");
+        var reading = page.RefreshIfStaleAsync();
+
+        _settings.Current.ServerUrl = "https://other.example.net";
+        held.SetResult(polls);
+        await reading;
+
+        Assert.Equal(2, page.Rows.Count);
+        Assert.DoesNotContain("Bristol", page.CountText);
+    }
+
+    [Fact]
     public async Task Another_servers_poller_group_is_forgotten_with_its_rows()
     {
         var page = await PollingPage();

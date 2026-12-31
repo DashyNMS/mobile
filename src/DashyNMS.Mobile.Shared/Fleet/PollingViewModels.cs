@@ -196,7 +196,7 @@ public sealed class PollersViewModel : FleetListViewModel
 
         return load switch
         {
-            >= 1 => "Polling needs more time than its workers have, so devices are polled late. Give it more workers, or move devices to another poller.",
+            >= 1 => "Polling uses all its workers' time, so devices may be polled late. Give it more workers, or move devices to another poller.",
             >= BusyFrom => "Polling uses nearly all its workers' time, so there's little room for more devices.",
             _ => null,
         };

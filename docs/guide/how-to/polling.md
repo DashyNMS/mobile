@@ -11,7 +11,7 @@ Open **More → Pollers**. Pollers that have gone silent come first, then those 
 ![Pollers page with one poller not reporting and one near its limit](../images/pollers.png)
 
 - **Not reporting** means nothing has been heard from the poller for a fifth longer than its polling interval, so six minutes for the usual five. Check that its server is on and that the LibreNMS service is running there.
-- **Load** is how much of its workers' time polling used. From 90% a poller is **Near its limit**. From 100% it's **Over its limit**, and devices are polled late.
+- **Load** is how much of its workers' time polling used. From 90% a poller is **Near its limit**. From 100% it's **Over its limit**, and devices may be polled late.
 - **Pending**, in a poller's details, is how many devices were still waiting when it last reported.
 
 Tap a poller for its details. If devices in its groups are overdue, **Show its overdue devices** lists them. If your account isn't allowed to see them, the button is off and says why.

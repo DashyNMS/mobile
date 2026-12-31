@@ -38,6 +38,7 @@ public abstract partial class FleetListViewModel : ViewModelBase, IRefreshable
     private bool _narrowing;
     private Func<FleetRow, bool>? _scope;
     private string _scopeName = string.Empty;
+    private FleetSource _scopeSource;
 
     [ObservableProperty]
     private string _searchText = string.Empty;
@@ -126,7 +127,7 @@ public abstract partial class FleetListViewModel : ViewModelBase, IRefreshable
     /// </summary>
     protected void ShowOnly(string chip, string scopeName, Func<FleetRow, bool> scope)
     {
-        (_scope, _scopeName) = (scope, scopeName);
+        (_scope, _scopeName, _scopeSource) = (scope, scopeName, Source);
         _narrowing = true;
         foreach (var filter in Filters)
         {
@@ -215,6 +216,9 @@ public abstract partial class FleetListViewModel : ViewModelBase, IRefreshable
         foreach (var filter in Filters)
         {
             filter.IsIncluded = true;
+
+            // Said even when it was already on: a link may have turned it on for now, over a saved off.
+            _chips.Set(filter.Key, true);
         }
 
         _clearing = false;
@@ -275,14 +279,19 @@ public abstract partial class FleetListViewModel : ViewModelBase, IRefreshable
     /// </summary>
     private void ForgetOthers()
     {
+        // What a link narrowed the list to was that server's too, read or not.
+        if (_scope is not null && _scopeSource != Source)
+        {
+            _scope = null;
+            ApplyFilter();
+        }
+
         if (!_loaded || _source == Source)
         {
             return;
         }
 
-        // What the list was narrowed to was that server's too.
         _loaded = false;
-        _scope = null;
         _all = [];
         ApplyFilter();
         Reloaded?.Invoke(this, EventArgs.Empty);
