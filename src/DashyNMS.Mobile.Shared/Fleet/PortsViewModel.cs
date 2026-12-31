@@ -4,6 +4,7 @@ using DashyNMS.Mobile.Services;
 using DesktopNMS.Core.Api;
 using DesktopNMS.Core.Configuration;
 using DesktopNMS.Core.Models;
+using DesktopNMS.Services;
 
 namespace DashyNMS.Mobile.Fleet;
 
@@ -22,8 +23,8 @@ public sealed class PortsViewModel : FleetListViewModel
     private const string Up = "up";
     private const string AdminDown = "admindown";
 
-    public PortsViewModel(ILibreNmsClient client, ISettingsStore settings, INavigationService navigation, IAppPreferences? preferences = null, TimeProvider? time = null)
-        : base(client, settings, navigation, preferences, time, "ports")
+    public PortsViewModel(ILibreNmsClient client, ISettingsStore settings, INavigationService navigation, IAppPreferences? preferences = null, TimeProvider? time = null, ISessionService? session = null)
+        : base(client, settings, navigation, preferences, time, session, "ports")
     {
         Filters =
         [

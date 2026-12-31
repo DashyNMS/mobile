@@ -215,6 +215,61 @@ public sealed class FleetPagesTests
     }
 
     [Fact]
+    public async Task Another_account_on_the_same_server_never_sees_the_last_ones_rows()
+    {
+        var session = Fakes.Session();
+        session.ConnectionGeneration.Returns(1);
+        _client.Ports.ListAllStatusAsync(Arg.Any<CancellationToken>()).Returns([Port(1, 1, "a")]);
+        var page = await Shown(new PortsViewModel(_client, _settings, _navigation, _preferences, session: session));
+        Assert.Single(page.Rows);
+
+        session.ConnectionGeneration.Returns(2);
+        _client.Ports.ListAllStatusAsync(Arg.Any<CancellationToken>()).Returns<IReadOnlyList<Port>>(_ => throw Refused());
+        await page.RefreshIfStaleAsync();
+
+        Assert.Empty(page.Rows);
+        Assert.Null(page.Find("port:1"));
+        Assert.True(page.HasError);
+    }
+
+    [Fact]
+    public async Task A_read_that_ends_after_signing_in_as_someone_else_is_done_again_as_them()
+    {
+        var session = Fakes.Session();
+        session.ConnectionGeneration.Returns(1);
+        var pages = new RoutingPages(_client, _preferences, _settings, session: session);
+        var slow = new TaskCompletionSource<IReadOnlyList<BgpSession>>();
+        _client.Routing.ListAllBgpSessionsAsync(Arg.Any<BgpSessionFilter?>(), Arg.Any<CancellationToken>()).Returns(slow.Task, Task.FromResult<IReadOnlyList<BgpSession>>([]));
+        var page = new BgpViewModel(_client, _settings, _navigation, _preferences, pages: pages, session: session);
+        var first = page.RefreshIfStaleAsync();
+
+        session.ConnectionGeneration.Returns(2);
+        slow.SetResult([Session(1, 1, "192.0.2.1")]);
+        await first;
+
+        Assert.True(page.IsEmpty);
+        Assert.False(pages.Has(AppPage.Bgp));
+    }
+
+    [Fact]
+    public async Task Coming_back_during_a_read_waits_for_it()
+    {
+        var slow = new TaskCompletionSource<IReadOnlyList<Port>>();
+        _client.Ports.ListAllStatusAsync(Arg.Any<CancellationToken>()).Returns(slow.Task);
+        var page = new PortsViewModel(_client, _settings, _navigation, _preferences);
+        var first = page.RefreshIfStaleAsync();
+        var second = page.RefreshIfStaleAsync();
+        Assert.True(page.IsBusy);
+
+        slow.SetResult([Port(1, 1, "a")]);
+        await Task.WhenAll(first, second);
+
+        Assert.False(page.IsBusy);
+        Assert.Single(page.Rows);
+        await _client.Ports.Received(1).ListAllStatusAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Coming_back_within_a_minute_reads_nothing()
     {
         var page = await Ports(Port(1, 1, "a"));
@@ -290,6 +345,29 @@ public sealed class FleetPagesTests
 
         Assert.True(page.HasError);
         Assert.False(page.IsEmpty);
+    }
+
+    [Fact]
+    public async Task A_wireless_device_without_readings_is_asked_again_later()
+    {
+        var time = new Clock();
+        var device = Radio(1, "ap-1", "ap");
+        device.Type = "wireless";
+        _client.Devices.GetWirelessSensorsAsync(1, Arg.Any<CancellationToken>()).Returns(Array.Empty<WirelessSensor>());
+        var reader = new WirelessReader(_client, time);
+        await reader.ReadAsync([device]);
+
+        _client.Devices.GetWirelessSensorsAsync(1, Arg.Any<CancellationToken>()).Returns([Reading("clients", 3)]);
+        Assert.Empty((await reader.ReadAsync([device])).Devices);
+        time.Now += WirelessReader.AskAgainAfter;
+        Assert.Single((await reader.ReadAsync([device])).Devices);
+    }
+
+    private sealed class Clock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = DateTimeOffset.UnixEpoch;
+
+        public override DateTimeOffset GetUtcNow() => Now;
     }
 
     // ------------------------------------------------------------ routing
@@ -503,7 +581,7 @@ public sealed class FleetPagesTests
         var (routing, _) = Pages();
         await routing.RefreshAsync();
 
-        _preferences.Set(RoutingPages.Key, null); // signing out
+        _preferences.Set(RoutingPages.Key, null);
         Assert.False(routing.Has(AppPage.Vrfs));
         await routing.RefreshAsync();
         Assert.True(routing.Has(AppPage.Vrfs));
@@ -536,6 +614,19 @@ public sealed class FleetPagesTests
 
         held.SetResult([]);
         await first;
+        Assert.True(routing.Has(AppPage.Vrfs));
+    }
+
+    [Fact]
+    public async Task Another_account_on_the_same_server_has_its_routing_checked()
+    {
+        var session = Fakes.Session();
+        var routing = new RoutingPages(_client, _preferences, _settings, session: session);
+        await routing.RefreshAsync();
+
+        session.ConnectionGeneration.Returns(2);
+        _client.Routing.ListAllVrfsAsync(Arg.Any<CancellationToken>()).Returns([new Vrf { Id = 1 }]);
+        await routing.RefreshAsync();
         Assert.True(routing.Has(AppPage.Vrfs));
     }
 

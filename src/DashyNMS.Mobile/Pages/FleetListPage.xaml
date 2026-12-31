@@ -121,7 +121,7 @@
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                     <Label Text="{Binding ErrorMessage}" FontSize="13" VerticalOptions="Center"
                            TextColor="{AppThemeBinding Light={StaticResource CriticalTextLight}, Dark={StaticResource CriticalTextDark}}" />
-                    <Button Grid.Column="1" Style="{StaticResource LinkButton}" Text="Retry" Command="{Binding RefreshCommand}"
+                    <Button Grid.Column="1" Style="{StaticResource LinkButton}" Text="Retry" Clicked="OnRetry"
                             MinimumHeightRequest="44" VerticalOptions="Center" />
                 </Grid>
             </Border>

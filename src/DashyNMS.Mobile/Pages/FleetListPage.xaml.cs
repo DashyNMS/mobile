@@ -18,6 +18,7 @@ public abstract partial class FleetListPage : ContentPage, IDetailHost, ISearchH
     private readonly FleetListViewModel _viewModel;
     private readonly TabAlignedListLayout _listLayout;
     private readonly ButtonSearch _search;
+    private readonly Action _refresh;
     private bool _active;
 #if IOS
     private Foundation.NSObject? _contentSizeObserver;
@@ -30,7 +31,7 @@ public abstract partial class FleetListPage : ContentPage, IDetailHost, ISearchH
         Chips.Show(viewModel.Filters);
         _listLayout = new TabAlignedListLayout(this, Split, Body, ListCard, List, ListFoot,
             clear => (Split.Detail as FleetRowView)?.PlaceContent(clear), PlaceGutters, BottomFade) { FullHeight = true };
-        PullToRefresh.ShowBusyCard(PullRefresh, Busy, viewModel, viewModel.LoadingText, viewModel.RefreshingText);
+        _refresh = PullToRefresh.ShowBusyCard(PullRefresh, Busy, viewModel, viewModel.LoadingText, viewModel.RefreshingText);
         _search = new ButtonSearch(SearchSlot, SearchField, Search, List);
         SearchButton.Command = new Command(OpenSearch);
         SearchSlot.SizeChanged += (_, _) => _listLayout.Place();
@@ -60,7 +61,7 @@ public abstract partial class FleetListPage : ContentPage, IDetailHost, ISearchH
         }
 
         var view = new FleetRowView(services.GetRequiredService<FleetRowViewModel>());
-        view.Bar.ShowsBack = false;
+        view.ShowsBack = false;
         view.Show(row);
         Split.Detail = view;
         _listLayout.Place();
@@ -116,6 +117,9 @@ public abstract partial class FleetListPage : ContentPage, IDetailHost, ISearchH
             _search.Open();
         }
     }
+
+    /// <summary>Asked for, so the busy card shows: there may be no rows to say anything is happening.</summary>
+    private void OnRetry(object? sender, EventArgs e) => _refresh();
 
     private void OnSearchCompleted(object? sender, EventArgs e) => _search.Close();
 

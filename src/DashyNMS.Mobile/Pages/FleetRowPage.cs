@@ -37,9 +37,11 @@ public sealed class FleetRowPage : ContentPage, IQueryAttributable, IActivePage
     {
         _active = true;
         _edges ??= CoveredEdges.Watch(this, PlaceControls);
+#if IOS
+        _view.ShowsBack = !TabBarButtons.IsAvailable;
+#endif
         _view.Bar.Apply(this);
 #if IOS
-        _view.Bar.ShowsBack = !TabBarButtons.IsAvailable;
         if (TabBarButtons.IsAvailable)
             TabBarButtons.Show(this, null, string.Empty,
                 [new("chevron.backward", "Back to " + BackBar.PreviousTitle(this),

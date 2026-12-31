@@ -5,6 +5,7 @@ using DashyNMS.Mobile.ViewModels;
 using DesktopNMS.Core.Api;
 using DesktopNMS.Core.Configuration;
 using DesktopNMS.Core.Models;
+using DesktopNMS.Services;
 
 namespace DashyNMS.Mobile.Fleet;
 
@@ -26,8 +27,10 @@ public abstract partial class FleetListViewModel : ViewModelBase, IRefreshable
 
     private readonly ChipMemory _chips;
     private readonly TimeProvider _time;
+    private readonly ISessionService? _session;
     private IReadOnlyList<FleetRow> _all = [];
-    private string? _server;
+    private FleetSource _source;
+    private Task _reading = Task.CompletedTask;
     private bool _loaded;
     private DateTimeOffset _loadedAt;
     private string _summary = string.Empty;
@@ -36,12 +39,13 @@ public abstract partial class FleetListViewModel : ViewModelBase, IRefreshable
     [ObservableProperty]
     private string _searchText = string.Empty;
 
-    protected FleetListViewModel(ILibreNmsClient client, ISettingsStore settings, INavigationService navigation, IAppPreferences? preferences, TimeProvider? time, string page)
+    protected FleetListViewModel(ILibreNmsClient client, ISettingsStore settings, INavigationService navigation, IAppPreferences? preferences, TimeProvider? time, ISessionService? session, string page)
     {
         Client = client;
         Settings = settings;
         Navigation = navigation;
         _time = time ?? TimeProvider.System;
+        _session = session;
         _chips = new ChipMemory(preferences ?? new InMemoryPreferences(), page);
     }
 
@@ -96,7 +100,7 @@ public abstract partial class FleetListViewModel : ViewModelBase, IRefreshable
     public FleetRow? Find(string key) => _all.FirstOrDefault(r => r.Key == key);
 
     public Task RefreshIfStaleAsync() =>
-        !_loaded || _server != Server || _time.GetUtcNow() - _loadedAt >= StaleAfter ? RefreshAsync() : Task.CompletedTask;
+        !_loaded || _source != Source || _time.GetUtcNow() - _loadedAt >= StaleAfter ? RefreshAsync() : Task.CompletedTask;
 
     protected FleetFilter Chip(string key, string label, string tone) => new(key, label, tone, _chips.Get(key), chip =>
     {
@@ -108,6 +112,11 @@ public abstract partial class FleetListViewModel : ViewModelBase, IRefreshable
     });
 
     protected abstract Task<FleetLoad> LoadAsync();
+
+    /// <summary>A read was taken as this server's. Not one that ended after signing in elsewhere.</summary>
+    protected virtual void OnRead(bool any)
+    {
+    }
 
     /// <summary>Every device by its id. Read afresh, as a port or session is only as up as its device.</summary>
     protected async Task<IReadOnlyDictionary<int, Device>> DevicesAsync() =>
@@ -191,33 +200,68 @@ public abstract partial class FleetListViewModel : ViewModelBase, IRefreshable
         ApplyFilter();
     }
 
-    private string? Server => Settings.Current.ServerUrl;
+    /// <summary>Who the rows are read from, and as whom.</summary>
+    protected FleetSource Source => FleetSource.Of(Settings, _session);
 
+    /// <summary>One read at a time: asked again meanwhile, that one's answer serves both.</summary>
     [RelayCommand]
-    private Task RefreshAsync() => RunAsync(async () =>
+    private Task RefreshAsync()
     {
-        // Signed in to another server since: its lines mustn't sit under this one's name.
-        var server = Server;
-        if (_loaded && _server != server)
-        {
-            _loaded = false;
-            _all = [];
-            ApplyFilter();
+        ForgetOthers();
+        return _reading.IsCompleted ? _reading = RunAsync(ReadAsync) : _reading;
+    }
 
-            // Now, not only once the new server answers: it may not.
+    private async Task ReadAsync()
+    {
+        while (true)
+        {
+            ForgetOthers();
+            var source = Source;
+            FleetLoad load;
+            try
+            {
+                load = await LoadAsync();
+            }
+            catch (Exception) when (source != Source)
+            {
+                continue;
+            }
+
+            // Signed in elsewhere, or as someone else, meanwhile: read again as them.
+            if (source != Source)
+            {
+                continue;
+            }
+
+            _source = source;
+            _all = load.Rows;
+            _summary = load.Summary;
+            _loaded = true;
+            _loadedAt = _time.GetUtcNow();
+            ApplyFilter();
+            ErrorMessage = load.Problem;
+            OnRead(load.Rows.Count > 0);
             Reloaded?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+    }
+
+    /// <summary>
+    /// Drops rows read from another server, or as another account, which this
+    /// one may not be allowed to see. Before reading, as the read may fail.
+    /// </summary>
+    private void ForgetOthers()
+    {
+        if (!_loaded || _source == Source)
+        {
+            return;
         }
 
-        var load = await LoadAsync();
-        _server = server;
-        _all = load.Rows;
-        _summary = load.Summary;
-        _loaded = true;
-        _loadedAt = _time.GetUtcNow();
+        _loaded = false;
+        _all = [];
         ApplyFilter();
-        ErrorMessage = load.Problem;
         Reloaded?.Invoke(this, EventArgs.Empty);
-    });
+    }
 
     private void ApplyFilter()
     {

@@ -5,6 +5,7 @@ using DesktopNMS.Core.Api;
 using DesktopNMS.Core.Configuration;
 using DesktopNMS.Core.Devices;
 using DesktopNMS.Core.Models;
+using DesktopNMS.Services;
 
 namespace DashyNMS.Mobile.Fleet;
 
@@ -19,13 +20,15 @@ public sealed class WirelessViewModel : FleetListViewModel
     private const string Up = "up";
 
     private WirelessReader _reader;
-    private string? _readerServer;
+    private readonly TimeProvider? _time;
+    private FleetSource _readerSource;
 
-    public WirelessViewModel(ILibreNmsClient client, ISettingsStore settings, INavigationService navigation, IAppPreferences? preferences = null, TimeProvider? time = null)
-        : base(client, settings, navigation, preferences, time, "wireless")
+    public WirelessViewModel(ILibreNmsClient client, ISettingsStore settings, INavigationService navigation, IAppPreferences? preferences = null, TimeProvider? time = null, ISessionService? session = null)
+        : base(client, settings, navigation, preferences, time, session, "wireless")
     {
-        _reader = new WirelessReader(client);
-        _readerServer = settings.Current.ServerUrl;
+        _time = time;
+        _reader = new WirelessReader(client, time);
+        _readerSource = Source;
         Filters =
         [
             Chip(Down, "Down", "Critical"),
@@ -50,11 +53,11 @@ public sealed class WirelessViewModel : FleetListViewModel
 
     protected override async Task<FleetLoad> LoadAsync()
     {
-        // Which OSes have radios was learnt from the other server's devices.
-        if (_readerServer != Settings.Current.ServerUrl)
+        // Which OSes have radios was learnt from the devices of another server or account.
+        if (_readerSource != Source)
         {
-            _reader = new WirelessReader(Client);
-            _readerServer = Settings.Current.ServerUrl;
+            _reader = new WirelessReader(Client, _time);
+            _readerSource = Source;
         }
 
         var devices = await DevicesAsync();

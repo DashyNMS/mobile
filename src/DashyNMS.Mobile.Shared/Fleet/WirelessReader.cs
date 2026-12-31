@@ -18,16 +18,22 @@ internal sealed record WirelessRead(IReadOnlyList<(Device Device, IReadOnlyList<
 /// itself calls wireless is asked whatever its OS said, as one of an OS whose
 /// devices are all down could otherwise never be found.
 /// </summary>
-internal sealed class WirelessReader(ILibreNmsClient client)
+internal sealed class WirelessReader(ILibreNmsClient client, TimeProvider? time = null)
 {
     private const int MaxConcurrentRequests = 4;
 
+    /// <summary>A device that LibreNMS calls wireless may get readings later, but asking a whole network of them at every refresh would be slow.</summary>
+    internal static readonly TimeSpan AskAgainAfter = TimeSpan.FromMinutes(10);
+
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
     private readonly HashSet<string> _probedOses = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _wirelessOses = new(StringComparer.OrdinalIgnoreCase);
-    private readonly HashSet<int> _withoutReadings = [];
+    private readonly Dictionary<int, DateTimeOffset> _withoutReadings = [];
 
     public async Task<WirelessRead> ReadAsync(IReadOnlyCollection<Device> fleet)
     {
+        var now = _time.GetUtcNow();
+
         // Every OS the first time, then only ones that newly appear.
         var probes = WirelessFleet.ProbeCandidates(fleet, _probedOses);
         var (readings, error) = await FetchAsync(probes);
@@ -43,7 +49,7 @@ internal sealed class WirelessReader(ILibreNmsClient client)
         }
 
         var devices = WirelessFleet.DevicesToPoll(fleet, _wirelessOses)
-            .Concat(fleet.Where(d => !d.Disabled && string.Equals(d.Type, "wireless", StringComparison.OrdinalIgnoreCase) && !_withoutReadings.Contains(d.DeviceId)))
+            .Concat(fleet.Where(d => !d.Disabled && string.Equals(d.Type, "wireless", StringComparison.OrdinalIgnoreCase) && !(_withoutReadings.TryGetValue(d.DeviceId, out var asked) && now - asked < AskAgainAfter)))
             .DistinctBy(d => d.DeviceId)
             .ToList();
 
@@ -56,7 +62,7 @@ internal sealed class WirelessReader(ILibreNmsClient client)
 
         foreach (var device in devices.Where(d => readings.TryGetValue(d.DeviceId, out var found) && found.Count == 0 && !_wirelessOses.Contains(d.Os ?? string.Empty)))
         {
-            _withoutReadings.Add(device.DeviceId);
+            _withoutReadings[device.DeviceId] = now;
         }
 
         var read = devices.Where(d => readings.TryGetValue(d.DeviceId, out var found) && found.Count > 0).Select(d => (d, readings[d.DeviceId])).ToList();

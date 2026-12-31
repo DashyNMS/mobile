@@ -5,6 +5,7 @@ using DesktopNMS.Core.Api;
 using DesktopNMS.Core.Configuration;
 using DesktopNMS.Core.Devices;
 using DesktopNMS.Core.Models;
+using DesktopNMS.Services;
 
 namespace DashyNMS.Mobile.Fleet;
 
@@ -75,8 +76,8 @@ public sealed class BgpViewModel : FleetListViewModel
 
     private readonly RoutingPages? _pages;
 
-    public BgpViewModel(ILibreNmsClient client, ISettingsStore settings, INavigationService navigation, IAppPreferences? preferences = null, TimeProvider? time = null, RoutingPages? pages = null)
-        : base(client, settings, navigation, preferences, time, "bgp")
+    public BgpViewModel(ILibreNmsClient client, ISettingsStore settings, INavigationService navigation, IAppPreferences? preferences = null, TimeProvider? time = null, RoutingPages? pages = null, ISessionService? session = null)
+        : base(client, settings, navigation, preferences, time, session, "bgp")
     {
         _pages = pages;
         Filters = [Chip(Down, "Down", "Critical"), Chip(Reset, "Reset", "Warning"), Chip(Established, "Established", "Ok")];
@@ -95,6 +96,8 @@ public sealed class BgpViewModel : FleetListViewModel
     protected override string NothingTitle => "No BGP sessions";
 
     protected override string NothingText => "LibreNMS has found no BGP sessions on the devices you can see.";
+
+    protected override void OnRead(bool any) => _pages?.Found(AppPage.Bgp, any);
 
     protected override async Task<FleetLoad> LoadAsync()
     {
@@ -115,7 +118,6 @@ public sealed class BgpViewModel : FleetListViewModel
             .ThenBy(x => x.Row.Title, NaturalOrder.Instance)
             .Select(x => x.Row)
             .ToList();
-        _pages?.Found(AppPage.Bgp, rows.Count > 0);
         return new FleetLoad(rows, OnDevices(rows, "session", "sessions"));
     }
 
@@ -161,8 +163,8 @@ public sealed class OspfViewModel : FleetListViewModel
 
     private readonly RoutingPages? _pages;
 
-    public OspfViewModel(ILibreNmsClient client, ISettingsStore settings, INavigationService navigation, IAppPreferences? preferences = null, TimeProvider? time = null, RoutingPages? pages = null)
-        : base(client, settings, navigation, preferences, time, "ospf")
+    public OspfViewModel(ILibreNmsClient client, ISettingsStore settings, INavigationService navigation, IAppPreferences? preferences = null, TimeProvider? time = null, RoutingPages? pages = null, ISessionService? session = null)
+        : base(client, settings, navigation, preferences, time, session, "ospf")
     {
         _pages = pages;
         Filters = [Chip(NotFull, "Not full", "Warning"), Chip(Healthy, "Healthy", "Ok")];
@@ -181,6 +183,8 @@ public sealed class OspfViewModel : FleetListViewModel
     protected override string NothingTitle => "No OSPF neighbours";
 
     protected override string NothingText => "LibreNMS has found no OSPF neighbours on the devices you can see.";
+
+    protected override void OnRead(bool any) => _pages?.Found(AppPage.Ospf, any);
 
     protected override async Task<FleetLoad> LoadAsync()
     {
@@ -211,7 +215,6 @@ public sealed class OspfViewModel : FleetListViewModel
             .ThenBy(x => x.Row.Title, NaturalOrder.Instance)
             .Select(x => x.Row)
             .ToList();
-        _pages?.Found(AppPage.Ospf, rows.Count > 0);
         var problem = found2 is null ? "OSPF neighbours couldn't be read, so only OSPFv3 is listed."
             : found3 is null ? "OSPFv3 neighbours couldn't be read, so only OSPF is listed."
             : ports.Result is null && rows.Count > 0 ? "Interface names couldn't be read."
@@ -256,8 +259,8 @@ public sealed class VrfsViewModel : FleetListViewModel
 {
     private readonly RoutingPages? _pages;
 
-    public VrfsViewModel(ILibreNmsClient client, ISettingsStore settings, INavigationService navigation, IAppPreferences? preferences = null, TimeProvider? time = null, RoutingPages? pages = null)
-        : base(client, settings, navigation, preferences, time, "vrfs") => _pages = pages;
+    public VrfsViewModel(ILibreNmsClient client, ISettingsStore settings, INavigationService navigation, IAppPreferences? preferences = null, TimeProvider? time = null, RoutingPages? pages = null, ISessionService? session = null)
+        : base(client, settings, navigation, preferences, time, session, "vrfs") => _pages = pages;
 
     public override string Title => "VRFs";
 
@@ -273,6 +276,8 @@ public sealed class VrfsViewModel : FleetListViewModel
 
     protected override string NothingText => "LibreNMS has found no VRFs on the devices you can see.";
 
+    protected override void OnRead(bool any) => _pages?.Found(AppPage.Vrfs, any);
+
     protected override async Task<FleetLoad> LoadAsync()
     {
         var vrfs = Client.Routing.ListAllVrfsAsync();
@@ -286,7 +291,6 @@ public sealed class VrfsViewModel : FleetListViewModel
             .OrderBy(r => r.Title, StringComparer.CurrentCultureIgnoreCase)
             .ThenBy(r => r.DeviceName, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
-        _pages?.Found(AppPage.Vrfs, rows.Count > 0);
         return new FleetLoad(rows, OnDevices(rows, "VRF", "VRFs"), ports.Result is null ? "The interfaces in each VRF couldn't be read." : null);
     }
 

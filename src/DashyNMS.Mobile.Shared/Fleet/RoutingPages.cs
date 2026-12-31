@@ -2,6 +2,7 @@ using System.Net;
 using DashyNMS.Mobile.Services;
 using DesktopNMS.Core.Api;
 using DesktopNMS.Core.Configuration;
+using DesktopNMS.Services;
 
 namespace DashyNMS.Mobile.Fleet;
 
@@ -20,20 +21,22 @@ public sealed class RoutingPages
     private readonly ILibreNmsClient _client;
     private readonly IAppPreferences _preferences;
     private readonly ISettingsStore _settings;
+    private readonly ISessionService? _session;
     private readonly TimeProvider _time;
     private readonly object _sync = new();
     private DateTimeOffset? _checkedAt;
-    private string? _checkedServer;
+    private FleetSource? _checkedSource;
     private bool _checking;
 
     /// <summary>Pages whose own read found something since the last check began, which its older answers mustn't take away.</summary>
     private readonly HashSet<AppPage> _foundMeanwhile = [];
 
-    public RoutingPages(ILibreNmsClient client, IAppPreferences preferences, ISettingsStore settings, TimeProvider? time = null)
+    public RoutingPages(ILibreNmsClient client, IAppPreferences preferences, ISettingsStore settings, TimeProvider? time = null, ISessionService? session = null)
     {
         _client = client;
         _preferences = preferences;
         _settings = settings;
+        _session = session;
         _time = time ?? TimeProvider.System;
     }
 
@@ -41,6 +44,8 @@ public sealed class RoutingPages
     public event EventHandler? Changed;
 
     private string Server => _settings.Current.ServerUrl ?? string.Empty;
+
+    private FleetSource Source => FleetSource.Of(_settings, _session);
 
     public static bool IsRouting(AppPage page) => page is AppPage.Bgp or AppPage.Ospf or AppPage.Vrfs;
 
@@ -65,12 +70,12 @@ public sealed class RoutingPages
     /// <summary>Asks LibreNMS what routing there is, if it hasn't been asked lately. Never throws: what's remembered stands.</summary>
     public async Task RefreshAsync()
     {
-        var server = Server;
+        var source = Source;
         var now = _time.GetUtcNow();
         lock (_sync)
         {
-            // Signing out wipes what was remembered, so the last check no longer counts for anything.
-            if (_checking || (_checkedServer == server && now - _checkedAt < CheckEvery && IsRemembered(server)))
+            // Another account on the same server may see more or less, and with nothing remembered the last check counts for nothing.
+            if (_checking || (_checkedSource == source && now - _checkedAt < CheckEvery && IsRemembered(Server)))
             {
                 return;
             }
@@ -81,7 +86,7 @@ public sealed class RoutingPages
 
         try
         {
-            await CheckAsync(server, now);
+            await CheckAsync(source, now);
         }
         finally
         {
@@ -91,14 +96,14 @@ public sealed class RoutingPages
             }
         }
 
-        if (server != Server)
+        if (source != Source)
         {
-            // Signed in elsewhere meanwhile: that server's own check was turned away because this one was running.
+            // Signed in elsewhere, or as someone else, meanwhile: their own check was turned away because this one was running.
             await RefreshAsync();
         }
     }
 
-    private async Task CheckAsync(string server, DateTimeOffset now)
+    private async Task CheckAsync(FleetSource source, DateTimeOffset now)
     {
         var bgp = AnyAsync(() => _client.Routing.ListAllBgpSessionsAsync());
         var ospf = AnyAsync(() => _client.Routing.ListAllOspfNeighboursAsync());
@@ -106,13 +111,13 @@ public sealed class RoutingPages
         var vrfs = AnyAsync(() => _client.Routing.ListAllVrfsAsync());
         await Task.WhenAll(bgp, ospf, ospfv3, vrfs);
 
-        // The answers may be the other server's.
-        if (server != Server)
+        // The answers may be another server's or account's.
+        if (source != Source)
         {
             return;
         }
 
-        Remember(server, pages =>
+        Remember(Server, pages =>
         {
             Set(pages, AppPage.Bgp, bgp.Result);
             Set(pages, AppPage.Ospf, ospf.Result == true || ospfv3.Result == true ? true : ospf.Result is null || ospfv3.Result is null ? null : false);
@@ -122,7 +127,7 @@ public sealed class RoutingPages
         // One that gave no answer is asked again the next time.
         if (bgp.Result is not null && ospf.Result is not null && ospfv3.Result is not null && vrfs.Result is not null)
         {
-            (_checkedServer, _checkedAt) = (server, now);
+            (_checkedSource, _checkedAt) = (source, now);
         }
     }
 
