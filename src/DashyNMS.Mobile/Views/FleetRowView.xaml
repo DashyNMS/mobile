@@ -21,6 +21,7 @@
                             <Label Text="{Binding StateText}" FontFamily="BodySemibold" LineBreakMode="WordWrap"
                                    TextColor="{Binding Row.Status, Converter={StaticResource StatusText}}" />
                             <Label Style="{StaticResource Caption}" Text="{Binding Row.Subtitle}" LineBreakMode="WordWrap" />
+                            <Label Style="{StaticResource Caption}" Text="{Binding Row.Notice}" IsVisible="{Binding HasNotice}" LineBreakMode="WordWrap" Margin="0,4,0,0" />
                         </VerticalStackLayout>
 
                         <Border Style="{StaticResource Card}" IsVisible="{Binding HasGraphs}">
@@ -46,8 +47,17 @@
                         </Border>
 
                         <Button Style="{StaticResource SecondaryButton}" Text="Open graphs" Command="{Binding OpenGraphsCommand}" IsVisible="{Binding HasGraphs}" />
-                        <Button Style="{StaticResource SecondaryButton}" Text="Open device" Command="{Binding OpenDeviceCommand}"
-                                SemanticProperties.Description="{Binding DeviceActionDescription}" />
+                        <!-- Turned off rather than left out when it can't be used, with why beneath it. -->
+                        <VerticalStackLayout Spacing="6" IsVisible="{Binding HasOverdue}">
+                            <Button Style="{StaticResource SecondaryButton}" Text="{Binding Row.Overdue.Text}" Command="{Binding OpenOverdueCommand}"
+                                    SemanticProperties.Description="{Binding OverdueDescription}" />
+                            <Label Style="{StaticResource Caption}" Text="{Binding OverdueProblem}" IsVisible="{Binding HasOverdueProblem}" LineBreakMode="WordWrap" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Spacing="6" IsVisible="{Binding ShowsDevice}">
+                            <Button Style="{StaticResource SecondaryButton}" Text="Open device" Command="{Binding OpenDeviceCommand}"
+                                    SemanticProperties.Description="{Binding DeviceActionDescription}" />
+                            <Label Style="{StaticResource Caption}" Text="{Binding Row.DeviceProblem}" IsVisible="{Binding HasDeviceProblem}" LineBreakMode="WordWrap" />
+                        </VerticalStackLayout>
                     </VerticalStackLayout>
                 </VerticalStackLayout>
             </ScrollView>

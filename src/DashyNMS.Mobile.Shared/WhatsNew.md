@@ -4,6 +4,7 @@
 - **Every port in one list.** Status, traffic and errors across the network, problems first. {ports}
 - **Wireless page.** Every controller and access point with its clients. {wireless}
 - **BGP, OSPF and VRFs.** See routing across the network, with sessions that are down first. {routing}
+- **Polling health.** See pollers that have gone silent and devices overdue a poll. {polling}
 
 ## Improved
 - **Built on .NET 11.** The app moves to Microsoft's latest .NET. {dashboard}

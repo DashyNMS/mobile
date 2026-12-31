@@ -146,8 +146,8 @@ rather than rewritten.
   Android's are normal app widgets that show more as they're resized.
   iPhone's are a Swift WidgetKit extension (`ios-widget/`), which uses an
   App Group, set up for TestFlight builds (see [Builds and releases](#builds-and-releases)).
-- **More** (the last tab): every page, under Monitor, Network, Logs and App
-  headings. Pin up to three to the tab bar beside Dashboard and More, which
+- **More** (the last tab): every page, under Monitor, Routing, Network, Logs,
+  Server and App headings. Pin up to three to the tab bar beside Dashboard and More, which
   always stay. Devices, Alerts and Health are pinned until you choose; a page
   that isn't pinned opens from More, and links to it (a dashboard count, a
   notification) open it there.

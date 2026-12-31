@@ -175,6 +175,12 @@ public static class Routes
     /// <summary>Query attribute: the <c>FleetRow</c> for <see cref="FleetRow"/>. With <see cref="DeviceGraphs"/>, the port the list can show beside itself instead.</summary>
     public const string FleetRowParameter = "fleetrow";
 
+    /// <summary>Query attribute: the poller group ids, "0,2", whose overdue devices Device polling opens on (#840).</summary>
+    public const string PollerGroupsParameter = "pollergroups";
+
+    /// <summary>Query attribute: the names of <see cref="PollerGroupsParameter"/>, to say what the list is narrowed to.</summary>
+    public const string PollerGroupNamesParameter = "pollergroupnames";
+
     /// <summary>What's new in this release (#159).</summary>
     public const string WhatsNew = "whatsnew";
 

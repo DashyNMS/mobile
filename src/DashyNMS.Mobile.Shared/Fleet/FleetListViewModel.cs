@@ -17,7 +17,7 @@ public sealed record FleetLoad(IReadOnlyList<FleetRow> Rows, string Summary, str
 
 /// <summary>
 /// A page listing one kind of thing across every device (#134): Ports,
-/// Wireless, BGP, OSPF or VRFs. This has the chips, search, refresh and
+/// Wireless, BGP, OSPF, VRFs, Pollers or Device polling. This has the chips, search, refresh and
 /// states they share; each page only says what to read and how a line reads.
 /// </summary>
 public abstract partial class FleetListViewModel : ViewModelBase, IRefreshable
@@ -35,6 +35,9 @@ public abstract partial class FleetListViewModel : ViewModelBase, IRefreshable
     private DateTimeOffset _loadedAt;
     private string _summary = string.Empty;
     private bool _clearing;
+    private bool _narrowing;
+    private Func<FleetRow, bool>? _scope;
+    private string _scopeName = string.Empty;
 
     [ObservableProperty]
     private string _searchText = string.Empty;
@@ -80,10 +83,11 @@ public abstract partial class FleetListViewModel : ViewModelBase, IRefreshable
 
     public bool HasRows => Rows.Count > 0;
 
-    public bool HasActiveFilters => Filters.Any(f => !f.IsIncluded) || !string.IsNullOrWhiteSpace(SearchText);
+    public bool HasActiveFilters => _scope is not null || Filters.Any(f => !f.IsIncluded) || !string.IsNullOrWhiteSpace(SearchText);
 
     /// <summary>"99 ports on 24 devices", or how many of them the chips and search leave.</summary>
     public string CountText => !_loaded ? string.Empty
+        : _scope is not null ? $"{_scopeName} · {Rows.Count:N0} of {_all.Count:N0} shown"
         : _all.Count > 0 && Rows.Count != _all.Count ? $"{Rows.Count:N0} of {_all.Count:N0} shown"
         : _summary;
 
@@ -104,12 +108,35 @@ public abstract partial class FleetListViewModel : ViewModelBase, IRefreshable
 
     protected FleetFilter Chip(string key, string label, string tone) => new(key, label, tone, _chips.Get(key), chip =>
     {
-        _chips.Set(chip.Key, chip.IsIncluded);
-        if (!_clearing)
+        if (!_narrowing)
+        {
+            _chips.Set(chip.Key, chip.IsIncluded);
+        }
+
+        if (!_clearing && !_narrowing)
         {
             ApplyFilter();
         }
     });
+
+    /// <summary>
+    /// Opens the page on one chip's lines from part of the network, as a link
+    /// from another page asks. The chips' own choice isn't changed for next
+    /// time, and Clear filters shows everything.
+    /// </summary>
+    protected void ShowOnly(string chip, string scopeName, Func<FleetRow, bool> scope)
+    {
+        (_scope, _scopeName) = (scope, scopeName);
+        _narrowing = true;
+        foreach (var filter in Filters)
+        {
+            filter.IsIncluded = filter.Key == chip;
+        }
+
+        _narrowing = false;
+        SearchText = string.Empty;
+        ApplyFilter();
+    }
 
     protected abstract Task<FleetLoad> LoadAsync();
 
@@ -172,19 +199,14 @@ public abstract partial class FleetListViewModel : ViewModelBase, IRefreshable
             return Task.CompletedTask;
         }
 
-        var parameters = new Dictionary<string, object> { [Routes.FleetRowParameter] = row };
-        if (row.PortIfName is null)
-        {
-            return Navigation.GoToAsync(Routes.FleetRow, parameters);
-        }
-
-        foreach (var (key, value) in FleetRowViewModel.GraphParameters(row))
-        {
-            parameters[key] = value;
-        }
-
-        return Navigation.GoToAsync(Routes.DeviceGraphs, parameters);
+        var (route, parameters) = TargetOf(row);
+        parameters[Routes.FleetRowParameter] = row;
+        return Navigation.GoToAsync(route, parameters);
     }
+
+    /// <summary>What tapping a line opens where there is no room beside the list.</summary>
+    protected virtual (string Route, Dictionary<string, object> Parameters) TargetOf(FleetRow row) =>
+        row.HasGraphs ? (Routes.DeviceGraphs, FleetRowViewModel.GraphParameters(row)) : (Routes.FleetRow, []);
 
     [RelayCommand]
     private void ClearFilters()
@@ -196,6 +218,7 @@ public abstract partial class FleetListViewModel : ViewModelBase, IRefreshable
         }
 
         _clearing = false;
+        _scope = null;
         SearchText = string.Empty;
         ApplyFilter();
     }
@@ -257,7 +280,9 @@ public abstract partial class FleetListViewModel : ViewModelBase, IRefreshable
             return;
         }
 
+        // What the list was narrowed to was that server's too.
         _loaded = false;
+        _scope = null;
         _all = [];
         ApplyFilter();
         Reloaded?.Invoke(this, EventArgs.Empty);
@@ -267,12 +292,13 @@ public abstract partial class FleetListViewModel : ViewModelBase, IRefreshable
     {
         var term = SearchText.Trim();
         var excluded = Filters.Where(f => !f.IsIncluded).Select(f => f.Key).ToHashSet();
-        Rows.ReplaceAll(_all.Where(r => (r.Filter is null || !excluded.Contains(r.Filter)) && (term.Length == 0 || r.Matches(term))).ToList());
+        var scoped = _scope is null ? _all : _all.Where(_scope).ToList();
+        Rows.ReplaceAll(scoped.Where(r => (r.Filter is null || !excluded.Contains(r.Filter)) && (term.Length == 0 || r.Matches(term))).ToList());
 
-        // Of the whole network: a search narrows the list, not what the network has.
+        // Of the whole network, or the part a link opened: a search narrows the list, not what is there.
         foreach (var filter in Filters)
         {
-            filter.Count = _loaded ? _all.Count(r => r.Filter == filter.Key) : null;
+            filter.Count = _loaded ? scoped.Count(r => r.Filter == filter.Key) : null;
         }
 
         OnPropertyChanged(nameof(HasRows));

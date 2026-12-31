@@ -116,6 +116,8 @@ public partial class AppShell : Shell
 		AppPage.Bgp => typeof(BgpPage),
 		AppPage.Ospf => typeof(OspfPage),
 		AppPage.Vrfs => typeof(VrfsPage),
+		AppPage.Pollers => typeof(PollersPage),
+		AppPage.DevicePolling => typeof(DevicePollingPage),
 		AppPage.Vulnerabilities => typeof(VulnerabilitiesPage),
 		AppPage.Map => typeof(MapPage),
 		AppPage.NetworkMap => typeof(NetworkMapPage),

@@ -520,7 +520,7 @@ public sealed class FleetPagesTests
         more = new MoreViewModel(pins, _navigation, Substitute.For<IDialogService>(), routing);
         await more.ShowAsync();
 
-        Assert.Equal(["Monitor", "Routing", "Network", "Logs", "App"], more.Groups.Select(g => g.Name));
+        Assert.Equal(["Monitor", "Routing", "Network", "Logs", "Server", "App"], more.Groups.Select(g => g.Name));
         Assert.Equal(["BGP", "VRFs"], more.Groups[1].Items.Select(i => i.Title));
     }
 

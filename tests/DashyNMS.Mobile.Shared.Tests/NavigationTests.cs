@@ -110,7 +110,7 @@ public sealed class NavigationTests
     {
         var vm = new MoreViewModel(_pins, new RecordingNavigation(), Substitute.For<IDialogService>());
 
-        Assert.Equal(["Monitor", "Network", "Logs", "App"], vm.Groups.Select(g => g.Name));
+        Assert.Equal(["Monitor", "Network", "Logs", "Server", "App"], vm.Groups.Select(g => g.Name));
         // Intelligence is off, and this network has no BGP, OSPF or VRFs.
         Assert.Equal(AppPages.All.Count - 4, vm.Groups.Sum(g => g.Items.Count));
         Assert.Equal("3 of 3 pinned", vm.PinnedText);
