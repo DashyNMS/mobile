@@ -16,7 +16,7 @@ Open **More → Ports** for every port on the network, problems first: ports wit
 
 - Each count at the top hides or shows its group. **Admin-down** is ports switched off on purpose, which come last.
 - Search by port, description or device.
-- Tap a port for its graphs, or for its details if LibreNMS has no interface name for it. On an iPad or an unfolded phone, its details open beside the list, with **Open graphs** and **Open device**.
+- Tap a port for its graphs, or for its details if LibreNMS has no interface name for it. On an iPad or an unfolded phone, its details open beside the list, with **Open device**, and **Open graphs** if it has an interface name.
 
 A port whose device is down says **Device down**, because its last reading is out of date. Ports that are admin-down or not monitored keep saying so.
 
