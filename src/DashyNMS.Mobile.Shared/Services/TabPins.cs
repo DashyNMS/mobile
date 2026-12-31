@@ -1,3 +1,4 @@
+using DashyNMS.Mobile.Fleet;
 using DashyNMS.Mobile.Intelligence;
 
 namespace DashyNMS.Mobile.Services;
@@ -9,7 +10,12 @@ public enum AppPage
     Alerts,
     AlertRules,
     Health,
+    Ports,
+    Wireless,
     Vulnerabilities,
+    Bgp,
+    Ospf,
+    Vrfs,
     Map,
     NetworkMap,
     Neighbours,
@@ -58,15 +64,18 @@ public sealed class TabPins
     private readonly IAppPreferences _preferences;
     private readonly IntelligencePreferences? _intelligence;
     private readonly IIntelligenceModel? _model;
-    private bool _intelligenceVisible;
+    private readonly RoutingPages? _routing;
+    private HashSet<AppPage> _visible;
 
-    public TabPins(IAppPreferences preferences, IntelligencePreferences? intelligence = null, IIntelligenceModel? model = null)
+    public TabPins(IAppPreferences preferences, IntelligencePreferences? intelligence = null, IIntelligenceModel? model = null, RoutingPages? routing = null)
     {
         _preferences = preferences;
         _intelligence = intelligence;
         _model = model;
-        _intelligenceVisible = IsAvailable(AppPage.Intelligence);
+        _routing = routing;
+        _visible = Available();
         if (intelligence is not null) intelligence.Changed += (_, _) => RefreshAvailability();
+        if (routing is not null) routing.Changed += (_, _) => RefreshAvailability();
     }
 
     public static IReadOnlyList<AppPage> Defaults { get; } = [AppPage.Devices, AppPage.Alerts, AppPage.Health];
@@ -101,15 +110,26 @@ public sealed class TabPins
     }
 
     /// <summary>Hidden destinations retain their saved pin until the next explicit pin edit.</summary>
-    public bool IsAvailable(AppPage page) => page != AppPage.Intelligence
-        || (_intelligence?.Enabled == true && _model?.Availability == IntelligenceAvailability.Available);
+    public bool IsAvailable(AppPage page) => page switch
+    {
+        AppPage.Intelligence => _intelligence?.Enabled == true && _model?.Availability == IntelligenceAvailability.Available,
 
-    /// <summary>Native availability can change while Settings is open or the app is suspended.</summary>
+        // Only the routing the network has (#134).
+        AppPage.Bgp or AppPage.Ospf or AppPage.Vrfs => _routing?.Has(page) == true,
+        _ => true,
+    };
+
+    private HashSet<AppPage> Available() => AppPages.All.Where(IsAvailable).ToHashSet();
+
+    /// <summary>
+    /// Native availability can change while Settings is open or the app is
+    /// suspended, and which routing there is with the server.
+    /// </summary>
     public void RefreshAvailability()
     {
-        var visible = IsAvailable(AppPage.Intelligence);
-        if (visible == _intelligenceVisible) return;
-        _intelligenceVisible = visible;
+        var visible = Available();
+        if (visible.SetEquals(_visible)) return;
+        _visible = visible;
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -153,6 +173,11 @@ public static class AppPages
         AppPage.Alerts => "Alerts",
         AppPage.AlertRules => "Alert rules",
         AppPage.Health => "Health",
+        AppPage.Ports => "Ports",
+        AppPage.Wireless => "Wireless",
+        AppPage.Bgp => "BGP",
+        AppPage.Ospf => "OSPF",
+        AppPage.Vrfs => "VRFs",
         AppPage.Vulnerabilities => "Vulnerabilities",
         AppPage.Map => "Map",
         AppPage.NetworkMap => "Network map",
@@ -184,6 +209,11 @@ public static class AppPages
         AppPage.Alerts => "Open alerts, most severe first",
         AppPage.AlertRules => "What each rule matches, and what it's alerting",
         AppPage.Health => "Sensors across the network",
+        AppPage.Ports => "Status, traffic and errors",
+        AppPage.Wireless => "Controllers and access points",
+        AppPage.Bgp => "Every session, problems first",
+        AppPage.Ospf => "Neighbours and their states",
+        AppPage.Vrfs => "Each VRF and its interfaces",
         AppPage.Vulnerabilities => "Potential CVEs across device firmware",
         AppPage.Map => "Devices by location",
         AppPage.NetworkMap => "What's connected to what, as a diagram",
@@ -197,10 +227,12 @@ public static class AppPages
         _ => string.Empty,
     };
 
-    /// <summary>The More page's headings: Monitor, Network, Logs, App.</summary>
+    /// <summary>The More page's headings: Monitor, Routing, Network, Logs, App.</summary>
     public static string Group(AppPage page) => page switch
     {
-        AppPage.Devices or AppPage.Alerts or AppPage.AlertRules or AppPage.Health or AppPage.Vulnerabilities => "Monitor",
+        AppPage.Devices or AppPage.Alerts or AppPage.AlertRules or AppPage.Health or AppPage.Vulnerabilities
+            or AppPage.Ports or AppPage.Wireless => "Monitor",
+        AppPage.Bgp or AppPage.Ospf or AppPage.Vrfs => "Routing",
         AppPage.Map or AppPage.NetworkMap or AppPage.Neighbours or AppPage.GroupsLocations or AppPage.NetworkSearch => "Network",
         AppPage.Logs or AppPage.Graylog => "Logs",
         _ => "App",

@@ -10,6 +10,18 @@ A port's state, speed and traffic come from LibreNMS's last poll. A dash means L
 
 ![Ports list for core-sw-01 showing speed, traffic and error rates](../images/device-ports.png)
 
+## Check every port
+
+Open **More → Ports** for every port on the network, problems first: ports with errors, then ports that are down, then the busiest. A port is **Busy** from 50% of its speed.
+
+- Each count at the top hides or shows its group. **Admin-down** is ports switched off on purpose, which come last.
+- Search by port, description or device.
+- Tap a port for its graphs. On an iPad or an unfolded phone, its details open beside the list, with **Open graphs** and **Open device**.
+
+A port whose device is down says **Device down**, because its last reading is out of date.
+
+![Ports page with one port in error, then ports that are down](../images/ports.png)
+
 ## Compare over time
 
 1. Open a device and tap **Graphs**, or open a port.

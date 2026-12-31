@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="DashyNMS.Mobile.Pages.FleetListPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:DashyNMS.Mobile.Controls"
+    xmlns:fleet="clr-namespace:DashyNMS.Mobile.Fleet;assembly=DashyNMS.Mobile.Shared"
+    x:DataType="fleet:FleetListViewModel"
+    HideSoftInputOnTapped="True"
+    SafeAreaEdges="Container"
+    Title="{Binding Title}">
+
+    <ContentPage.Resources>
+        <!-- The whole row is one button, so it's one stop for a screen reader and says everything it shows. -->
+        <Style x:Key="RowButton" TargetType="Button">
+            <Setter Property="BackgroundColor" Value="Transparent" />
+            <Setter Property="BorderWidth" Value="0" />
+            <Setter Property="CornerRadius" Value="0" />
+            <Setter Property="HorizontalOptions" Value="Fill" />
+            <Setter Property="VerticalOptions" Value="Fill" />
+            <Setter Property="MinimumHeightRequest" Value="44" />
+            <Setter Property="VisualStateManager.VisualStateGroups">
+                <VisualStateGroupList>
+                    <VisualStateGroup x:Name="CommonStates">
+                        <VisualState x:Name="Normal" />
+                        <VisualState x:Name="PointerOver" />
+                        <VisualState x:Name="Disabled" />
+                        <VisualState x:Name="Pressed">
+                            <VisualState.Setters>
+                                <Setter Property="BackgroundColor" Value="{StaticResource PrimaryTint}" />
+                            </VisualState.Setters>
+                        </VisualState>
+                        <VisualState x:Name="Focused">
+                            <VisualState.Setters>
+                                <Setter Property="BackgroundColor" Value="{StaticResource PrimaryTint}" />
+                            </VisualState.Setters>
+                        </VisualState>
+                    </VisualStateGroup>
+                </VisualStateGroupList>
+            </Setter>
+        </Style>
+
+        <!-- What it is on the left, how it's doing on the right. -->
+        <DataTemplate x:Key="CompactRow" x:DataType="fleet:FleetRow">
+            <SwipeView controls:AskIntelligence.Enabled="True">
+                <Grid BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}">
+                    <Grid Padding="14,11" MinimumHeightRequest="56" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="0"
+                          InputTransparent="True" AutomationProperties.ExcludedWithChildren="True">
+                        <!-- The dot carries its own gap, so a VRF, which has no state, starts at the edge. -->
+                        <Ellipse Style="{StaticResource Dot}" Margin="0,0,12,0" Fill="{Binding Status, Converter={StaticResource StatusColor}}" IsVisible="{Binding HasStatus}" />
+                        <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Center">
+                            <Label Style="{StaticResource RowTitle}" Text="{Binding Title}" />
+                            <Label Style="{StaticResource Faint}" Text="{Binding Subtitle}" LineBreakMode="TailTruncation" MaxLines="1" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="2" Margin="12,0,0,0" Spacing="2" VerticalOptions="Center">
+                            <Label Text="{Binding StateText}" FontFamily="BodySemibold" FontSize="14" HorizontalTextAlignment="End"
+                                   TextColor="{Binding Status, Converter={StaticResource StatusText}}" />
+                            <Label Style="{StaticResource Faint}" Text="{Binding Note}" IsVisible="{Binding HasNote}" HorizontalTextAlignment="End" />
+                        </VerticalStackLayout>
+                    </Grid>
+                    <BoxView Style="{StaticResource RowLine}" Margin="0" />
+                    <Button Style="{StaticResource RowButton}" SemanticProperties.Description="{Binding Description}"
+                            Command="{Binding OpenCommand, Source={RelativeSource AncestorType={x:Type fleet:FleetListViewModel}}, x:DataType=fleet:FleetListViewModel}"
+                            CommandParameter="{Binding .}" />
+                </Grid>
+            </SwipeView>
+        </DataTemplate>
+
+        <!-- At the larger text sizes there isn't room for both side by side, so they stack and wrap. -->
+        <DataTemplate x:Key="StackedRow" x:DataType="fleet:FleetRow">
+            <SwipeView controls:AskIntelligence.Enabled="True">
+                <Grid BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}">
+                    <VerticalStackLayout Padding="14,11" Spacing="4" InputTransparent="True" AutomationProperties.ExcludedWithChildren="True">
+                        <Label Style="{StaticResource RowTitle}" Text="{Binding Title}" LineBreakMode="CharacterWrap" />
+                        <Label Text="{Binding StateText}" FontFamily="BodySemibold" FontSize="14" LineBreakMode="WordWrap"
+                               TextColor="{Binding Status, Converter={StaticResource StatusText}}" />
+                        <Label Style="{StaticResource Faint}" Text="{Binding Note}" IsVisible="{Binding HasNote}" LineBreakMode="WordWrap" />
+                        <Label Style="{StaticResource Faint}" Text="{Binding Subtitle}" LineBreakMode="WordWrap" />
+                    </VerticalStackLayout>
+                    <BoxView Style="{StaticResource RowLine}" Margin="0" />
+                    <Button Style="{StaticResource RowButton}" SemanticProperties.Description="{Binding Description}"
+                            Command="{Binding OpenCommand, Source={RelativeSource AncestorType={x:Type fleet:FleetListViewModel}}, x:DataType=fleet:FleetListViewModel}"
+                            CommandParameter="{Binding .}" />
+                </Grid>
+            </SwipeView>
+        </DataTemplate>
+    </ContentPage.Resources>
+
+    <!-- On an iPad, a Mac or an unfolded Duo, the row you tap shows beside the list (#88). -->
+    <controls:ListDetail x:Name="Split" SafeAreaEdges="None" ShowPlaceholder="{Binding HasRows}" Placeholder="{Binding PlaceholderText}">
+
+        <Grid x:Name="Body" SafeAreaEdges="None" RowDefinitions="Auto,Auto,Auto,Auto,Auto,*">
+
+            <controls:PageHeader x:Name="Header" Title="{Binding Title}" Margin="16,0">
+                <controls:PageHeader.Actions>
+                    <controls:IconButton x:Name="SearchButton" Kind="Plain" Icon="{x:Static controls:Icons.Search}" SemanticProperties.Description="{Binding SearchPlaceholder}" />
+                </controls:PageHeader.Actions>
+            </controls:PageHeader>
+
+            <Grid x:Name="SearchSlot" Grid.Row="1" HeightRequest="0" IsClippedToBounds="True" SafeAreaEdges="None">
+                <controls:SearchField x:Name="SearchField" Margin="16,4,16,8" VerticalOptions="Start" IsVisible="False">
+                    <Entry x:Name="Search" Text="{Binding SearchText}" Placeholder="{Binding SearchPlaceholder}" Completed="OnSearchCompleted" />
+                </controls:SearchField>
+            </Grid>
+
+            <ScrollView x:Name="FilterStrip" Grid.Row="2" SafeAreaEdges="None" Padding="16,0" Margin="0,10,0,0" Orientation="Horizontal"
+                        HorizontalScrollBarVisibility="Never" IsVisible="{Binding HasFilters}">
+                <controls:FleetChips x:Name="Chips" />
+            </ScrollView>
+
+            <!-- Its height kept while it's still blank, so the list doesn't move when it's filled in (#143). -->
+            <Grid x:Name="Summary" Grid.Row="3" SafeAreaEdges="None" ColumnDefinitions="*,Auto" Margin="20,6,16,4" MinimumHeightRequest="30">
+                <Label Style="{StaticResource Faint}" Text="{Binding CountText}" VerticalOptions="Center" />
+                <Button Grid.Column="1" Style="{StaticResource LinkButton}" Text="Clear filters" MinimumHeightRequest="44"
+                        Command="{Binding ClearFiltersCommand}" IsVisible="{Binding HasActiveFilters}" />
+            </Grid>
+
+            <!-- Why it couldn't be read, or what's missing from what could. -->
+            <Border x:Name="ErrorCard" Grid.Row="4" Style="{StaticResource Card}" Padding="14,12" Margin="16,0,16,8" IsVisible="{Binding HasError}"
+                    BackgroundColor="{StaticResource CriticalTint}" Stroke="{StaticResource CriticalStroke}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <Label Text="{Binding ErrorMessage}" FontSize="13" VerticalOptions="Center"
+                           TextColor="{AppThemeBinding Light={StaticResource CriticalTextLight}, Dark={StaticResource CriticalTextDark}}" />
+                    <Button Grid.Column="1" Style="{StaticResource LinkButton}" Text="Retry" Command="{Binding RefreshCommand}"
+                            MinimumHeightRequest="44" VerticalOptions="Center" />
+                </Grid>
+            </Border>
+
+            <controls:BusyCard x:Name="Busy" Grid.Row="5" Margin="16,0" ZIndex="1" IsVisible="False" />
+            <Border x:Name="ListCard" Grid.Row="5" SafeAreaEdges="None" Style="{OnPlatform iOS={StaticResource OpenListCard}, Default={StaticResource ListCard}}" Margin="16,0,16,12">
+                <Grid SafeAreaEdges="None">
+                    <RefreshView x:Name="PullRefresh" SafeAreaEdges="None" Command="{Binding RefreshCommand}">
+                        <CollectionView x:Name="List" controls:KeyboardDismiss.OnScroll="False" Margin="0,-1,0,0" ItemsSource="{Binding Rows}" SelectionMode="None"
+                                        ItemTemplate="{StaticResource CompactRow}">
+                            <CollectionView.Header><BoxView HeightRequest="8" Color="Transparent" InputTransparent="True" /></CollectionView.Header>
+                            <CollectionView.Footer><BoxView x:Name="ListFoot" HeightRequest="24" Color="Transparent" InputTransparent="True" /></CollectionView.Footer>
+                            <CollectionView.EmptyView>
+                                <VerticalStackLayout Spacing="8" Padding="18,32" IsVisible="{Binding IsEmpty}">
+                                    <Label Style="{StaticResource CardTitle}" Text="{Binding EmptyTitle}" />
+                                    <Label Style="{StaticResource Caption}" Text="{Binding EmptyText}" />
+                                    <Button Style="{StaticResource SecondaryButton}" Text="Clear filters" Margin="0,6,0,0"
+                                            Command="{Binding ClearFiltersCommand}" IsVisible="{Binding HasActiveFilters}" />
+                                </VerticalStackLayout>
+                            </CollectionView.EmptyView>
+                        </CollectionView>
+                    </RefreshView>
+                    <BoxView Margin="1,1,1,0" HeightRequest="8" VerticalOptions="Start" InputTransparent="True">
+                        <BoxView.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Color="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}" Offset="0" />
+                                <GradientStop Color="{AppThemeBinding Light={StaticResource SurfaceLightClear}, Dark={StaticResource SurfaceDarkClear}}" Offset="1" />
+                            </LinearGradientBrush>
+                        </BoxView.Background>
+                    </BoxView>
+                </Grid>
+            </Border>
+            <controls:FootFade x:Name="BottomFade" Grid.Row="5" />
+        </Grid>
+    </controls:ListDetail>
+</ContentPage>
