@@ -100,6 +100,8 @@ public static class IntelligenceObjectTargets
                 ("backup_id", b.Backup.Id), ("time", b.Backup.ValidSinceUtc is { } time ? new DateTimeOffset(DateTime.SpecifyKind(time, DateTimeKind.Utc)) : null),
                 ("device", b.DeviceName), ("device_id", b.DeviceId > 0 ? b.DeviceId : null)), ""),
             SectionRow { Asks: { } asks } => asks,
+            Fleet.FleetRow r => r.IntelligenceObject is { } about ? new(about, null, r.Title) : null,
+            Fleet.FleetRowViewModel r => Subject(r.Row),
             DeviceGraphsViewModel g => g.IntelligenceSubject,
             _ => From(value) is { } target ? new(target, null, Name(value) ?? $"this {target.Kind}") : null,
         };

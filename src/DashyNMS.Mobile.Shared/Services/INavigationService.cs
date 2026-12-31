@@ -169,6 +169,12 @@ public static class Routes
     /// <summary>Query attribute: what <see cref="UnimusBackup"/> or <see cref="UnimusDiff"/> shows.</summary>
     public const string UnimusParameter = "unimus";
 
+    /// <summary>One line of a whole-network list (#134) - a BGP session, a wireless device - with <see cref="FleetRowParameter"/>.</summary>
+    public const string FleetRow = "fleetrow";
+
+    /// <summary>Query attribute: the <c>FleetRow</c> for <see cref="FleetRow"/>. With <see cref="DeviceGraphs"/>, the port the list can show beside itself instead.</summary>
+    public const string FleetRowParameter = "fleetrow";
+
     /// <summary>What's new in this release (#159).</summary>
     public const string WhatsNew = "whatsnew";
 

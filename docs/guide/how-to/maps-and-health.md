@@ -35,3 +35,21 @@ Open **Health** and choose **dBm**, **Signal**, **Temperature** or **Fan speed**
 On iOS, Health aligns readings, statuses and limits in columns when they fit at your text size. A warning or critical row names the upper or lower limit that triggered it. Limits follow **Settings → Health thresholds** and the sensor's limits in LibreNMS. A sensor with no reading shows a dash.
 
 State sensors, such as fans and power supplies, appear on each device's **Sensors** page. They show a name such as **Ready** or **Fan failed** when [sensor definitions](settings.md#sensor-definitions) know the state.
+
+## Check wireless
+
+Open **More → Wireless** for every wireless controller and access point with its clients. Anything down or outside its limits comes first. Tap one for its readings and to open the device.
+
+![Wireless page listing a controller and two access points with their clients](../images/wireless.png)
+
+## Check routing
+
+**More → Routing** has a page for each kind of routing LibreNMS finds on your network, so you may see one, two or all three. If you see none, LibreNMS hasn't found any, or the app couldn't check: pull down on another page to test your connection, then open **More** again. One your account isn't allowed to read is listed too, and its page says so.
+
+- **BGP** lists every session, problems first. **Reset recently** means the session came back up within the last hour. A session that was shut down on purpose is grey and comes last.
+- **OSPF** lists OSPF and OSPFv3 neighbours, with those that aren't full first. **Two way** counts as healthy, as it's normal between two routers that are neither the designated router nor its backup.
+- **VRFs** lists each VRF with its route distinguisher and interfaces.
+
+Tap a line for the rest of its details and to open the device. These pages only read from LibreNMS.
+
+![BGP page with a session that is down, then one that reset recently](../images/bgp.png)

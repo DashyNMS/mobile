@@ -33,7 +33,7 @@ public partial class MorePage : ContentPage, IActivePage
     {
         _visible = true;
         Header.Apply(this);
-        _viewModel.Update();
+        _ = _viewModel.ShowAsync();
         _edges ??= CoveredEdges.Watch(this, PlaceControls);
 #if IOS
         TabBarButtons.Show(this, null, string.Empty, []);

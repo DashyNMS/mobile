@@ -19,10 +19,10 @@
     <Version>2.2.0</Version>
     <NeutralLanguage>en-GB</NeutralLanguage>
     <!-- Both from GitHub Packages (see nuget.config), on edge builds of 2.2.0:
-         Core from DashyNMS/core commit 2e8f677 and Shared from DashyNMS/mcp
-         commit b7f12c6. -->
-    <DashyNMSCoreVersion>2.2.0-edge.44</DashyNMSCoreVersion>
-    <DashyNMSSharedVersion>2.2.0-edge.37</DashyNMSSharedVersion>
+         Core from DashyNMS/core commit 88dbcd3 and Shared from DashyNMS/mcp
+         commit 47e72bd. -->
+    <DashyNMSCoreVersion>2.2.0-edge.50</DashyNMSCoreVersion>
+    <DashyNMSSharedVersion>2.2.0-edge.39</DashyNMSSharedVersion>
   </PropertyGroup>
 
 </Project>

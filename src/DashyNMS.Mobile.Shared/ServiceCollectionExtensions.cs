@@ -94,6 +94,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<Intelligence.IIntelligenceModel, Intelligence.NoIntelligenceModel>();
         services.AddSingleton<IAppearance, InMemoryAppearance>();
         services.AddSingleton<IAppPreferences, InMemoryPreferences>();
+        services.AddSingleton<Fleet.RoutingPages>();
         services.AddSingleton<TabPins>();
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton<ISelfActionTracker, SelfActionTracker>();
@@ -121,6 +122,12 @@ public static class ServiceCollectionExtensions
         services.AddTransient<AlertsViewModel>();
         services.AddTransient<AlertDetailViewModel>();
         services.AddTransient<HealthViewModel>();
+        services.AddTransient<Fleet.PortsViewModel>();
+        services.AddTransient<Fleet.WirelessViewModel>();
+        services.AddTransient<Fleet.BgpViewModel>();
+        services.AddTransient<Fleet.OspfViewModel>();
+        services.AddTransient<Fleet.VrfsViewModel>();
+        services.AddTransient<Fleet.FleetRowViewModel>();
         services.AddTransient<Vulnerabilities.VulnerabilitiesViewModel>();
         services.AddTransient<Vulnerabilities.VulnerabilityDetailViewModel>();
         services.AddTransient<Vulnerabilities.DeviceVulnerabilitiesViewModel>();

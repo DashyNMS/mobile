@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DashyNMS.Mobile.Fleet;
 using DashyNMS.Mobile.Services;
 
 namespace DashyNMS.Mobile.ViewModels;
@@ -72,13 +73,15 @@ public sealed partial class MoreViewModel : ViewModelBase
     private readonly TabPins _pins;
     private readonly INavigationService _navigation;
     private readonly IDialogService _dialogs;
+    private readonly RoutingPages? _routing;
     private readonly IReadOnlyList<MoreItem> _items;
 
-    public MoreViewModel(TabPins pins, INavigationService navigation, IDialogService dialogs)
+    public MoreViewModel(TabPins pins, INavigationService navigation, IDialogService dialogs, RoutingPages? routing = null)
     {
         _pins = pins;
         _navigation = navigation;
         _dialogs = dialogs;
+        _routing = routing;
         _items = AppPages.All.Select(page => new MoreItem(page)).ToList();
         Update();
     }
@@ -108,6 +111,17 @@ public sealed partial class MoreViewModel : ViewModelBase
         }
 
         Update();
+    }
+
+    /// <summary>When More shows: as it stands, then with any routing the network turns out to have (#134).</summary>
+    public async Task ShowAsync()
+    {
+        Update();
+        if (_routing is not null)
+        {
+            await _routing.RefreshAsync();
+            Update();
+        }
     }
 
     /// <summary>Also when More shows, in case the pins changed elsewhere.</summary>

@@ -70,6 +70,7 @@ public partial class AppShell : Shell
 		Routing.RegisterRoute(Routes.GraylogMessage, typeof(GraylogMessagePage));
 		Routing.RegisterRoute(Routes.GraylogDevice, typeof(GraylogDevicePickerPage));
 		Routing.RegisterRoute(Routes.MapLocations, typeof(MapLocationPickerPage));
+		Routing.RegisterRoute(Routes.FleetRow, typeof(FleetRowPage));
 		Routing.RegisterRoute(Routes.LogEntry, typeof(LogEntryPage));
 		Routing.RegisterRoute(Routes.SettingsSection, typeof(SettingsSectionPage));
 		Routing.RegisterRoute(Routes.NeighbourLink, typeof(NeighbourLinkPage));
@@ -110,6 +111,11 @@ public partial class AppShell : Shell
 		AppPage.Devices => typeof(DevicesPage),
 		AppPage.Alerts => typeof(AlertsPage),
 		AppPage.Health => typeof(HealthPage),
+		AppPage.Ports => typeof(PortsPage),
+		AppPage.Wireless => typeof(WirelessPage),
+		AppPage.Bgp => typeof(BgpPage),
+		AppPage.Ospf => typeof(OspfPage),
+		AppPage.Vrfs => typeof(VrfsPage),
 		AppPage.Vulnerabilities => typeof(VulnerabilitiesPage),
 		AppPage.Map => typeof(MapPage),
 		AppPage.NetworkMap => typeof(NetworkMapPage),
