@@ -44,6 +44,8 @@ public static class HelpTopics
         AppPage.Bgp or AppPage.Ospf or AppPage.Vrfs => new("Use-maps-neighbours-and-health-readings", "check-routing"),
         AppPage.Logs => new("Read-logs"),
         AppPage.Graylog => new("Read-logs", "graylog-messages"),
+        AppPage.Pollers => new("Check-that-polling-is-keeping-up", "see-whether-your-pollers-are-reporting"),
+        AppPage.DevicePolling => new("Check-that-polling-is-keeping-up", "find-overdue-and-slow-devices"),
         AppPage.Intelligence => Intelligence,
         AppPage.NetworkSearch => new("Find-where-something-is-connected"),
         _ => new(SettingsPage),

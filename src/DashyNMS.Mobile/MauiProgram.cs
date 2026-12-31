@@ -190,6 +190,8 @@ public static class MauiProgram
 		builder.Services.AddTransient<BgpPage>();
 		builder.Services.AddTransient<OspfPage>();
 		builder.Services.AddTransient<VrfsPage>();
+		builder.Services.AddTransient<PollersPage>();
+		builder.Services.AddTransient<DevicePollingPage>();
 		builder.Services.AddTransient<FleetRowPage>();
 		builder.Services.AddTransient<VulnerabilitiesPage>();
 		builder.Services.AddTransient<VulnerabilityDetailPage>();

@@ -87,6 +87,7 @@ public sealed partial class WhatsNewViewModel : ObservableObject
         "ports" => "tab_ports.png",
         "wireless" => "tab_wireless.png",
         "routing" => "tab_bgp.png",
+        "polling" => "tab_pollers.png",
         "rules" => "tab_alertrules.png",
         "groups" => "tab_groups.png",
         "settings" or "check" => "tab_settings.png",

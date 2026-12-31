@@ -127,6 +127,8 @@ public static class ServiceCollectionExtensions
         services.AddTransient<Fleet.BgpViewModel>();
         services.AddTransient<Fleet.OspfViewModel>();
         services.AddTransient<Fleet.VrfsViewModel>();
+        services.AddTransient<Fleet.PollersViewModel>();
+        services.AddTransient<Fleet.DevicePollingViewModel>();
         services.AddTransient<Fleet.FleetRowViewModel>();
         services.AddTransient<Vulnerabilities.VulnerabilitiesViewModel>();
         services.AddTransient<Vulnerabilities.VulnerabilityDetailViewModel>();

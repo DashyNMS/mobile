@@ -23,7 +23,9 @@ public sealed partial class FleetRowViewModel : ObservableObject
     private int _request;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasRow), nameof(HasNoRow), nameof(HasGraphs), nameof(DeviceActionDescription), nameof(StateText), nameof(HasFacts))]
+    [NotifyPropertyChangedFor(nameof(HasRow), nameof(HasNoRow), nameof(HasGraphs), nameof(DeviceActionDescription), nameof(StateText), nameof(HasFacts),
+        nameof(HasNotice), nameof(HasOverdue), nameof(OverdueProblem), nameof(HasOverdueProblem), nameof(OverdueDescription), nameof(ShowsDevice), nameof(HasDeviceProblem))]
+    [NotifyCanExecuteChangedFor(nameof(OpenDeviceCommand), nameof(OpenOverdueCommand))]
     private FleetRow? _row;
 
     /// <summary>The traffic graph as a page for a <c>GraphView</c>, or null while there is none.</summary>
@@ -61,7 +63,23 @@ public sealed partial class FleetRowViewModel : ObservableObject
 
     public string StateText => Row?.StateText ?? string.Empty;
 
-    public string DeviceActionDescription => Row is { } row ? $"Open device {row.DeviceName}" : "Open device";
+    public string DeviceActionDescription => Row is { } row ? WithReason($"Open device {row.DeviceName}", row.DeviceProblem) : "Open device";
+
+    public bool HasNotice => Row?.Notice is not null;
+
+    /// <summary>A poller has no device to open.</summary>
+    public bool ShowsDevice => Row is { } row && (row.HasDevice || row.DeviceProblem is not null);
+
+    public bool HasDeviceProblem => Row?.DeviceProblem is not null;
+
+    public bool HasOverdue => Row?.Overdue is not null;
+
+    public string? OverdueProblem => Row?.Overdue?.Problem;
+
+    public bool HasOverdueProblem => OverdueProblem is not null;
+
+    /// <summary>The reason goes with the button, as a screen reader may land on it alone.</summary>
+    public string OverdueDescription => Row?.Overdue is { } link ? WithReason(link.Text, link.Problem) : string.Empty;
 
     /// <summary>Set by the view, which knows the theme; the graph is redrawn from what was fetched.</summary>
     public bool DarkTheme
@@ -138,8 +156,23 @@ public sealed partial class FleetRowViewModel : ObservableObject
         }
     }
 
-    [RelayCommand]
-    private Task OpenDeviceAsync() => Row is not { } row ? Task.CompletedTask
+    private static string WithReason(string action, string? problem) => problem is null ? action : $"{action}. {problem}";
+
+    private bool CanOpenDevice() => Row is { HasDevice: true };
+
+    private bool CanOpenOverdue() => Row?.Overdue is { Problem: null };
+
+    /// <summary>Pushed even when the page is pinned, so Back returns to the poller.</summary>
+    [RelayCommand(CanExecute = nameof(CanOpenOverdue))]
+    private Task OpenOverdueAsync() => Row?.Overdue is not { Problem: null } link ? Task.CompletedTask
+        : _navigation.GoToAsync(AppPages.PushRoute(AppPage.DevicePolling), new Dictionary<string, object>
+        {
+            [Routes.PollerGroupsParameter] = link.GroupIds,
+            [Routes.PollerGroupNamesParameter] = link.GroupNames,
+        });
+
+    [RelayCommand(CanExecute = nameof(CanOpenDevice))]
+    private Task OpenDeviceAsync() => Row is not { HasDevice: true } row ? Task.CompletedTask
         : _navigation.GoToAsync(Routes.DeviceDetail, new Dictionary<string, object> { [Routes.DeviceIdParameter] = row.DeviceId });
 
     [RelayCommand]

@@ -51,9 +51,10 @@ public abstract partial class FleetListPage : ContentPage, IDetailHost, ISearchH
     }
 
     /// <summary>A row tapped with room beside the list opens there: its details, or a port's traffic.</summary>
+    /// <remarks>Only with the line itself: the pane's own buttons go to the same routes, and open a page.</remarks>
     public bool TryShowDetail(string route, IDictionary<string, object>? parameters)
     {
-        if (!Split.IsSplit || route is not (Routes.FleetRow or Routes.DeviceGraphs)
+        if (!Split.IsSplit || route is not (Routes.FleetRow or Routes.DeviceGraphs or Routes.DeviceDetail)
             || parameters?.TryGetValue(Routes.FleetRowParameter, out var value) != true || value is not FleetRow row
             || Handler?.MauiContext?.Services is not { } services)
         {
@@ -196,3 +197,21 @@ public sealed class OspfPage(OspfViewModel viewModel) : FleetListPage(viewModel)
 
 /// <summary>Every VRF.</summary>
 public sealed class VrfsPage(VrfsViewModel viewModel) : FleetListPage(viewModel);
+
+/// <summary>Every poller, and whether it's keeping up (#840).</summary>
+public sealed class PollersPage(PollersViewModel viewModel) : FleetListPage(viewModel);
+
+/// <summary>When every device was last polled (#840), or a poller's overdue ones when its details open this.</summary>
+public sealed class DevicePollingPage(DevicePollingViewModel viewModel) : FleetListPage(viewModel), IQueryAttributable
+{
+    public void ApplyQueryAttributes(IDictionary<string, object> query)
+    {
+        if (query.TryGetValue(Routes.PollerGroupsParameter, out var ids) && ids is string groups)
+        {
+            viewModel.ShowOverdueIn(groups, query.TryGetValue(Routes.PollerGroupNamesParameter, out var names) ? names as string : null);
+
+            // Shell hands the query over again on the way back, which would undo Clear filters.
+            query.Clear();
+        }
+    }
+}

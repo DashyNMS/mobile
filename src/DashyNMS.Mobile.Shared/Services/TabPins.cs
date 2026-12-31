@@ -23,6 +23,8 @@ public enum AppPage
     NetworkSearch,
     Logs,
     Graylog,
+    Pollers,
+    DevicePolling,
     Intelligence,
     Settings,
 }
@@ -186,6 +188,8 @@ public static class AppPages
         AppPage.NetworkSearch => "Network Search",
         AppPage.Logs => "Event and alert logs",
         AppPage.Graylog => "Graylog",
+        AppPage.Pollers => "Pollers",
+        AppPage.DevicePolling => "Device polling",
         AppPage.Intelligence => "Intelligence",
         AppPage.Settings => "Settings",
         _ => page.ToString(),
@@ -200,6 +204,7 @@ public static class AppPages
         AppPage.NetworkMap => "Network",
         AppPage.Logs => "Logs",
         AppPage.Vulnerabilities => "CVEs",
+        AppPage.DevicePolling => "Polling",
         _ => Title(page),
     };
 
@@ -222,12 +227,14 @@ public static class AppPages
         AppPage.NetworkSearch => "Where an address, MAC or name is connected",
         AppPage.Logs => "The whole network, newest first",
         AppPage.Graylog => "Messages from your Graylog server",
+        AppPage.Pollers => "Whether each one is keeping up",
+        AppPage.DevicePolling => "Overdue devices, then the slowest",
         AppPage.Intelligence => "Ask about your network on this device",
         AppPage.Settings => "Server, notifications, thresholds and more",
         _ => string.Empty,
     };
 
-    /// <summary>The More page's headings: Monitor, Routing, Network, Logs, App.</summary>
+    /// <summary>The More page's headings: Monitor, Routing, Network, Logs, Server, App.</summary>
     public static string Group(AppPage page) => page switch
     {
         AppPage.Devices or AppPage.Alerts or AppPage.AlertRules or AppPage.Health or AppPage.Vulnerabilities
@@ -235,6 +242,7 @@ public static class AppPages
         AppPage.Bgp or AppPage.Ospf or AppPage.Vrfs => "Routing",
         AppPage.Map or AppPage.NetworkMap or AppPage.Neighbours or AppPage.GroupsLocations or AppPage.NetworkSearch => "Network",
         AppPage.Logs or AppPage.Graylog => "Logs",
+        AppPage.Pollers or AppPage.DevicePolling => "Server",
         _ => "App",
     };
 
