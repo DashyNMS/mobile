@@ -1,6 +1,7 @@
 using DashyNMS.Mobile.Services;
 using DesktopNMS.Core.Api;
 using DesktopNMS.Core.Models;
+using DesktopNMS.Core.Topology;
 using DesktopNMS.Services;
 
 namespace DashyNMS.Mobile.Dependencies;
@@ -12,6 +13,9 @@ public enum ParentSave
 
     /// <summary>They aren't the ones the user was shown, so saving would undo a change nobody here has seen.</summary>
     ChangedElsewhere,
+
+    /// <summary>A device just ticked has come to depend on this one since, and LibreNMS would save that loop.</summary>
+    WouldLoop,
 
     /// <summary>LibreNMS didn't say which it has now, so there's no telling what would be replaced.</summary>
     Unknown,
@@ -54,7 +58,8 @@ public sealed class DeviceParents(ILibreNmsClient client, ISessionService? sessi
     /// <summary>
     /// Makes <paramref name="chosen"/> the only parents of a device; none removes them all.
     /// LibreNMS replaces the whole set, so it's read again first and left alone
-    /// when it's no longer <paramref name="shown"/>.
+    /// when it's no longer <paramref name="shown"/>. The whole list is read, as what other devices
+    /// depend on decides whether a new parent makes a loop.
     /// </summary>
     public Task<ParentSave> SaveAsync(int deviceId, IReadOnlyCollection<int> chosen, IReadOnlyCollection<int> shown, SessionScope? scope,
         CancellationToken cancellationToken = default)
@@ -73,13 +78,13 @@ public sealed class DeviceParents(ILibreNmsClient client, ISessionService? sessi
             return ParentSave.OtherServer;
         }
 
-        var current = await client.Devices.GetParentIdsAsync(deviceId, cancellationToken).ConfigureAwait(true);
+        var devices = await client.Devices.ListAsync(cancellationToken).ConfigureAwait(true);
         if (!IsCurrent(scope))
         {
             return ParentSave.OtherServer;
         }
 
-        if (current is null)
+        if (devices.FirstOrDefault(d => d.DeviceId == deviceId)?.ParentIds is not { } current)
         {
             return ParentSave.Unknown;
         }
@@ -91,6 +96,12 @@ public sealed class DeviceParents(ILibreNmsClient client, ISessionService? sessi
             if (!now.SetEquals(shown))
             {
                 return ParentSave.ChangedElsewhere;
+            }
+
+            // Only what's added: a loop that's already there can still be taken apart one parent at a time.
+            if (DeviceDependencies.Build(devices).WouldLoop(deviceId, chosen.Except(now)))
+            {
+                return ParentSave.WouldLoop;
             }
 
             await client.Devices.SetParentsAsync(deviceId, chosen.ToList(), cancellationToken).ConfigureAwait(true);

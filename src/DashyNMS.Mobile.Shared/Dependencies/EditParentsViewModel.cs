@@ -249,10 +249,11 @@ public sealed partial class EditParentsViewModel(DeviceParents parents, ISetting
             ErrorMessage = result switch
             {
                 ParentSave.ChangedElsewhere => "Not saved: its parents were changed somewhere else since this was opened. Load them again to see what it has now.",
+                ParentSave.WouldLoop => "Not saved: a device you ticked now depends on this one, so it would make a loop. Load them again to see which.",
                 ParentSave.Unknown => "Not saved: LibreNMS didn't say which parents it has now.",
                 _ => "Not saved: DashyNMS is connected to another server now.",
             };
-            CanReload = result == ParentSave.ChangedElsewhere;
+            CanReload = result is ParentSave.ChangedElsewhere or ParentSave.WouldLoop;
         }
         else if (HasRefusedText)
         {

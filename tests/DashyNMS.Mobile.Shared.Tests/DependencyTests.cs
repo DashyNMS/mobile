@@ -37,7 +37,6 @@ public sealed class DependencyTests
         _session.Connection.Returns(new LibreNmsConnection(new Uri("https://nms.example.net"), "test-token"));
         _client.Permissions.Returns(_permissions);
         _client.Devices.ListAsync(Arg.Any<CancellationToken>()).Returns(_ => Task.FromResult<IReadOnlyList<Device>>(_devices.ToList()));
-        _client.Devices.GetParentIdsAsync(Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns(call => Task.FromResult(Find(call.Arg<int>()).ParentIds));
         _client.Devices.SetParentsAsync(Arg.Any<int>(), Arg.Any<IReadOnlyList<int>>(), Arg.Any<CancellationToken>()).Returns(call =>
         {
             Find(call.Arg<int>()).ParentIds = call.Arg<IReadOnlyList<int>>();
@@ -459,6 +458,34 @@ public sealed class DependencyTests
         // The rows say so too, rather than ignoring a tap.
         Assert.All(edit.Choices, c => Assert.False(c.CanToggle));
         Assert.Null(Choice(edit, Spare).Hint);
+    }
+
+    [Fact]
+    public async Task A_loop_made_elsewhere_since_the_page_opened_is_not_saved()
+    {
+        var edit = await EditAsync(Dist);
+        edit.ToggleCommand.Execute(Choice(edit, Spare));
+        Find(Spare).ParentIds = [Access];
+        await edit.SaveCommand.ExecuteAsync(null);
+
+        Assert.StartsWith("Not saved: a device you ticked now depends on this one", edit.ErrorMessage);
+        Assert.Equal([Core], Find(Dist).ParentIds!);
+        Assert.Empty(_navigation.Visits);
+
+        await edit.ReloadCommand.ExecuteAsync(null);
+        Assert.False(edit.HasError);
+        Assert.False(Choice(edit, Spare).CanToggle);
+    }
+
+    [Fact]
+    public async Task A_parent_can_be_removed_while_another_is_still_in_a_loop()
+    {
+        Find(Dist).ParentIds = [Core, Spare, Access];
+        var edit = await EditAsync(Dist);
+        edit.ToggleCommand.Execute(Choice(edit, Spare));
+        await edit.SaveCommand.ExecuteAsync(null);
+
+        Assert.Equal([Core, Access], Find(Dist).ParentIds!.Order());
     }
 
     [Fact]
