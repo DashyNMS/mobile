@@ -193,6 +193,10 @@ interval or repeat count: LibreNMS answers those by replacing the rule's
 operation with one that notifies the default transports. `AlertTemplatePreview`
 is a copy of desktop's, because it lives in that app rather than Core.
 
+Core retries a failed PUT on whichever connection it has by then. `RuleStore`
+therefore sends each write with the session's `ConnectionToken`, which is
+cancelled just before another server is connected.
+
 ## Alert notifications
 
 The app checks LibreNMS for alert changes and notifies you the same way

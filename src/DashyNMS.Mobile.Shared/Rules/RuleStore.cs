@@ -57,15 +57,15 @@ public sealed class RuleStore(ILibreNmsClient client, ISessionService? session =
     /// <paramref name="shown"/> first, unless <paramref name="overwrite"/>.
     /// </summary>
     public Task<RuleSave> SaveRuleAsync(AlertRuleWriteRequest request, AlertRule? shown, SessionScope? scope, bool overwrite = false) =>
-        WriteAsync(scope, async () =>
+        WriteAsync(scope, async cancel =>
         {
             if (shown is null)
             {
-                await client.Rules.CreateAsync(request);
+                await client.Rules.CreateAsync(request, cancel);
                 return RuleSave.Saved;
             }
 
-            if (await client.Rules.GetAsync(shown.Id) is not { } now)
+            if (await client.Rules.GetAsync(shown.Id, cancel) is not { } now)
             {
                 return RuleSave.Gone;
             }
@@ -80,7 +80,7 @@ public sealed class RuleStore(ILibreNmsClient client, ISessionService? session =
                 return RuleSave.OtherServer;
             }
 
-            await client.Rules.UpdateAsync(request);
+            await client.Rules.UpdateAsync(request, cancel);
             return RuleSave.Saved;
         });
 
@@ -89,9 +89,9 @@ public sealed class RuleStore(ILibreNmsClient client, ISessionService? session =
     /// again and written back as it is now with only that changed.
     /// </summary>
     public Task<RuleSave> SetEnabledAsync(int ruleId, bool enabled, SessionScope? scope) =>
-        WriteAsync(scope, async () =>
+        WriteAsync(scope, async cancel =>
         {
-            if (await client.Rules.GetAsync(ruleId) is not { } now)
+            if (await client.Rules.GetAsync(ruleId, cancel) is not { } now)
             {
                 return RuleSave.Gone;
             }
@@ -103,28 +103,28 @@ public sealed class RuleStore(ILibreNmsClient client, ISessionService? session =
 
             var request = AlertRuleWriteRequest.FromRule(now);
             request.Disabled = enabled ? 0 : 1;
-            await client.Rules.UpdateAsync(request);
+            await client.Rules.UpdateAsync(request, cancel);
             return RuleSave.Saved;
         });
 
     public Task<RuleSave> DeleteRuleAsync(int ruleId, SessionScope? scope) =>
-        WriteAsync(scope, async () =>
+        WriteAsync(scope, async cancel =>
         {
-            await client.Rules.DeleteAsync(ruleId);
+            await client.Rules.DeleteAsync(ruleId, cancel);
             return RuleSave.Saved;
         });
 
     /// <summary>As <see cref="SaveRuleAsync"/>: the template's list of rules is replaced with it.</summary>
     public Task<RuleSave> SaveTemplateAsync(AlertTemplateWriteRequest request, AlertTemplate? shown, SessionScope? scope, bool overwrite = false) =>
-        WriteAsync(scope, async () =>
+        WriteAsync(scope, async cancel =>
         {
             if (shown is null)
             {
-                await client.AlertTemplates.CreateAsync(request);
+                await client.AlertTemplates.CreateAsync(request, cancel);
                 return RuleSave.Saved;
             }
 
-            if (await ReadTemplateAsync(client, shown.Id) is not { } now)
+            if (await ReadTemplateAsync(client, shown.Id, cancel) is not { } now)
             {
                 return RuleSave.Gone;
             }
@@ -139,7 +139,7 @@ public sealed class RuleStore(ILibreNmsClient client, ISessionService? session =
                 return RuleSave.OtherServer;
             }
 
-            await client.AlertTemplates.UpdateAsync(request);
+            await client.AlertTemplates.UpdateAsync(request, cancel);
             return RuleSave.Saved;
         });
 
@@ -147,12 +147,12 @@ public sealed class RuleStore(ILibreNmsClient client, ISessionService? session =
     /// One template, making sure it's the one asked for: Core's example network answers
     /// with its first whatever the ID, and a save would then replace the wrong one.
     /// </summary>
-    internal static async Task<AlertTemplate?> ReadTemplateAsync(ILibreNmsClient client, int id)
+    internal static async Task<AlertTemplate?> ReadTemplateAsync(ILibreNmsClient client, int id, CancellationToken cancel = default)
     {
-        var template = await client.AlertTemplates.GetAsync(id);
+        var template = await client.AlertTemplates.GetAsync(id, cancel);
         return template is null || template.Id == id
             ? template
-            : (await client.AlertTemplates.ListAsync()).FirstOrDefault(t => t.Id == id);
+            : (await client.AlertTemplates.ListAsync(cancel)).FirstOrDefault(t => t.Id == id);
     }
 
     /// <summary>An optional read: null when LibreNMS won't or can't answer.</summary>
@@ -168,8 +168,10 @@ public sealed class RuleStore(ILibreNmsClient client, ISessionService? session =
         }
     }
 
-    private async Task<RuleSave> WriteAsync(SessionScope? scope, Func<Task<RuleSave>> write)
+    private async Task<RuleSave> WriteAsync(SessionScope? scope, Func<CancellationToken, Task<RuleSave>> write)
     {
+        // Taken before the check, so a switch in between has already cancelled it.
+        var cancel = session?.ConnectionToken ?? CancellationToken.None;
         if (!IsCurrent(scope))
         {
             return RuleSave.OtherServer;
@@ -177,7 +179,11 @@ public sealed class RuleStore(ILibreNmsClient client, ISessionService? session =
 
         try
         {
-            return await write();
+            return await write(cancel);
+        }
+        catch (Exception ex) when (cancel.IsCancellationRequested && (ex is OperationCanceledException or LibreNmsApiException))
+        {
+            return RuleSave.OtherServer;
         }
         finally
         {

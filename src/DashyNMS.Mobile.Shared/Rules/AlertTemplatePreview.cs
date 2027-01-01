@@ -53,8 +53,11 @@ public static partial class AlertTemplatePreview
     [GeneratedRegex(@"\{\{\s*(.+?)\s*\}\}|\{!!\s*(.+?)\s*!!\}", RegexOptions.Singleline)]
     private static partial Regex Echo();
 
-    /// <summary>A line that is only a Blade directive, such as <c>@if ($alert->state == 1)</c> or <c>@endforeach</c>.</summary>
-    [GeneratedRegex(@"^\s*@\w+(\s*\(.*\))?\s*$")]
+    /// <summary>
+    /// A line that is only a Blade directive, such as <c>@if ($alert->state == 1)</c> or <c>@endforeach</c>.
+    /// Named, unlike desktop's, so a line that is only a mention such as <c>@channel</c> stays.
+    /// </summary>
+    [GeneratedRegex(@"^\s*@(?:if|elseif|else|endif|unless|endunless|isset|endisset|empty|endempty|foreach|endforeach|forelse|endforelse|for|endfor|while|endwhile|switch|case|default|endswitch|break|continue|php|endphp)(\s*\(.*\))?\s*$")]
     private static partial Regex DirectiveLine();
 
     /// <summary>The template with known variables filled in and control lines left out; anything else stays as written.</summary>

@@ -23,6 +23,7 @@ public sealed record AlertTemplateItem(int Id, string Name, string Detail)
 public sealed partial class AlertTemplatesViewModel(ILibreNmsClient client, RuleStore store, INavigationService navigation) : ViewModelBase, IRefreshable
 {
     private bool _loaded;
+    private int _generation;
 
     public BulkObservableCollection<AlertTemplateItem> Templates { get; } = new();
 
@@ -38,9 +39,25 @@ public sealed partial class AlertTemplatesViewModel(ILibreNmsClient client, Rule
     [RelayCommand]
     private async Task RefreshAsync()
     {
+        // Coming back from saving one reads again, and the list from before mustn't land on top of it.
+        var generation = ++_generation;
         await RunAsync(async () =>
         {
-            var templates = await client.AlertTemplates.ListAsync();
+            IReadOnlyList<AlertTemplate> templates;
+            try
+            {
+                templates = await client.AlertTemplates.ListAsync();
+            }
+            catch (Exception) when (generation != _generation)
+            {
+                return;
+            }
+
+            if (generation != _generation)
+            {
+                return;
+            }
+
             _loaded = true;
             Templates.ReplaceAll(templates.Select(AlertTemplateItem.For).OrderBy(t => t.Name, NaturalOrder.Instance).ToList());
         });

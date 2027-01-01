@@ -165,7 +165,8 @@ public sealed partial class ChecklistViewModel(INavigationService navigation) : 
     [RelayCommand]
     private void Toggle(ChecklistItem? item)
     {
-        if (item is null)
+        // Reading again starts from the ticks as they were when it was asked for.
+        if (item is null || IsBusy)
         {
             return;
         }

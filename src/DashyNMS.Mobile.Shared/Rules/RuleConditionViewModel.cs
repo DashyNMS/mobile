@@ -23,6 +23,7 @@ public sealed partial class RuleConditionViewModel(INavigationService navigation
 {
     private RuleConditionRequest? _request;
     private AlertConditionField? _field;
+    private (AlertConditionField? Field, AlertConditionOperator? Test, string Value, string Second)? _loaded;
 
     [ObservableProperty]
     private string _title = "Condition";
@@ -103,6 +104,7 @@ public sealed partial class RuleConditionViewModel(INavigationService navigation
             var values = node.ValueList;
             Value = IsList(node.Operator) ? string.Join(", ", values) : values.Count > 0 ? values[0] : string.Empty;
             SecondValue = values.Count > 1 ? values[1] : string.Empty;
+            _loaded = (_field, SelectedOperator, Value, SecondValue);
         }
 
         RaiseField();
@@ -141,7 +143,7 @@ public sealed partial class RuleConditionViewModel(INavigationService navigation
         var operators = _field!.Operators;
         if (offered && current is not null && operators.All(o => o.Value != current))
         {
-            var inputs = current.StartsWith("is_", StringComparison.Ordinal) ? 0 : 1;
+            var inputs = current.StartsWith("is_", StringComparison.Ordinal) ? 0 : current is "between" or "not_between" ? 2 : 1;
             operators = [.. operators, new AlertConditionOperator(current, current.Replace('_', ' '), inputs)];
         }
 
@@ -182,6 +184,13 @@ public sealed partial class RuleConditionViewModel(INavigationService navigation
             return;
         }
 
+        // As it was, it goes back exactly as LibreNMS sent it: text can't show a comma inside one of a list's values.
+        if (_loaded == (_field, SelectedOperator, Value, SecondValue))
+        {
+            await navigation.GoToAsync(Routes.Back);
+            return;
+        }
+
         var value = (Value ?? string.Empty).Trim();
         var second = (SecondValue ?? string.Empty).Trim();
 
@@ -202,7 +211,7 @@ public sealed partial class RuleConditionViewModel(INavigationService navigation
             Value = test.InputCount == 0 ? null
                 : test.InputCount > 1 ? AlertConditionNode.ArrayValue([value, second])
                 : IsList(test.Value) ? AlertConditionNode.ArrayValue(value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
-                : AlertConditionNode.ScalarValue(value),
+                : AlertConditionNode.ScalarValue(field.Type == "string" ? Value : value), // a space can be part of a pattern
         };
         if (request.Existing is { } existing)
         {

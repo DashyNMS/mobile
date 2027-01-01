@@ -481,6 +481,13 @@ public sealed partial class RuleEditorViewModel : ViewModelBase
                 "This rule was changed in LibreNMS after you opened it. Saving replaces those changes with what's here.",
                 "Save mine", "Cancel"))
         {
+            if (SupportsPerEntity)
+            {
+                // An ordinary save leaves these out when unchanged, which would keep the other edit's.
+                request.NotifyPerEntity = NotifyPerEntity;
+                request.MaxEntities = EntityLimit.Of(maxEntities);
+            }
+
             result = await TrySaveAsync(request, overwrite: true);
         }
 

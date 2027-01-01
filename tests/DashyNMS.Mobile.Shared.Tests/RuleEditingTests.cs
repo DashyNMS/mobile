@@ -4,8 +4,12 @@ using DashyNMS.Mobile.Rules;
 using DashyNMS.Mobile.Services;
 using DesktopNMS.Core.Alerting;
 using DesktopNMS.Core.Api;
+using DesktopNMS.Core.Configuration;
+using DesktopNMS.Core.Demo;
 using DesktopNMS.Core.Models;
+using DesktopNMS.Core.Security;
 using DesktopNMS.Services;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace DashyNMS.Mobile.Tests;
 
@@ -251,6 +255,43 @@ public sealed class RuleEditingTests
         Assert.Equal(["ios", "eos"], ((RuleCondition)draft.Root.Parts[0]).Node.ValueList);
     }
 
+    [Theory]
+    [InlineData("devices.uptime", "between", "[\"100\",\"200\"]")] // a string field to Core, which LibreNMS's own page still gives a range
+    [InlineData("ports.ifAlias", "regex", "\"^uplink \"")]
+    [InlineData("ports.ifAlias", "in", "[\"uplink, backup\",\"core\"]")]
+    public void Done_without_a_change_leaves_a_condition_as_LibreNMS_sent_it(string field, string test, string value)
+    {
+        var builder = $$"""{"condition":"AND","rules":[{"id":"{{field}}","field":"{{field}}","type":"string","input":"text","operator":"{{test}}","value":{{value}}}],"valid":true}""";
+        var draft = new RuleConditionDraft();
+        draft.Load(builder);
+        var page = new RuleConditionViewModel(_navigation);
+        page.Load(new RuleConditionRequest(draft, draft.Root, (RuleCondition)draft.Root.Parts[0]));
+        Assert.Equal(test == "between", page.HasSecondValue);
+
+        page.DoneCommand.Execute(null);
+
+        Assert.Equal(builder, draft.ToBuilder());
+        Assert.Equal(Routes.Back, _navigation.Visits[^1].Route);
+    }
+
+    [Fact]
+    public void A_changed_range_keeps_both_ends_and_a_pattern_keeps_its_spaces()
+    {
+        var draft = new RuleConditionDraft();
+        draft.Load("""{"condition":"AND","rules":[{"id":"devices.uptime","field":"devices.uptime","type":"string","input":"text","operator":"between","value":["100","200"]},{"id":"ports.ifAlias","field":"ports.ifAlias","type":"string","input":"text","operator":"regex","value":"^up"}],"valid":true}""");
+        var page = new RuleConditionViewModel(_navigation);
+        page.Load(new RuleConditionRequest(draft, draft.Root, (RuleCondition)draft.Root.Parts[0]));
+        page.Value = "50";
+        page.DoneCommand.Execute(null);
+        Assert.Equal(["50", "200"], ((RuleCondition)draft.Root.Parts[0]).Node.ValueList);
+
+        page = new RuleConditionViewModel(_navigation);
+        page.Load(new RuleConditionRequest(draft, draft.Root, (RuleCondition)draft.Root.Parts[1]));
+        page.Value = "^uplink ";
+        page.DoneCommand.Execute(null);
+        Assert.Equal(["^uplink "], ((RuleCondition)draft.Root.Parts[1]).Node.ValueList);
+    }
+
     [Fact]
     public async Task Fields_are_searched_by_every_word()
     {
@@ -342,6 +383,81 @@ public sealed class RuleEditingTests
         await editor.SaveCommand.ExecuteAsync(null);
         Assert.Equal("Mine", _savedRule!.Name);
         Assert.Null(editor.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task Save_mine_replaces_the_other_edits_per_entity_settings_too()
+    {
+        _rule = Rule();
+        (_rule.NotifyPerEntity, _rule.MaxEntities) = (false, 20);
+        var editor = await EditAsync();
+        _rule = Rule();
+        (_rule.NotifyPerEntity, _rule.MaxEntities) = (true, 40);
+        Accept(true);
+        await editor.SaveCommand.ExecuteAsync(null);
+
+        Assert.False(_savedRule!.NotifyPerEntity);
+        Assert.Equal(EntityLimit.Of(20), _savedRule.MaxEntities);
+    }
+
+    [Fact]
+    public async Task A_save_being_retried_never_reaches_the_server_signed_in_to_next()
+    {
+        var folder = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            using var transport = new LibreNmsTransport(NullLogger<LibreNmsTransport>.Instance);
+            using var client = new LibreNmsClient(transport, NullLogger<LibreNmsClient>.Instance);
+            var settings = new SettingsStore(NullLogger<SettingsStore>.Instance, Path.Combine(folder, "settings.json"));
+            var session = new SessionService(client, settings, Substitute.For<ITokenProtector>(), NullLogger<SessionService>.Instance);
+            var failing = new WriteCounter(HttpStatusCode.ServiceUnavailable);
+            var next = new WriteCounter(HttpStatusCode.OK);
+            await session.ConnectDemoAsync(Demo(failing));
+            var store = new RuleStore(client, session);
+            var rule = (await client.Rules.ListAsync())[0];
+
+            var saving = store.SaveRuleAsync(AlertRuleWriteRequest.FromRule(rule), rule, store.Scope());
+            await failing.Written.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await session.ConnectDemoAsync(Demo(next));
+
+            Assert.Equal(RuleSave.OtherServer, await saving.WaitAsync(TimeSpan.FromSeconds(30)));
+            Assert.Equal(0, next.Writes);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        static LibreNmsConnection Demo(WriteCounter counter)
+        {
+            var demo = new DemoResponder().Connection();
+            return demo.WithHandler(() => new WriteHandler(counter) { InnerHandler = demo.Handler!() });
+        }
+    }
+
+    private sealed class WriteCounter(HttpStatusCode status)
+    {
+        public HttpStatusCode Status => status;
+
+        public int Writes { get; set; }
+
+        public TaskCompletionSource Written { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+
+    /// <summary>The example network, answering every PUT with one status and counting them.</summary>
+    private sealed class WriteHandler(WriteCounter counter) : DelegatingHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.Method != HttpMethod.Put)
+            {
+                return base.SendAsync(request, cancellationToken);
+            }
+
+            counter.Writes++;
+            counter.Written.TrySetResult();
+            return Task.FromResult(new HttpResponseMessage(counter.Status) { RequestMessage = request, Content = new StringContent("""{"status":"ok"}""") });
+        }
     }
 
     [Fact]
@@ -525,7 +641,15 @@ public sealed class RuleEditingTests
         Assert.True(list.HasError);
         Assert.True(list.CanRetry);
 
-        await list.RetryCommand.ExecuteAsync(null);
+        // Ticking while it reads again would be undone when it finishes, so it waits.
+        var again = new TaskCompletionSource<ChecklistSource>();
+        var first = loads.Dequeue();
+        loads.Enqueue(again.Task);
+        var retry = list.RetryCommand.ExecuteAsync(null);
+        list.ToggleCommand.Execute(list.Items[0]);
+        Assert.True(list.Items[0].IsTicked);
+        again.SetResult(await first);
+        await retry;
         Assert.False(list.CanRetry);
         Assert.Equal(["Two", "One"], list.Items.Select(i => i.Name));
         Assert.True(list.Items[0].IsTicked);
@@ -662,6 +786,20 @@ public sealed class RuleEditingTests
     }
 
     // ------------------------------------------------------------ templates
+
+    [Fact]
+    public async Task An_older_list_of_templates_does_not_replace_a_newer_one()
+    {
+        var old = new TaskCompletionSource<IReadOnlyList<AlertTemplate>>();
+        _client.AlertTemplates.ListAsync(Arg.Any<CancellationToken>()).Returns(
+            _ => old.Task, _ => Task.FromResult<IReadOnlyList<AlertTemplate>>([Template(), new AlertTemplate { Id = 9, Name = "New" }]));
+        var list = new AlertTemplatesViewModel(_client, _store, _navigation);
+        var first = list.RefreshCommand.ExecuteAsync(null);
+        await list.RefreshCommand.ExecuteAsync(null);
+        old.SetResult([Template()]);
+        await first;
+        Assert.Equal(2, list.Templates.Count);
+    }
 
     [Fact]
     public async Task Templates_say_they_are_loading()
@@ -834,7 +972,7 @@ public sealed class RuleEditingTests
     [Fact]
     public void The_preview_fills_in_samples_and_drops_control_lines()
     {
-        Assert.Equal("core-sw-01.example.net\nwarning {{ $unknown }}",
-            AlertTemplatePreview.Render("{{ $alert->hostname }}\r\n@if ($alert->state == 1)\n{!! $alert->severity !!} {{ $unknown }}\n@endif"));
+        Assert.Equal("core-sw-01.example.net\n@channel\nwarning {{ $unknown }}",
+            AlertTemplatePreview.Render("{{ $alert->hostname }}\r\n@if ($alert->state == 1)\n@channel\n{!! $alert->severity !!} {{ $unknown }}\n@endif"));
     }
 }
