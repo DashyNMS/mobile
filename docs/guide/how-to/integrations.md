@@ -22,13 +22,15 @@ Messages are in **More → Graylog** and on each device's page. If a device's me
 
 Devices are matched to Unimus by host name, then by address.
 
+To see every device's last backup, compare devices and back them up, see [Check and compare configuration backups](backups.md).
+
 ## Read and compare config backups
 
 1. Open a device and tap **Config backups**.
 2. Tap a backup to read or search it.
 3. To see what changed, choose **Compare**, tick two backups, then choose **Compare** again.
 
-Either can be shared. Check what you share: a configuration can hold sensitive details. Taking a new backup is done in Unimus or in DashyNMS on a computer.
+Either can be shared. Check what you share: a configuration can hold sensitive details. To take a new backup, use [the Backups page](backups.md#back-up-now).
 
 ## Remove a saved password
 

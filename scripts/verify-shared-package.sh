@@ -15,9 +15,9 @@ set -euo pipefail
 # Pins: the version in Directory.Build.props, the SHA-256 the publish run
 # attested, the DashyNMS/mcp commit it was built from, and the workflow that built it
 # (DashyNMS/mcp edge run).
-SHARED_VERSION="2.2.0-edge.39"
-SHARED_SHA256="14b5f90677d8b1e1628925a383d18ed6a8001b8be15d71412c71666b167fb456"
-SHARED_COMMIT="47e72bd1af8a0d9fc1f96ce7b2b209f6c668549a"
+SHARED_VERSION="2.2.0-edge.42"
+SHARED_SHA256="24c53b606dec7b45d12d38d40f2b2abdc270841b08fe36fae6cc5296db797051"
+SHARED_COMMIT="443eeb24b158d7929b561e537b45786cd90f529b"
 SHARED_REPO="DashyNMS/mcp"
 SHARED_WORKFLOW="$SHARED_REPO/.github/workflows/shared-package.yml"
 

@@ -56,7 +56,8 @@ public static class ServiceCollectionExtensions
             sp.GetRequiredService<Demo.SwitchableSettingsStore>(),
             sp.GetRequiredService<INavigationService>(),
             sp.GetService<Demo.SwitchablePreferences>(),
-            sp.GetService<Microsoft.Extensions.Logging.ILoggerFactory>()));
+            sp.GetService<Microsoft.Extensions.Logging.ILoggerFactory>(),
+            backups: sp.GetRequiredService<Unimus.UnimusSetup>()));
 
         // The last good lists, for opening with the server out of reach (#130).
         services.AddSingleton(sp => new LastKnownData(AppPaths.DataDirectory, sp.GetRequiredService<ISettingsStore>(),
@@ -225,6 +226,13 @@ public static class ServiceCollectionExtensions
         services.AddTransient<Unimus.UnimusBackupsViewModel>();
         services.AddTransient<Unimus.UnimusBackupViewModel>();
         services.AddTransient<Unimus.UnimusDiffViewModel>();
+
+        // Every device's backups together (#856), from whichever product keeps them.
+        services.AddSingleton<DesktopNMS.Core.Backups.IConfigBackupSource, DesktopNMS.Core.Backups.UnimusBackupSource>();
+        services.AddTransient<Backups.BackupsViewModel>();
+        services.AddTransient<Backups.BackupDeviceViewModel>();
+        services.AddTransient<Backups.BackupCompareViewModel>();
+        services.AddTransient<Backups.BackupPickerViewModel>();
 
         // Device View sections.
         services.AddSingleton<DeviceSectionLoader>();

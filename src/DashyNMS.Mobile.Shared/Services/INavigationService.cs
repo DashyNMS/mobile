@@ -169,6 +169,18 @@ public static class Routes
     /// <summary>Query attribute: what <see cref="UnimusBackup"/> or <see cref="UnimusDiff"/> shows.</summary>
     public const string UnimusParameter = "unimus";
 
+    /// <summary>One device's backup details (#856), with <see cref="BackupParameter"/> holding a <c>BackupDeviceRequest</c>.</summary>
+    public const string BackupDevice = "backupdevice";
+
+    /// <summary>Devices' configurations compared (#856), with <see cref="BackupParameter"/> holding a <c>BackupCompareRequest</c>.</summary>
+    public const string BackupCompare = "backupcompare";
+
+    /// <summary>A device or version to choose for a comparison (#856), with <see cref="BackupParameter"/> holding a <c>BackupChoices</c>.</summary>
+    public const string BackupPicker = "backuppicker";
+
+    /// <summary>Query attribute: what <see cref="BackupDevice"/>, <see cref="BackupCompare"/> or <see cref="BackupPicker"/> shows.</summary>
+    public const string BackupParameter = "backup";
+
     /// <summary>One line of a whole-network list (#134) - a BGP session, a wireless device - with <see cref="FleetRowParameter"/>.</summary>
     public const string FleetRow = "fleetrow";
 

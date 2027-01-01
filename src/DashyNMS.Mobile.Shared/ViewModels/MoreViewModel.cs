@@ -74,14 +74,16 @@ public sealed partial class MoreViewModel : ViewModelBase
     private readonly INavigationService _navigation;
     private readonly IDialogService _dialogs;
     private readonly RoutingPages? _routing;
+    private readonly Unimus.UnimusSetup? _backups;
     private readonly IReadOnlyList<MoreItem> _items;
 
-    public MoreViewModel(TabPins pins, INavigationService navigation, IDialogService dialogs, RoutingPages? routing = null)
+    public MoreViewModel(TabPins pins, INavigationService navigation, IDialogService dialogs, RoutingPages? routing = null, Unimus.UnimusSetup? backups = null)
     {
         _pins = pins;
         _navigation = navigation;
         _dialogs = dialogs;
         _routing = routing;
+        _backups = backups;
         _items = AppPages.All.Select(page => new MoreItem(page)).ToList();
         Update();
     }
@@ -117,6 +119,13 @@ public sealed partial class MoreViewModel : ViewModelBase
     public async Task ShowAsync()
     {
         Update();
+        if (_backups is not null)
+        {
+            // Backups goes again if the token that was saved for it has gone (#856).
+            await _backups.EnsureConfiguredAsync();
+            Update();
+        }
+
         if (_routing is not null)
         {
             await _routing.RefreshAsync();

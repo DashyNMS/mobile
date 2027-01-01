@@ -96,6 +96,30 @@ public sealed class DemoSessionTests : IDisposable
     }
 
     [Fact]
+    public async Task Its_backups_are_the_examples_and_the_saved_token_is_left_alone()
+    {
+        var tokens = Substitute.For<IUnimusTokenProtector>();
+        using var unimus = new UnimusApi(NullLogger<UnimusApi>.Instance);
+        var setup = new DashyNMS.Mobile.Unimus.UnimusSetup(unimus, tokens, _settings, Fakes.Secrets(), TimeProvider.System, NullLogger<DashyNMS.Mobile.Unimus.UnimusSetup>.Instance);
+        var demo = new DemoSession(_state, _session, _settings, _navigation, _preferences, folder: Path.Combine(_folder, "demo"), backups: setup);
+
+        await demo.EnterAsync();
+        Assert.True(setup.IsSetUp);
+        var source = new DesktopNMS.Core.Backups.UnimusBackupSource(unimus, _settings);
+        var backups = new DashyNMS.Mobile.Backups.BackupsViewModel(_client, source, setup, _settings, _navigation, Substitute.For<IDialogService>());
+        await backups.RefreshIfStaleAsync();
+        Assert.Equal((24, null), (backups.Devices.Count, backups.ErrorMessage));
+        Assert.Equal("edge-fw-01", backups.Devices[0].Name);
+        setup.Apply("typed in the demo");
+        setup.ForgetToken();
+
+        await demo.LeaveAsync();
+        Assert.False(setup.IsSetUp);
+        Assert.False(_settings.Current.Unimus.Enabled);
+        Assert.Empty(tokens.ReceivedCalls());
+    }
+
+    [Fact]
     public async Task It_only_starts_from_signed_out()
     {
         _client.Connect(new LibreNmsConnection(new Uri("https://nms.example.net/"), "x").WithHandler(() => new DesktopNMS.Core.Demo.DemoMessageHandler(new())));

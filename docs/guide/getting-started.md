@@ -48,7 +48,7 @@ The code contains the computer's API token, so keep it out of photos and shared 
 
 - **Dashboard** is the first tab and holds the cards you choose, such as alerts, device status and pinned devices.
 - **Devices**, **Alerts** and **Health** are pinned beside it by default.
-- **More** is the last tab and lists every page under Monitor, Routing, Network, Logs, Server and App. Routing appears when LibreNMS has found BGP, OSPF or VRFs on your network.
+- **More** is the last tab and lists every page under Monitor, Routing, Network, Logs, Server and App. Routing appears when LibreNMS has found BGP, OSPF or VRFs on your network, and **Backups** when you've [connected Unimus](how-to/integrations.md#connect-unimus).
 
 ![More tab with a tile and a pin for each page](images/more.png)
 

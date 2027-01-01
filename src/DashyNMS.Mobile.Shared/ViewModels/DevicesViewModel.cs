@@ -934,7 +934,7 @@ public sealed partial class DevicesViewModel : ViewModelBase, IRefreshable
     /// Refills a facet's choices ("Router (12)"), most common first, keeping
     /// the current choice if it's still there.
     /// </summary>
-    private static void RebuildFacet(
+    internal static void RebuildFacet(
         BulkObservableCollection<FacetOption> options,
         FacetOption all,
         IEnumerable<string?> values,
@@ -962,7 +962,7 @@ public sealed partial class DevicesViewModel : ViewModelBase, IRefreshable
     private static string TypeLabel(string type) =>
         string.IsNullOrWhiteSpace(type) ? "Unspecified" : char.ToUpperInvariant(type[0]) + type[1..];
 
-    private static string Blank(string value) => string.IsNullOrWhiteSpace(value) ? "Unspecified" : value;
+    internal static string Blank(string value) => string.IsNullOrWhiteSpace(value) ? "Unspecified" : value;
 
     private static string Plural(int count) => count == 1 ? "device" : "devices";
 }

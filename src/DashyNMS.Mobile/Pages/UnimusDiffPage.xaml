@@ -4,6 +4,7 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:controls="clr-namespace:DashyNMS.Mobile.Controls"
+    xmlns:views="clr-namespace:DashyNMS.Mobile.Views"
     xmlns:unimus="clr-namespace:DashyNMS.Mobile.Unimus;assembly=DashyNMS.Mobile.Shared"
     x:DataType="unimus:UnimusDiffViewModel"
     SafeAreaEdges="Container" Title="Changes">
@@ -48,31 +49,7 @@
                     </CollectionView.EmptyView>
                     <CollectionView.ItemTemplate>
                         <DataTemplate x:DataType="unimus:UnimusDiffItem">
-                            <VerticalStackLayout Spacing="0">
-                                <Grid Padding="8,2" ColumnDefinitions="Auto,Auto,*" ColumnSpacing="8" IsVisible="{Binding IsContent}"
-                                      SemanticProperties.Description="{Binding ContentDescription}">
-                                    <Grid.Triggers>
-                                        <DataTrigger TargetType="Grid" Binding="{Binding IsAdded}" Value="True">
-                                            <Setter Property="BackgroundColor" Value="{StaticResource OkTint}" />
-                                        </DataTrigger>
-                                        <DataTrigger TargetType="Grid" Binding="{Binding IsRemoved}" Value="True">
-                                            <Setter Property="BackgroundColor" Value="{StaticResource CriticalTint}" />
-                                        </DataTrigger>
-                                    </Grid.Triggers>
-                                    <Label Text="{Binding NumberText}" FontFamily="Mono" FontSize="12" AutomationProperties.ExcludedWithChildren="True"
-                                           TextColor="{AppThemeBinding Light={StaticResource TextSecondaryLight}, Dark={StaticResource Gray100}}" />
-                                    <Label Grid.Column="1" Text="{Binding Prefix}" FontFamily="Mono" FontSize="14" AutomationProperties.ExcludedWithChildren="True"
-                                           TextColor="{AppThemeBinding Light={StaticResource TextSecondaryLight}, Dark={StaticResource Gray100}}" />
-                                    <Label Grid.Column="2" Text="{Binding Text}" FontFamily="Mono" FontSize="14" LineBreakMode="CharacterWrap"
-                                           AutomationProperties.ExcludedWithChildren="True"
-                                           TextColor="{AppThemeBinding Light={StaticResource TextSecondaryLight}, Dark={StaticResource Gray100}}" />
-                                </Grid>
-                                <Label Text="{Binding HiddenText}" Style="{StaticResource Caption}" IsVisible="{Binding IsHidden}" AutomationProperties.ExcludedWithChildren="True" />
-                                <Button Text="Show context" Style="{StaticResource SecondaryButton}" IsVisible="{Binding IsHidden}" MinimumHeightRequest="44"
-                                        SemanticProperties.Description="{Binding ContextActionDescription}"
-                                        Command="{Binding ExpandCommand, Source={RelativeSource AncestorType={x:Type unimus:UnimusDiffViewModel}}, x:DataType=unimus:UnimusDiffViewModel}"
-                                        CommandParameter="{Binding .}" />
-                            </VerticalStackLayout>
+                            <views:DiffLineView ExpandCommand="{Binding ExpandCommand, Source={RelativeSource AncestorType={x:Type unimus:UnimusDiffViewModel}}, x:DataType=unimus:UnimusDiffViewModel}" />
                         </DataTemplate>
                     </CollectionView.ItemTemplate>
                     <CollectionView.Footer>

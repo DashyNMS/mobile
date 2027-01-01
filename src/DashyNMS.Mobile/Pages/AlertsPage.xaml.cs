@@ -28,12 +28,6 @@ public partial class AlertsPage : ContentPage, IQueryAttributable, IDetailHost, 
 	/// <summary>How long the search box takes to slide in or out.</summary>
 	private const uint SearchSlide = 220;
 
-	/// <summary>How long the bulk bar takes to slide.</summary>
-	private const uint CardMotion = 250;
-
-	/// <summary>How far the list fades back behind the Status sheet.</summary>
-	private const double DimmedTo = 0.7;
-
 	private readonly AlertsViewModel _viewModel;
 	private readonly ShortcutReturn _shortcut = new();
 	private bool _isStatusSheetOpen;
@@ -105,7 +99,7 @@ public partial class AlertsPage : ContentPage, IQueryAttributable, IDetailHost, 
 		{
 			if (e.PropertyName == nameof(BulkSelection.IsSelecting))
 			{
-				Dispatcher.Dispatch(() => SlideCard(Bulk, _viewModel.Selection.IsSelecting, PlaceControls));
+				Dispatcher.Dispatch(() => FootCards.Slide(Bulk, _viewModel.Selection.IsSelecting, PlaceControls));
 			}
 		};
 
@@ -238,7 +232,7 @@ public partial class AlertsPage : ContentPage, IQueryAttributable, IDetailHost, 
 		Bulk.IsVisible = _viewModel.Selection.IsSelecting;
 		StatusSheet.IsVisible = _isStatusSheetOpen;
 		Dim.IsVisible = _isStatusSheetOpen;
-		Dim.Opacity = _isStatusSheetOpen ? DimmedTo : 0;
+		Dim.Opacity = _isStatusSheetOpen ? FootCards.DimmedTo : 0;
 		PlaceControls();
 		_viewModel.RefreshCommand.Execute(null);
 	}
@@ -364,76 +358,6 @@ public partial class AlertsPage : ContentPage, IQueryAttributable, IDetailHost, 
 	}
 
 	/// <summary>
-	/// Slides <paramref name="card"/> (the bulk bar) up from the foot of the
-	/// screen, or back down out of sight - then <paramref name="then"/>. At
-	/// once with Reduce Motion.
-	/// </summary>
-	private void SlideCard(View card, bool show, Action? then = null)
-	{
-		const string name = "CardSlide";
-		double Travel() => (card.Height > 0 ? card.Height : 240) + card.Margin.Bottom + 8;
-
-		// Already up, or already gone: nothing to move.
-		if (show == card.IsVisible && !card.AnimationIsRunning(name) && card.TranslationY == 0)
-		{
-			then?.Invoke();
-			return;
-		}
-
-		card.AbortAnimation(name);
-		if (ReducedMotion.IsOn || (!show && !card.IsVisible))
-		{
-			card.IsVisible = show;
-			card.TranslationY = 0;
-			card.Opacity = 1;
-			then?.Invoke();
-			return;
-		}
-
-		if (show && !card.IsVisible)
-		{
-			// Out of sight before it shows, or it flashes in place first.
-			card.Opacity = 0;
-			card.TranslationY = Travel();
-			card.IsVisible = true;
-		}
-
-		// Once laid out, so it knows how far it has to come.
-		Dispatcher.Dispatch(() =>
-		{
-			var fromY = show && card.Opacity == 0 ? Travel() : card.TranslationY;
-			var fromOpacity = card.Opacity;
-			var toY = show ? 0 : Travel();
-			var toOpacity = show ? 1.0 : 0;
-			card.Animate(
-				name,
-				v =>
-				{
-					card.TranslationY = fromY + ((toY - fromY) * v);
-					card.Opacity = fromOpacity + ((toOpacity - fromOpacity) * v);
-				},
-				length: CardMotion,
-				easing: show ? Easing.CubicOut : Easing.CubicIn,
-				finished: (_, cancelled) =>
-				{
-					if (cancelled)
-					{
-						return;
-					}
-
-					if (!show)
-					{
-						card.IsVisible = false;
-						card.TranslationY = 0;
-						card.Opacity = 1;
-					}
-
-					then?.Invoke();
-				});
-		});
-	}
-
-	/// <summary>
 	/// Keeps the header, the search box, the chips' ends, the list and the
 	/// bulk bar clear of the camera and the tab bar while the list runs on
 	/// underneath a bottom one. The chips' strip itself reaches the screen's
@@ -547,42 +471,9 @@ public partial class AlertsPage : ContentPage, IQueryAttributable, IDetailHost, 
 
 		Dispatcher.Dispatch(() =>
 		{
-			SlideCard(StatusSheet, _isStatusSheetOpen);
-			FadeDim(_isStatusSheetOpen);
+			FootCards.Slide(StatusSheet, _isStatusSheetOpen);
+			FootCards.Dim(Dim, _isStatusSheetOpen);
 		});
-	}
-
-	private void FadeDim(bool dim)
-	{
-		const string name = "ListDim";
-		Dim.AbortAnimation(name);
-		var from = Dim.IsVisible ? Dim.Opacity : 0;
-		var to = dim ? DimmedTo : 0;
-		if (dim)
-		{
-			Dim.Opacity = from;
-			Dim.IsVisible = true;
-		}
-
-		if (ReducedMotion.IsOn || from == to)
-		{
-			Dim.Opacity = to;
-			Dim.IsVisible = dim;
-			return;
-		}
-
-		Dim.Animate(
-			name,
-			v => Dim.Opacity = from + ((to - from) * v),
-			length: CardMotion,
-			easing: Easing.CubicInOut,
-			finished: (_, cancelled) =>
-			{
-				if (!cancelled && !dim)
-				{
-					Dim.IsVisible = false;
-				}
-			});
 	}
 
 	private bool IsUserDragging()

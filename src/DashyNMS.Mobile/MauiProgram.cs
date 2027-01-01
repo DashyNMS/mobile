@@ -194,6 +194,10 @@ public static class MauiProgram
 		builder.Services.AddTransient<PollersPage>();
 		builder.Services.AddTransient<DevicePollingPage>();
 		builder.Services.AddTransient<FleetRowPage>();
+		builder.Services.AddTransient<BackupsPage>();
+		builder.Services.AddTransient<BackupDevicePage>();
+		builder.Services.AddTransient<BackupComparePage>();
+		builder.Services.AddTransient<BackupPickerPage>();
 		builder.Services.AddTransient<VulnerabilitiesPage>();
 		builder.Services.AddTransient<VulnerabilityDetailPage>();
 		builder.Services.AddTransient<DeviceVulnerabilitiesPage>();

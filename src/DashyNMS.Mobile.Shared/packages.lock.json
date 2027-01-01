@@ -10,9 +10,9 @@
       },
       "DashyNMS.Agent.Shared": {
         "type": "Direct",
-        "requested": "[2.2.0-edge.39, )",
-        "resolved": "2.2.0-edge.39",
-        "contentHash": "bUj1UcjMqEBQit9MUffYHkHhGtZXI+xk4dM41xaRZqLnXMHTi9kRE9C8xbOORqbYrwxImKOpfY0Ga9M3RYwLdg==",
+        "requested": "[2.2.0-edge.42, )",
+        "resolved": "2.2.0-edge.42",
+        "contentHash": "HssZXIcuF/w8HmXNZGsxvJWNLN3XblVbkgmp2wdR8svN4hZmWMk3acT5S4GEaLumb+thwFI9amJDZ4HFsCKihg==",
         "dependencies": {
           "DashyNMS.Core": "2.2.0-edge.50"
         }

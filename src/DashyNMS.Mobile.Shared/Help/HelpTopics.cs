@@ -42,6 +42,7 @@ public static class HelpTopics
         AppPage.Ports => new("Check-ports-and-graphs", "check-every-port"),
         AppPage.Wireless => new("Use-maps-neighbours-and-health-readings", "check-wireless"),
         AppPage.Bgp or AppPage.Ospf or AppPage.Vrfs => new("Use-maps-neighbours-and-health-readings", "check-routing"),
+        AppPage.Backups => new("Check-and-compare-configuration-backups"),
         AppPage.Logs => new("Read-logs"),
         AppPage.Graylog => new("Read-logs", "graylog-messages"),
         AppPage.Pollers => new("Check-that-polling-is-keeping-up", "see-whether-your-pollers-are-reporting"),

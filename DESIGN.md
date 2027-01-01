@@ -773,7 +773,7 @@ Pages that use a bespoke top bar (`DashboardPage`, `CustomiseDashboardPage`, `In
 
 ### Pushed document list
 
-- Used by `UnimusBackupsPage`, `UnimusBackupPage` and `UnimusDiffPage` through `PushedListLayout`. (`LicencesPage` uses a `ScrollView` with `BindableLayout` and applies the same full-height, foot-fade and footer contract directly in page code.)
+- Used by `UnimusBackupsPage`, `UnimusBackupPage`, `UnimusDiffPage`, `BackupComparePage` and `BackupPickerPage` through `PushedListLayout`. (`LicencesPage` uses a `ScrollView` with `BindableLayout` and applies the same full-height, foot-fade and footer contract directly in page code.)
 - Run the list or document viewport to the screen base with an `OpenListCard`, a 20pt top fade spacer, a foot fade when bottom chrome covers the foot, and `24pt + obstruction` footer clearance measured in the host's coordinates.
 - Render configuration contents and diffs in `Mono` (11 to 12pt with line numbers) without truncating lines horizontally when wrapping is appropriate.
 
