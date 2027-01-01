@@ -29,7 +29,7 @@ A device's details also have **Backup history**, with every backup to read, sear
 
 ## Compare devices
 
-1. Choose the tick, or press and hold a device. The tick is beside the title or in the row of buttons near the bottom or side of the screen, depending on your device.
+1. Choose the tick, or press and hold a device. The tick is beside the title or in the row of buttons near the bottom or side of the screen, depending on your device. On a small screen turned sideways, it can be under **•••** as **Select devices**.
 2. Tick the devices you want, then choose **Compare**.
 
 ![Comparing three switches against core-sw-01](../images/backup-compare.png)
