@@ -6,13 +6,16 @@ using DashyNMS.Mobile.Controls;
 namespace DashyNMS.Mobile.Pages;
 
 /// <summary>
-/// Shown via <see cref="Routes.AlertRule"/>: one alert rule, read-only (#22).
+/// Shown via <see cref="Routes.AlertRule"/>: one alert rule (#22, #844).
 /// The rule itself is <see cref="AlertRuleView"/>, which the Alert rules list
 /// also shows beside itself on a larger screen (#88, #122).
 /// </summary>
 public sealed class AlertRulePage : ContentPage, IQueryAttributable, IActivePage
 {
 	private readonly AlertRuleView _view;
+#if IOS
+    private bool _canEdit;
+#endif
     private IDisposable? _edges;
 
 	public AlertRulePage(AlertRuleViewModel viewModel)
@@ -23,12 +26,22 @@ public sealed class AlertRulePage : ContentPage, IQueryAttributable, IActivePage
         SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.None, SafeAreaRegions.Container, SafeAreaRegions.None, SafeAreaRegions.None);
 #endif
 		Content = _view = new AlertRuleView(viewModel);
+#if IOS
+        viewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(AlertRuleViewModel.CanEdit) && _edges is not null && viewModel.CanEdit != _canEdit)
+            {
+                Dispatcher.Dispatch(ShowGlass);
+            }
+        };
+#endif
 	}
 
 	protected override void OnAppearing()
 	{
 		base.OnAppearing();
         Activate();
+        _ = _view.ViewModel.ShowAsync();
 	}
 
     public void Activate()
@@ -37,9 +50,7 @@ public sealed class AlertRulePage : ContentPage, IQueryAttributable, IActivePage
         _edges ??= CoveredEdges.Watch(this, PlaceControls);
 #if IOS
         _view.Bar.IsVisible = !TabBarButtons.IsAvailable;
-        TabBarButtons.Show(this, null, string.Empty,
-            [new("chevron.backward", "Back to " + BackBar.PreviousTitle(this),
-                () => _ = Shell.Current.GoToAsync(".."), IsBack: true)]);
+        ShowGlass();
         TabBarButtons.Moved -= OnGlassMoved;
         TabBarButtons.Moved += OnGlassMoved;
 #endif
@@ -48,6 +59,7 @@ public sealed class AlertRulePage : ContentPage, IQueryAttributable, IActivePage
 
     protected override void OnDisappearing()
     {
+        _view.ViewModel.IsShowing = false;
         base.OnDisappearing();
         _edges?.Dispose();
         _edges = null;
@@ -59,6 +71,21 @@ public sealed class AlertRulePage : ContentPage, IQueryAttributable, IActivePage
 
     private void PlaceControls() => _view.PlaceContent(CoveredEdges.ForScrolling(this));
 #if IOS
+    private void ShowGlass()
+    {
+        if (_edges is null || !ActivePage.IsCurrent(this))
+        {
+            return;
+        }
+
+        _canEdit = _view.ViewModel.CanEdit;
+        TabBarButtons.Show(this, null, string.Empty,
+        [
+            new("chevron.backward", "Back to " + BackBar.PreviousTitle(this), () => _ = Shell.Current.GoToAsync(".."), IsBack: true),
+            new("pencil", "Edit rule", () => _view.ViewModel.EditCommand.Execute(null), IsEnabled: _canEdit),
+        ]);
+    }
+
     private void OnGlassMoved(object? sender, EventArgs e) => Dispatcher.Dispatch(PlaceControls);
 #endif
 

@@ -16,7 +16,17 @@ public partial class AlertRuleView : ContentView
         BindingContext = ViewModel = viewModel;
         UndoOverlay.SizeChanged += (_, _) => PlaceOverlay();
         UndoOverlay.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(IsVisible)) PlaceOverlay(); };
+        viewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(AlertRuleViewModel.ChangeError) && viewModel.ChangeError is { Length: > 0 } problem)
+            {
+                // Delete is at the foot of the page, out of sight of the reason.
+                _ = Scroller.ScrollToAsync(0, 0, false);
+                SemanticScreenReader.Default.Announce(problem);
+            }
+        };
 #if IOS
+        EditRow.IsVisible = !TabBarButtons.IsAvailable; // the page or the list beside it has Edit in its glass
         Scroller.HandlerChanged += (_, _) => StopInsets();
         Scroller.Loaded += (_, _) => StopInsets();
 #endif

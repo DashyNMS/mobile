@@ -206,6 +206,12 @@ public static class MauiProgram
 		builder.Services.AddTransient<AlertRulesPage>();
 		builder.Services.AddTransient<AlertRulePage>();
 		builder.Services.AddTransient<AlertTemplatePage>();
+		builder.Services.AddTransient<AlertTemplatesPage>();
+		builder.Services.AddTransient<RuleEditorPage>();
+		builder.Services.AddTransient<RuleConditionPage>();
+		builder.Services.AddTransient<RuleFieldPage>();
+		builder.Services.AddTransient<ChecklistPage>();
+		builder.Services.AddTransient<TemplateEditorPage>();
 		builder.Services.AddTransient<ThresholdsPage>();
 		builder.Services.AddTransient<LicencesPage>();
 		builder.Services.AddTransient<HelpPage>();

@@ -140,6 +140,15 @@ public static class ServiceCollectionExtensions
         services.AddTransient<Rules.AlertRulesViewModel>();
         services.AddTransient<Rules.AlertRuleViewModel>();
         services.AddTransient<Rules.AlertTemplateViewModel>();
+
+        // One, so a page beneath an editor knows something was saved.
+        services.AddSingleton<Rules.RuleStore>();
+        services.AddTransient<Rules.AlertTemplatesViewModel>();
+        services.AddTransient<Rules.RuleEditorViewModel>();
+        services.AddTransient<Rules.RuleConditionViewModel>();
+        services.AddTransient<Rules.RuleFieldViewModel>();
+        services.AddTransient<Rules.ChecklistViewModel>();
+        services.AddTransient<Rules.TemplateEditorViewModel>();
         services.AddTransient<ThresholdsViewModel>();
         services.AddTransient<Dashboard.CustomiseDashboardViewModel>();
 

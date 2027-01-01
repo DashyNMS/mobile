@@ -10,7 +10,7 @@
     controls:AskIntelligence.Enabled="True"
     x:DataType="rules:AlertRuleViewModel">
 
-    <!-- One rule, read-only (#22), laid out as an alert's page (#122): a header card with the
+    <!-- One rule (#22), laid out as an alert's page (#122): a header card with the
          severity, name, where it applies and the condition; its settings in one card of rows;
          then what it has alerting, its notes and procedure. -->
     <!-- The busy card while it loads, or after a pull; no platform spinner (#111, #123). -->
@@ -60,6 +60,30 @@
                         </VerticalStackLayout>
                     </Border>
 
+                    <!-- ==================== Changing it (#844) ==================== -->
+                    <Border Style="{StaticResource ListCard}" IsVisible="{Binding HasLoaded}">
+                        <VerticalStackLayout>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="14,8" MinimumHeightRequest="56">
+                                <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                    <Label Text="Enabled" />
+                                    <Label Style="{StaticResource Caption}" Text="{Binding SwitchNote}" LineBreakMode="WordWrap" />
+                                </VerticalStackLayout>
+                                <Switch Grid.Column="1" IsToggled="{Binding IsRuleEnabled}" IsEnabled="{Binding CanSwitch}" VerticalOptions="Center"
+                                        SemanticProperties.Description="Enabled" SemanticProperties.Hint="{Binding SwitchNote}" />
+                            </Grid>
+                            <!-- Where there's no glass by the tab bar to hold it. -->
+                            <VerticalStackLayout x:Name="EditRow">
+                                <BoxView Style="{StaticResource Divider}" />
+                                <Button Style="{StaticResource LinkButton}" Text="Edit rule" MinimumHeightRequest="48" HorizontalOptions="Start" Margin="6,0" Command="{Binding EditCommand}" />
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border Style="{StaticResource Card}" BackgroundColor="{StaticResource WarningTint}" Stroke="{StaticResource WarningStroke}" IsVisible="{Binding IsMuted}">
+                        <Label Text="Any change here turns off this rule's old Mute alerts setting, because LibreNMS's API can't keep it. The rule will send notifications again." FontSize="13" LineBreakMode="WordWrap"
+                               TextColor="{AppThemeBinding Light={StaticResource WarningTextLight}, Dark={StaticResource WarningTextDark}}" />
+                    </Border>
+                    <Label Style="{StaticResource Error}" Margin="4,0" Text="{Binding ChangeError}" IsVisible="{Binding HasChangeError}" LineBreakMode="WordWrap" />
+
                     <!-- ==================== How it notifies ==================== -->
                     <Border Style="{StaticResource ListCard}" IsVisible="{Binding HasLoaded}">
                         <VerticalStackLayout>
@@ -98,7 +122,7 @@
                                 <Border StrokeThickness="0" BackgroundColor="Transparent" MinimumHeightRequest="44"
                                         IsVisible="{Binding HasTemplate}" AutomationProperties.IsInAccessibleTree="True"
                                         SemanticProperties.Description="{Binding TemplateName, StringFormat='Open template {0}'}"
-                                        SemanticProperties.Hint="Opens the read-only template">
+                                        SemanticProperties.Hint="Opens the template">
                                     <Border.GestureRecognizers>
                                         <TapGestureRecognizer Command="{Binding OpenTemplateCommand}" />
                                     </Border.GestureRecognizers>
@@ -147,6 +171,11 @@
                     <Border Style="{StaticResource Card}" Padding="16,14" IsVisible="{Binding HasProcedure}">
                         <Label Text="{Binding Procedure}" FontSize="14" />
                     </Border>
+
+                    <VerticalStackLayout Spacing="6" Margin="0,12,0,0" IsVisible="{Binding HasLoaded}">
+                        <Button Style="{StaticResource DangerButton}" Text="Delete rule" Command="{Binding DeleteCommand}" />
+                        <Label Style="{StaticResource Caption}" Margin="4,0" Text="{Binding DeleteRefusedText}" IsVisible="{Binding HasDeleteRefusedText}" LineBreakMode="WordWrap" />
+                    </VerticalStackLayout>
 
                 </VerticalStackLayout>
             </Grid>

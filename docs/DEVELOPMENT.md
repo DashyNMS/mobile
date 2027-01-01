@@ -181,9 +181,17 @@ rather than rewritten.
   `CorePolling` applies them to each sensor list in the foreground only, so a
   background check never asks GitHub for an OS's definitions.
 
-Read-only alert rule details show per-entity notification settings and the maximum
+Alert rule details show per-entity notification settings and the maximum
 entity limit (including inherited limits). Conditions using device columns removed
 in LibreNMS 26.10 include compatibility advice, including before a server upgrade.
+
+`RuleStore` makes every alert rule and template write (#844, #845). LibreNMS
+replaces the whole rule or template on a save, so it reads it again first and
+stops when it isn't what the editor was opened on. Its count of writes tells a
+page left open beneath an editor to read again. The editors never send delay,
+interval or repeat count: LibreNMS answers those by replacing the rule's
+operation with one that notifies the default transports. `AlertTemplatePreview`
+is a copy of desktop's, because it lives in that app rather than Core.
 
 ## Alert notifications
 
@@ -855,7 +863,7 @@ stands. ✅ done, 🟡 partly, ⬜ not yet, ➖ not planned for a phone.
 | Alerts list | Severity/state filters, search, CSV export | ✅ Same filters (remembered between launches), search, CSV export through the share sheet |
 | Alert detail: fault details, rule, history | ✅ | ✅ On its own page, from any alert or notification |
 | Acknowledge / unacknowledge | ✅ | ✅ |
-| Alert rules and templates | Full editor | ⬜ View only, maybe; editing is a desktop job |
+| Alert rules and templates | Full editor | ✅ Create, edit, turn on or off and delete rules (#844); create and edit templates with a preview (#845) |
 | Devices list | Sortable grid, column picker, state chips, Type/Location/Group filters, search | ✅ State chips (incl. maintenance), Type/Location/Group filters (one choice each), search, seven sorts |
 | Pinned and recently viewed devices | ✅ | ✅ On Devices and the dashboard (pin by swiping or from Device View) |
 | Bulk actions, add device | ✅ | ➖ Maybe add device later |
@@ -883,10 +891,9 @@ Ordered by how much each adds on a phone, not by desktop's order.
 
 What's left is the less everyday:
 
-1. **Rules and templates**, read-only.
-2. **Instant alerts**: a push from the server side, so alerts don't wait for
+1. **Instant alerts**: a push from the server side, so alerts don't wait for
    the next background check.
-3. **Store builds**: Play internal testing (TestFlight is in place, see
+2. **Store builds**: Play internal testing (TestFlight is in place, see
    above).
 
 ## Intelligence on the phone

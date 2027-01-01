@@ -4,7 +4,8 @@ Some tasks need [DashyNMS on a computer](https://github.com/DashyNMS/desktop/wik
 
 | Task | On Mobile 2.1 |
 | --- | --- |
-| Edit alert rules and templates | Read only |
+| Alert rule delays, repeats and operations, and muting a rule | Not available. You can [create and change rules](../how-to/alerts.md#create-or-change-a-rule). |
+| Delete an alert template | Not available |
 | Add, edit or delete a device | Not available |
 | Custom maps | Not available |
 | Dependency map and suggested parents | Not available. You can [see and change what one device depends on](../how-to/devices.md#see-and-change-what-a-device-depends-on). |
