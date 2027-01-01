@@ -16,6 +16,9 @@ public sealed record BackupCompareRequest(IReadOnlyList<BackupDevice> Devices, B
 
     /// <summary>How many more were chosen, but have no backup.</summary>
     public int LeftOut { get; init; }
+
+    /// <summary>Which backup server the devices' ids belong to, as the list beneath can be read from another by the time they're compared.</summary>
+    public int Revision { get; init; } = List.BackupsRevision;
 }
 
 /// <summary>
@@ -135,7 +138,7 @@ public sealed partial class BackupCompareViewModel : ViewModelBase
         Close();
         _open = new CancellationTokenSource();
         _request = request;
-        _revision = request.List.BackupsRevision;
+        _revision = request.Revision;
         Reference = null;
         Selected = null;
         Others.Clear();
@@ -345,7 +348,7 @@ public sealed partial class BackupCompareViewModel : ViewModelBase
         try
         {
             // Another version may have been chosen while this one waited.
-            if (!side.IsCurrent(attempt))
+            if (open.IsCancellationRequested || !side.IsCurrent(attempt))
             {
                 return;
             }

@@ -115,7 +115,14 @@ public sealed partial class BackupDeviceViewModel(INavigationService navigation)
         list.ForgetOthers();
         list.Reloaded += OnReloaded;
         list.PropertyChanged += OnListChanged;
-        Device = Device is { } device ? list.Find(device.DeviceId) : null;
+        var device = Device is { } shown ? list.Find(shown.DeviceId) : null;
+        if (device != Device && Notice?.UntilRefreshed == true)
+        {
+            // Read again while this page was covered.
+            Notice = null;
+        }
+
+        Device = device;
         OnPropertyChanged(nameof(BackUpText));
         BackUpCommand.NotifyCanExecuteChanged();
     }
@@ -156,10 +163,11 @@ public sealed partial class BackupDeviceViewModel(INavigationService navigation)
             return Task.CompletedTask;
         }
 
+        var revision = list.BackupsRevision;
         return navigation.GoToAsync(Routes.BackupPicker, Parameter(BackupChoices.OfDevices(
             $"Compare with {device.Name}",
             list.Comparable().Where(d => d.DeviceId != device.DeviceId),
-            other => navigation.GoToAsync(Routes.BackupCompare, Parameter(new BackupCompareRequest([device, other], list))))));
+            other => navigation.GoToAsync(Routes.BackupCompare, Parameter(new BackupCompareRequest([device, other], list) { Revision = revision })))));
     }
 
     [RelayCommand]

@@ -432,6 +432,16 @@ public sealed class BackupsTests
 
         detail.Return();
         Assert.Equal("OK", detail.Device!.StateText);
+
+        // What a start said is answered by a refresh, even one made while the page was covered.
+        await detail.BackUpCommand.ExecuteAsync(null);
+        detail.Leave();
+        detail.Return();
+        Assert.NotNull(detail.Notice);
+        detail.Leave();
+        await page.RefreshCommand.ExecuteAsync(null);
+        detail.Return();
+        Assert.Null(detail.Notice);
     }
 
     [Fact]
@@ -453,10 +463,11 @@ public sealed class BackupsTests
     [Fact]
     public async Task A_change_isnt_read_from_a_server_set_up_since()
     {
-        var (_, detail) = await Detail(1);
+        var (page, detail) = await Detail(1);
+        await detail.SeeChangeCommand.ExecuteAsync(null);
         _setup.Apply(null);
         _api.IsConfigured.Returns(true);
-        await detail.SeeChangeCommand.ExecuteAsync(null);
+        await page.RefreshCommand.ExecuteAsync(null);
 
         var compare = await Load(Opened<BackupCompareRequest>(Routes.BackupCompare));
 
