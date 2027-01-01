@@ -150,9 +150,9 @@ public sealed class DeviceSectionCardTests
         Assert.Equal(RowStatus.Ok, vm.AlertsTileStatus);
         Assert.Contains(vm.Properties, p => p is { Key: "IP address", Value: "192.0.2.1" });
 
-        // Ping and active alerts lead the one card grid, then the sections (#69).
-        Assert.Equal([DeviceOverviewCard.Ping, DeviceOverviewCard.Alerts], vm.GridCards.Take(2));
-        Assert.Equal(vm.SectionCards, vm.GridCards.Skip(2));
+        // Ping, active alerts and dependencies lead the one card grid, then the sections (#69, #841).
+        Assert.Equal([DeviceOverviewCard.Ping, DeviceOverviewCard.Alerts, vm.Dependencies], vm.GridCards.Take(3));
+        Assert.Equal(vm.SectionCards, vm.GridCards.Skip(3));
     }
 
     [Fact]

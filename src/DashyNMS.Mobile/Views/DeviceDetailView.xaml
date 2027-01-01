@@ -13,6 +13,7 @@
     xmlns:shapes="clr-namespace:Microsoft.Maui.Controls.Shapes;assembly=Microsoft.Maui.Controls"
     xmlns:vm="clr-namespace:DashyNMS.Mobile.ViewModels;assembly=DashyNMS.Mobile.Shared"
     xmlns:sections="clr-namespace:DashyNMS.Mobile.DeviceSections;assembly=DashyNMS.Mobile.Shared"
+    xmlns:deps="clr-namespace:DashyNMS.Mobile.Dependencies;assembly=DashyNMS.Mobile.Shared"
     xmlns:pages="clr-namespace:DashyNMS.Mobile.Pages"
     controls:AskIntelligence.Enabled="True"
     x:DataType="vm:DeviceDetailViewModel">
@@ -90,6 +91,11 @@
                     </ContentView>
                 </DataTemplate>
             </pages:DeviceCardTemplateSelector.Alerts>
+            <pages:DeviceCardTemplateSelector.Dependencies>
+                <DataTemplate x:DataType="deps:DependencyCardViewModel">
+                    <views:DependencyCard IsVisible="{Binding IsVisible}" />
+                </DataTemplate>
+            </pages:DeviceCardTemplateSelector.Dependencies>
             <pages:DeviceCardTemplateSelector.Section>
                 <DataTemplate x:DataType="sections:DeviceSectionCard">
                     <Border Style="{StaticResource Card}">

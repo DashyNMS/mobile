@@ -75,6 +75,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<DeviceBookmarks>();
         services.AddSingleton<MaintenanceScan>();
         services.AddSingleton<DeviceSections.DeviceRediscoveries>();
+        services.AddSingleton<Dependencies.DeviceParents>();
 
         // On the backup address, and the way back (#114) - the dashboard's pill and Settings' Server card.
         services.AddSingleton<BackupAddressStatus>();
@@ -187,6 +188,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<Intelligence.IntelligenceAnswerActions>();
         services.AddSingleton<Intelligence.IntelligenceAnswerReporter>();
         services.AddTransient<MaintenanceViewModel>();
+        services.AddTransient<Dependencies.EditParentsViewModel>();
 
         // Graylog: independent of the LibreNMS sign-in, as on desktop - see GraylogSetup.
         services.AddSingleton<GraylogApi>();

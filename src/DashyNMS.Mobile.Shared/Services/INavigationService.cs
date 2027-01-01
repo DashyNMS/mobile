@@ -265,6 +265,9 @@ public static class Routes
 
     public const string Maintenance = "maintenance";
 
+    /// <summary>What a device depends on (#841), with <see cref="DeviceIdParameter"/> and <see cref="DeviceNameParameter"/>.</summary>
+    public const string EditParents = "editparents";
+
     /// <summary>One alert - with <see cref="AlertKeyParameter"/>, and <see cref="DeviceIdParameter"/> when known.</summary>
     public const string AlertDetail = "alert";
 

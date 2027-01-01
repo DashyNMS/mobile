@@ -31,7 +31,7 @@ Tap a device to open it. Its page starts with:
 
 ![Device detail page for core-sw-01 showing actions and status tiles](../images/device-detail.png)
 
-The cards below cover ping response, alerts, availability, resources (CPU, memory, storage and switch PoE budgets when reported by sensors), sensors, connections and the busiest ports. Tap a card for its full page. Depending on the device, there are also pages for:
+The cards below cover ping response, alerts, [dependencies](#see-and-change-what-a-device-depends-on), availability, resources (CPU, memory, storage and switch PoE budgets when reported by sensors), sensors, connections and the busiest ports. Tap a card for its full page. Depending on the device, there are also pages for:
 
 - [ports and graphs](ports-and-graphs.md);
 - transceivers (on LibreNMS 26.12 and later), with pluggable module details, link state, lane-by-lane DDM optical readings, graph links and CSV export;
@@ -41,6 +41,24 @@ The cards below cover ping response, alerts, availability, resources (CPU, memor
 - the event log, [Graylog](integrations.md) and [config backups](integrations.md#read-and-compare-config-backups).
 
 Pages a device has no data for are hidden. If your account does not have permission to read one, its card says so rather than showing it as empty.
+
+## See and change what a device depends on
+
+A device's **Dependencies** card shows the devices it depends on (its parents) above it and the devices that depend on it below. Tap one to open its page. When a device is down, the card says how many devices sit behind it, including those behind other devices. With more than six devices below, the card shows six, starting with any that are down, and **Show all** opens the full list in Devices.
+
+![Dependencies card for bristol-rtr-01, which is down with one device behind it](../images/device-dependencies.png)
+
+To change the parents:
+
+1. Tap **Edit** on the card.
+2. Tick each device this one depends on, and untick any it doesn't. Search by name, address or location to find one.
+3. Tap **Save**. Nothing changes until you do, and going back discards your changes.
+
+LibreNMS holds back a device's alerts while all of its parents are down, so an outage alerts you about the device that failed rather than everything behind it.
+
+A device that already depends on this one can't be ticked, because that would make a loop. If your account isn't allowed to edit devices, **Edit** is turned off once LibreNMS has refused a change, and the card says why.
+
+The dependency map and suggested parents are in DashyNMS on a computer.
 
 ## Search within a page
 

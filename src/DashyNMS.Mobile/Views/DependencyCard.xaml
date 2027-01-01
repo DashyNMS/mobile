@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+    What a device depends on above it and what depends on it below, as
+    desktop's card of the same name (#841). Each box opens that device.
+-->
+<ContentView
+    x:Class="DashyNMS.Mobile.Views.DependencyCard"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:DashyNMS.Mobile.Controls"
+    xmlns:shapes="clr-namespace:Microsoft.Maui.Controls.Shapes;assembly=Microsoft.Maui.Controls"
+    xmlns:deps="clr-namespace:DashyNMS.Mobile.Dependencies;assembly=DashyNMS.Mobile.Shared"
+    x:DataType="deps:DependencyCardViewModel">
+
+    <ContentView.Resources>
+        <Style x:Key="Connector" TargetType="BoxView">
+            <Setter Property="WidthRequest" Value="2" />
+            <Setter Property="HeightRequest" Value="16" />
+            <Setter Property="HorizontalOptions" Value="Center" />
+            <Setter Property="Color" Value="{AppThemeBinding Light={StaticResource TextFaintLight}, Dark={StaticResource TextFaintDark}}" />
+            <Setter Property="AutomationProperties.IsInAccessibleTree" Value="False" />
+        </Style>
+        <DataTemplate x:Key="Node" x:DataType="deps:DependencyNode">
+            <Border StrokeShape="RoundRectangle 12" StrokeThickness="0" Padding="12,8" MinimumHeightRequest="44" MinimumWidthRequest="150"
+                    BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceAltLight}, Dark={StaticResource SurfaceAltDark}}"
+                    SemanticProperties.Description="{Binding Description}" SemanticProperties.Hint="{Binding Hint}">
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer
+                        Command="{Binding OpenCommand, Source={RelativeSource AncestorType={x:Type deps:DependencyCardViewModel}}, x:DataType=deps:DependencyCardViewModel}"
+                        CommandParameter="{Binding .}" />
+                </Border.GestureRecognizers>
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" AutomationProperties.ExcludedWithChildren="True">
+                    <Ellipse Style="{StaticResource Dot}" Fill="{Binding State, Converter={StaticResource StatusColor}}" />
+                    <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                        <Label Text="{Binding Name}" FontFamily="BodySemibold" FontSize="14" LineBreakMode="WordWrap" />
+                        <Label Style="{StaticResource Caption}" Text="{Binding StateText}" FontSize="12" LineBreakMode="WordWrap" />
+                    </VerticalStackLayout>
+                    <shapes:Path Grid.Column="2" Data="M9 6L15 12L9 18" StrokeLineCap="Round" StrokeLineJoin="Round" StrokeThickness="1.8"
+                                 WidthRequest="20" HeightRequest="20" Aspect="None" VerticalOptions="Center" InputTransparent="True"
+                                 Stroke="{AppThemeBinding Light={StaticResource TextFaintLight}, Dark={StaticResource TextFaintDark}}"
+                                 IsVisible="{Binding CanOpen}" />
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </ContentView.Resources>
+
+    <Border Style="{StaticResource Card}">
+        <VerticalStackLayout Spacing="8">
+            <!-- Edit's 44pt target leaves the heading as tall as the other cards'. Both start
+                 at the same height, so a screen reader reads the heading first. -->
+            <Grid x:Name="Heading" ColumnDefinitions="*,Auto">
+                <Label Style="{StaticResource CardTitle}" Text="Dependencies" VerticalOptions="Fill" VerticalTextAlignment="Center" />
+                <Button Grid.Column="1" Style="{StaticResource LinkButton}" Text="Edit" Command="{Binding EditCommand}" Margin="0,0,-8,0"
+                        SemanticProperties.Description="Edit what this device depends on" />
+            </Grid>
+
+            <HorizontalStackLayout Spacing="8" IsVisible="{Binding IsLoading}">
+                <ActivityIndicator IsRunning="{Binding IsLoading}" WidthRequest="16" HeightRequest="16" />
+                <Label Style="{StaticResource Caption}" Text="Loading dependencies…" VerticalOptions="Center" />
+            </HorizontalStackLayout>
+
+            <VerticalStackLayout IsVisible="{Binding HasTree}">
+                <controls:CardGrid x:Name="ParentNodes" MinColumnWidth="150" Gap="8" IsVisible="{Binding HasParents}"
+                                   BindableLayout.ItemsSource="{Binding Parents}" BindableLayout.ItemTemplate="{StaticResource Node}" />
+                <BoxView Style="{StaticResource Connector}" IsVisible="{Binding HasParents}" />
+                <Border StrokeShape="RoundRectangle 12" StrokeThickness="1.5" Stroke="{StaticResource PrimaryStroke}"
+                        BackgroundColor="{StaticResource PrimaryTint}" Padding="12,8" MinimumHeightRequest="44" MinimumWidthRequest="150"
+                        HorizontalOptions="Center" SemanticProperties.Description="{Binding Current.Description}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10" AutomationProperties.ExcludedWithChildren="True">
+                        <Ellipse Style="{StaticResource Dot}" Fill="{Binding Current.State, Converter={StaticResource StatusColor}}" />
+                        <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                            <Label Text="{Binding Current.Name}" FontFamily="BodySemibold" FontSize="14" LineBreakMode="WordWrap" />
+                            <Label Style="{StaticResource Caption}" Text="{Binding Current.StateText}" FontSize="12" LineBreakMode="WordWrap" />
+                        </VerticalStackLayout>
+                    </Grid>
+                </Border>
+                <BoxView Style="{StaticResource Connector}" IsVisible="{Binding HasChildren}" />
+                <controls:CardGrid x:Name="ChildNodes" MinColumnWidth="150" Gap="8" IsVisible="{Binding HasChildren}"
+                                   BindableLayout.ItemsSource="{Binding Children}" BindableLayout.ItemTemplate="{StaticResource Node}" />
+            </VerticalStackLayout>
+            <Button Style="{StaticResource LinkButton}" Text="{Binding MoreChildrenText}" Command="{Binding ShowAllChildrenCommand}"
+                    IsVisible="{Binding HasMoreChildren}" HorizontalOptions="Center" SemanticProperties.Hint="Opens the Devices list" />
+
+            <Label Style="{StaticResource Caption}" Text="{Binding Message}" IsVisible="{Binding HasMessage}" LineBreakMode="WordWrap" />
+            <Button Style="{StaticResource SecondaryButton}" Text="Retry" Command="{Binding RetryCommand}" IsVisible="{Binding CanRetry}" />
+            <Label Style="{StaticResource Caption}" Text="{Binding EditRefusedText}" IsVisible="{Binding HasEditRefusedText}" LineBreakMode="WordWrap" />
+        </VerticalStackLayout>
+    </Border>
+</ContentView>

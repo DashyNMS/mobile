@@ -48,9 +48,10 @@ rather than rewritten.
   **SSH** and **Telnet** (in whichever app on the phone handles those links);
   desktop's stat tiles (30-day availability, uptime, ports up, active
   alerts); the Device card (names, IP, OS, hardware, serial, location,
-  contact, groups, dependencies, added, last discovered, object ID,
+  contact, groups, added, last discovered, object ID,
   description); then desktop's overview cards - ping response, active
-  alerts, availability, resources, sensors, connected to, busiest ports -
+  alerts, dependencies (what it depends on and what depends on it, each
+  opening its own page, with **Edit** to change its parents), availability, resources, sensors, connected to, busiest ports -
   and the rest of its sections as cards, one column on a phone and a grid on
   a tablet or in landscape. Sections the device has nothing in drop out, as
   on desktop. Each opens its own searchable page:

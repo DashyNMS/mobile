@@ -87,7 +87,7 @@ public partial class DeviceDetailView : ContentView
 #endif
 	}
 
-	private static double CurrentFontScale()
+	internal static double CurrentFontScale()
 	{
 		double scale = 1;
 #if IOS
