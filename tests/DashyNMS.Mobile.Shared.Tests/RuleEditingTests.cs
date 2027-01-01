@@ -278,12 +278,12 @@ public sealed class RuleEditingTests
     public void A_changed_range_keeps_both_ends_and_a_pattern_keeps_its_spaces()
     {
         var draft = new RuleConditionDraft();
-        draft.Load("""{"condition":"AND","rules":[{"id":"devices.uptime","field":"devices.uptime","type":"string","input":"text","operator":"between","value":["100","200"]},{"id":"ports.ifAlias","field":"ports.ifAlias","type":"string","input":"text","operator":"regex","value":"^up"}],"valid":true}""");
+        draft.Load("""{"condition":"AND","rules":[{"id":"devices.uptime","field":"devices.uptime","type":"string","input":"text","operator":"between","value":["100","200 "]},{"id":"ports.ifAlias","field":"ports.ifAlias","type":"string","input":"text","operator":"regex","value":"^up"}],"valid":true}""");
         var page = new RuleConditionViewModel(_navigation);
         page.Load(new RuleConditionRequest(draft, draft.Root, (RuleCondition)draft.Root.Parts[0]));
         page.Value = "50";
         page.DoneCommand.Execute(null);
-        Assert.Equal(["50", "200"], ((RuleCondition)draft.Root.Parts[0]).Node.ValueList);
+        Assert.Equal(["50", "200 "], ((RuleCondition)draft.Root.Parts[0]).Node.ValueList);
 
         page = new RuleConditionViewModel(_navigation);
         page.Load(new RuleConditionRequest(draft, draft.Root, (RuleCondition)draft.Root.Parts[1]));

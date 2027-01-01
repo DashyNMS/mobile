@@ -201,6 +201,12 @@ public sealed partial class RuleConditionViewModel(INavigationService navigation
             return;
         }
 
+        // A space can be part of a pattern or of text; it never is in a number or a date.
+        if (field.Type == "string" && !IsList(test.Value))
+        {
+            (value, second) = (Value ?? string.Empty, SecondValue ?? string.Empty);
+        }
+
         var node = new AlertConditionNode
         {
             Id = field.Field,
@@ -211,7 +217,7 @@ public sealed partial class RuleConditionViewModel(INavigationService navigation
             Value = test.InputCount == 0 ? null
                 : test.InputCount > 1 ? AlertConditionNode.ArrayValue([value, second])
                 : IsList(test.Value) ? AlertConditionNode.ArrayValue(value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
-                : AlertConditionNode.ScalarValue(field.Type == "string" ? Value : value), // a space can be part of a pattern
+                : AlertConditionNode.ScalarValue(value),
         };
         if (request.Existing is { } existing)
         {
