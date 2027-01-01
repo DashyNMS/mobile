@@ -5,6 +5,7 @@
 - **Wireless page.** Every controller and access point with its clients. {wireless}
 - **BGP, OSPF and VRFs.** See routing across the network, with sessions that are down first. {routing}
 - **Polling health.** See pollers that have gone silent and devices overdue a poll. {polling}
+- **Device dependencies.** See what a device depends on and what is behind it, and change its parents. {neighbours}
 
 ## Improved
 - **Built on .NET 11.** The app moves to Microsoft's latest .NET. {dashboard}

@@ -183,6 +183,7 @@ public static class MauiProgram
 		builder.Services.AddTransient<DeviceSectionPage>();
 		builder.Services.AddTransient<DeviceGraphsPage>();
 		builder.Services.AddTransient<MaintenancePage>();
+		builder.Services.AddTransient<EditParentsPage>();
 		builder.Services.AddTransient<AlertDetailPage>();
 		builder.Services.AddTransient<HealthPage>();
 		builder.Services.AddTransient<PortsPage>();

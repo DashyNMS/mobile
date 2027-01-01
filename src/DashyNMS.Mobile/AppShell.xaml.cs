@@ -41,6 +41,7 @@ public partial class AppShell : Shell
 		Routing.RegisterRoute(Routes.DeviceSection, typeof(DeviceSectionPage));
 		Routing.RegisterRoute(Routes.DeviceGraphs, typeof(DeviceGraphsPage));
 		Routing.RegisterRoute(Routes.Maintenance, typeof(MaintenancePage));
+		Routing.RegisterRoute(Routes.EditParents, typeof(EditParentsPage));
 		Routing.RegisterRoute(Routes.AlertDetail, typeof(AlertDetailPage));
 		Routing.RegisterRoute(Routes.Thresholds, typeof(ThresholdsPage));
 		Routing.RegisterRoute(Routes.Licences, typeof(LicencesPage));

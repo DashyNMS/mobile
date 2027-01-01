@@ -23,6 +23,7 @@ public sealed class ServiceRegistrationTests
     [InlineData(typeof(AlertsViewModel))]
     [InlineData(typeof(SettingsViewModel))]
     [InlineData(typeof(MaintenanceViewModel))]
+    [InlineData(typeof(Dependencies.EditParentsViewModel))]
     [InlineData(typeof(DeviceSections.DeviceSectionViewModel))]
     [InlineData(typeof(DeviceSections.DeviceGraphsViewModel))]
     [InlineData(typeof(AlertDetailViewModel))]

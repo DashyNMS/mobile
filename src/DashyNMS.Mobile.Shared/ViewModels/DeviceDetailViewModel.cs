@@ -88,8 +88,10 @@ public sealed partial class DeviceDetailViewModel : ViewModelBase, IRefreshable
         DeviceSectionLoader? sections = null,
         Unimus.UnimusSetup? unimus = null,
         IDeviceLogoCache? logos = null,
-        DeviceRediscoveries? rediscoveries = null)
+        DeviceRediscoveries? rediscoveries = null,
+        Dependencies.DeviceParents? parents = null)
     {
+        Dependencies = new Dependencies.DependencyCardViewModel(parents ?? new Dependencies.DeviceParents(client), settings, navigation);
         _rediscoveries = rediscoveries ?? new DeviceRediscoveries(client);
         _unimus = unimus;
         _logos = logos;
@@ -103,6 +105,9 @@ public sealed partial class DeviceDetailViewModel : ViewModelBase, IRefreshable
         _sectionLoader = sections;
         BuildSectionCards();
     }
+
+    /// <summary>What the device depends on and what depends on it, in its own card (#841).</summary>
+    public Dependencies.DependencyCardViewModel Dependencies { get; }
 
     private readonly DeviceSectionLoader? _sectionLoader;
     private readonly DeviceRediscoveries _rediscoveries;
@@ -140,11 +145,11 @@ public sealed partial class DeviceDetailViewModel : ViewModelBase, IRefreshable
     public IReadOnlyList<DeviceSectionInfo> Sections => SectionCards.Select(c => c.Info).ToList();
 
     /// <summary>
-    /// What the page's card grid shows: ping and active alerts, then the
+    /// What the page's card grid shows: ping, active alerts and dependencies, then the
     /// sections - one grid, so a three-column tablet has no gap after the
     /// first two (#69). The page picks each one's template by type.
     /// </summary>
-    public IReadOnlyList<object> GridCards => [DeviceOverviewCard.Ping, DeviceOverviewCard.Alerts, .. SectionCards];
+    public IReadOnlyList<object> GridCards => [DeviceOverviewCard.Ping, DeviceOverviewCard.Alerts, Dependencies, .. SectionCards];
 
     /// <summary>Awaited by tests: every section's quick view has loaded (or failed).</summary>
     internal Task SectionsLoaded { get; private set; } = Task.CompletedTask;
@@ -379,7 +384,6 @@ public sealed partial class DeviceDetailViewModel : ViewModelBase, IRefreshable
                     ("Location", d.LocationName()),
                     ("Contact", d.Contact),
                     ("Groups", _groups.Count > 0 ? string.Join(", ", _groups) : null),
-                    ("Depends on", d.DependencyParentHostname),
                     ("Added", d.Inserted is { } added ? DesktopNMS.Core.ServerTime.ToLocal(added, utc).ToString("d MMM yyyy", CultureInfo.CurrentCulture) : null),
                     ("Last discovered", d.LastDiscovered is { } at ? Formatting.Age(DesktopNMS.Core.ServerTime.Age(at, utc)) : null),
                     ("Last polled", d.LastPolled is { } polled
@@ -622,17 +626,25 @@ public sealed partial class DeviceDetailViewModel : ViewModelBase, IRefreshable
     /// <summary>
     /// Called each time the page or pane shows again: after Schedule
     /// maintenance, asks again whether a window is open, so one starting now
-    /// shows straight away. Otherwise does nothing - coming back from a
-    /// section or graph needn't ask LibreNMS anything.
+    /// shows straight away, and reloads dependencies changed since. Otherwise does nothing -
+    /// coming back from a section or graph needn't ask LibreNMS anything.
     /// </summary>
     public async Task ShownAgainAsync()
     {
+        Dependencies.ShowPermission();
+
         // Refresh details tapped on one of its sections: this page is as old as that one was.
         if (Device is not null && _rediscoveries.For(DeviceId).Refreshes != _refreshes && RefreshCommand.CanExecute(null))
         {
             _maintenanceMayHaveChanged = false;
             await RefreshCommand.ExecuteAsync(null);
             return;
+        }
+
+        // Its parents were edited, or another device's that it's behind or in front of.
+        if (Dependencies.IsOld)
+        {
+            Extras = Dependencies.LoadAsync(DeviceId, State);
         }
 
         if (!_maintenanceMayHaveChanged || Device is null)
@@ -671,6 +683,7 @@ public sealed partial class DeviceDetailViewModel : ViewModelBase, IRefreshable
         }
 
         IsUnderMaintenance = device is { Disabled: false } && (open ?? IsUnderMaintenance);
+        Dependencies.ShowState(State);
     }
 
     /// <summary>The answer that missed <see cref="MaintenanceWait"/>, shown when it comes.</summary>
@@ -732,6 +745,7 @@ public sealed partial class DeviceDetailViewModel : ViewModelBase, IRefreshable
         if (Device is null)
         {
             ErrorMessage = "LibreNMS no longer has this device.";
+            Dependencies.Clear();
             SectionCards.ReplaceAll([]);
             OnPropertyChanged(nameof(Sections));
             OnPropertyChanged(nameof(GridCards));
@@ -749,8 +763,8 @@ public sealed partial class DeviceDetailViewModel : ViewModelBase, IRefreshable
             BuildSectionCards();
             SectionsLoaded = LoadSectionsAsync(_sectionsCts.Token);
 
-            // Extras for the Device and Ping response cards, behind the rest.
-            Extras = Task.WhenAll(LoadGroupsAsync(DeviceId), LoadPingGraphAsync(DeviceId));
+            // Extras for the Device, Ping response and Dependencies cards, behind the rest.
+            Extras = Task.WhenAll(LoadGroupsAsync(DeviceId), LoadPingGraphAsync(DeviceId), Dependencies.LoadAsync(DeviceId, State));
         }
 
         var utc = _settings.Current.ServerTimestampsAreUtc;
@@ -765,7 +779,7 @@ public sealed partial class DeviceDetailViewModel : ViewModelBase, IRefreshable
         RaiseTiles();
     });
 
-    /// <summary>Awaited by tests: the groups and ping graph, loaded after the device.</summary>
+    /// <summary>Awaited by tests: the groups, ping graph and dependencies, loaded after the device.</summary>
     internal Task Extras { get; private set; } = Task.CompletedTask;
 
     /// <summary>The Active alerts card's note, as desktop's: "2 open".</summary>
