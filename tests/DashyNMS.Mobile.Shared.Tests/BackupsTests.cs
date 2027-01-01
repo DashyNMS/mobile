@@ -18,7 +18,7 @@ namespace DashyNMS.Mobile.Tests;
 /// <summary>Every device's config backups, what changed, and comparing them (#856).</summary>
 public sealed class BackupsTests
 {
-    private const string Secret = "snmp-server community example-secret";
+    private const string PrivateLine = "snmp-server community example-secret";
     private static readonly DateTime Now = new(2026, 12, 30, 9, 0, 0, DateTimeKind.Utc);
 
     private readonly List<Device> _devices =
@@ -73,7 +73,7 @@ public sealed class BackupsTests
         _dialogs.ConfirmAsync(default!, default!, default!, default!).ReturnsForAnyArgs(true);
 
         // Comparisons go through Core's own source, as only it can make a diff.
-        _api.GetDiffAsync(default, default, default).ReturnsForAnyArgs(Diff(added: [Secret], removed: ["hostname old"]));
+        _api.GetDiffAsync(default, default, default).ReturnsForAnyArgs(Diff(added: [PrivateLine], removed: ["hostname old"]));
         var core = new UnimusBackupSource(_api, _settings);
         _source.CompareAsync(Arg.Any<ConfigSide>(), Arg.Any<ConfigSide>(), Arg.Any<CancellationToken>())
             .Returns(call => core.CompareAsync(call.ArgAt<ConfigSide>(0), call.ArgAt<ConfigSide>(1)));
@@ -558,7 +558,7 @@ public sealed class BackupsTests
         Assert.Equal($"core-sw-02, {BackupText.Date(Now.AddDays(-1))}", compare.SelectedText);
         Assert.False(compare.HasChips);
         Assert.Equal("1 change · +1 −1", compare.SummaryText);
-        Assert.Contains(compare.Lines, l => l.IsAdded && l.Text == Secret);
+        Assert.Contains(compare.Lines, l => l.IsAdded && l.Text == PrivateLine);
         Assert.Contains(compare.Lines, l => l.IsHidden);
 
         var folded = compare.Lines.Single(l => l.IsHidden);
@@ -643,7 +643,7 @@ public sealed class BackupsTests
     [Fact]
     public async Task A_failed_comparison_can_be_tried_again()
     {
-        _api.GetDiffAsync(default, default, default).ThrowsAsyncForAnyArgs(new InvalidOperationException(Secret));
+        _api.GetDiffAsync(default, default, default).ThrowsAsyncForAnyArgs(new InvalidOperationException(PrivateLine));
         var compare = await Compared(1, 2);
         Assert.Equal("These backups couldn't be compared. Try again.", compare.Problem);
 
@@ -706,8 +706,8 @@ public sealed class BackupsTests
         var compare = new BackupCompareViewModel(_source, setup, _share, _navigation, _dialogs);
 
         await compare.LoadAsync(request);
-        Assert.Contains(compare.Lines, l => l.Text == Secret);
-        _api.GetDiffAsync(default, default, default).ThrowsAsyncForAnyArgs(new FormatException(Secret));
+        Assert.Contains(compare.Lines, l => l.Text == PrivateLine);
+        _api.GetDiffAsync(default, default, default).ThrowsAsyncForAnyArgs(new FormatException(PrivateLine));
         await compare.RetryCommand.ExecuteAsync(null);
 
         Assert.True(compare.HasProblem);
