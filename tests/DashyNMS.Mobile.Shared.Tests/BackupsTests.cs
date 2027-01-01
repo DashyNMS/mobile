@@ -628,6 +628,9 @@ public sealed class BackupsTests
         Assert.Equal("nas-01's backup isn't text, so there are no lines to compare.", compare.MessageText);
         Assert.False(compare.HasLines);
         Assert.False(compare.HasProblem);
+
+        _statuses[1] = Backed(1, changedDays: 3, isText: false);
+        Assert.Equal("The backups of core-sw-01 and nas-01 aren't text, so there are no lines to compare.", (await Compared(1, 8)).MessageText);
     }
 
     [Fact]

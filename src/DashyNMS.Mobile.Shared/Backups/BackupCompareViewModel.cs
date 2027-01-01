@@ -118,8 +118,9 @@ public sealed partial class BackupCompareViewModel : ViewModelBase
                 return selected.IsIdentical ? "These two configurations have the same lines." : string.Empty;
             }
 
-            var binary = new[] { reference, selected }.Where(s => !s.Backup.IsText).Select(s => s.Device.Name).Distinct();
-            return $"{string.Join(" and ", binary)}'s backup isn't text, so there are no lines to compare.";
+            var binary = new[] { reference, selected }.Where(s => !s.Backup.IsText).Select(s => s.Device.Name).Distinct().ToList();
+            return binary.Count == 1 ? $"{binary[0]}'s backup isn't text, so there are no lines to compare."
+                : $"The backups of {string.Join(" and ", binary)} aren't text, so there are no lines to compare.";
         }
     }
 
