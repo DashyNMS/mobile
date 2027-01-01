@@ -596,7 +596,9 @@ public sealed partial class BackupsViewModel : ViewModelBase, IRefreshable
             return;
         }
 
+        // A group can have as many members as before, but not the same ones, which leaves its choice as it was.
         BuildGroups();
+        ApplyFilter();
     }
 
     private void BuildGroups() => DevicesViewModel.RebuildFacet(

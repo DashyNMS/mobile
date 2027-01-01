@@ -287,6 +287,7 @@ public sealed partial class BackupCompareViewModel : ViewModelBase
         else
         {
             Reference = Side(device, device.Status.Latest!);
+            NotifySides();
         }
 
         return CompareAllAsync();

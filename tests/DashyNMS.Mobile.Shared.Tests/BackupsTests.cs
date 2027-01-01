@@ -251,6 +251,20 @@ public sealed class BackupsTests
     }
 
     [Fact]
+    public async Task A_group_whose_members_changed_but_not_how_many_lists_the_new_ones()
+    {
+        var page = await Shown();
+        page.SelectedGroup = page.GroupOptions.Single(o => o.Key == "Core");
+        _client.DeviceGroups.GetMembershipByDeviceAsync(Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<int, IReadOnlyList<string>> { [1] = ["Core"], [2] = ["Edge"], [4] = ["Core"] });
+
+        await page.RefreshCommand.ExecuteAsync(null);
+        await page.Extras;
+
+        Assert.Equal(["leeds-rtr-01", "core-sw-01"], Names(page));
+    }
+
+    [Fact]
     public async Task What_counts_as_overdue_follows_Settings()
     {
         _appSettings.BackupOverdueDays = 14;
@@ -577,7 +591,7 @@ public sealed class BackupsTests
     {
         var compare = await Compared(1, 2, 3, 5);
 
-        Assert.Equal("core-sw-01", compare.Reference!.Device.Name == "edge-fw-01" ? "core-sw-01" : compare.Reference.Device.Name);
+        Assert.Equal("edge-fw-01", compare.Reference!.Device.Name);
         Assert.Equal(2, compare.Others.Count);
         Assert.True(compare.HasChips);
         Assert.Equal("1 selected device has no backup to compare, so it's left out.", compare.LeftOutText);
@@ -597,6 +611,23 @@ public sealed class BackupsTests
 
         Assert.Equal(next.Device.Name, compare.Reference!.Device.Name);
         Assert.Equal(old.Device.Name, compare.Selected!.Device.Name);
+    }
+
+    [Fact]
+    public async Task A_reference_from_outside_the_comparison_is_named_at_once()
+    {
+        var compare = await Compared(1, 2);
+        var named = string.Empty;
+        compare.PropertyChanged += (_, e) => named = e.PropertyName == nameof(compare.ReferenceText) ? compare.ReferenceText : named;
+
+        _dialogs.ChooseAsync(default!, default!).ReturnsForAnyArgs(BackupCompareViewModel.OtherDevice);
+        await compare.ChangeReferenceCommand.ExecuteAsync(null);
+        var picker = await Picker();
+        await picker.ChooseCommand.ExecuteAsync(picker.Choices.Single(c => c.Title == "leeds-rtr-01"));
+        await WaitFor(() => !compare.IsComparing);
+
+        Assert.Equal($"leeds-rtr-01, {BackupText.Date(Now.AddDays(-40))}", named);
+        Assert.Equal("core-sw-02", compare.Selected!.Device.Name);
     }
 
     [Fact]
