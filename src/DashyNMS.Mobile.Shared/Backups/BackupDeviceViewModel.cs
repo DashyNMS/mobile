@@ -110,6 +110,9 @@ public sealed partial class BackupDeviceViewModel(INavigationService navigation)
         }
 
         Leave();
+
+        // Settings may have been saved with this page still open on its tab, where the list beneath doesn't show to notice.
+        list.ForgetOthers();
         list.Reloaded += OnReloaded;
         list.PropertyChanged += OnListChanged;
         Device = Device is { } device ? list.Find(device.DeviceId) : null;
@@ -180,7 +183,10 @@ public sealed partial class BackupDeviceViewModel(INavigationService navigation)
 
         // Gone from LibreNMS, or the rows were dropped for another server's: what's known may no longer be true.
         Device = _list?.Find(device.DeviceId);
-        Notice = null;
+        if (Device is null || Notice?.UntilRefreshed == true)
+        {
+            Notice = null;
+        }
     }
 
     private void OnListChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)

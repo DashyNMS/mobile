@@ -331,6 +331,27 @@ public sealed class BackupsTests
     }
 
     [Fact]
+    public async Task A_failed_start_keeps_the_selection_and_outlasts_an_earlier_starts_refresh()
+    {
+        var page = await Shown();
+        Tick(page, 1);
+        await page.BackUpSelectedCommand.ExecuteAsync(null);
+        Assert.False(page.Selection.IsSelecting);
+
+        _source.StartAsync(default!, default).ThrowsAsyncForAnyArgs(new ConfigBackupException("It timed out."));
+        Tick(page, 1, 2);
+        await page.BackUpSelectedCommand.ExecuteAsync(null);
+        Assert.Equal(2, page.Selection.Count);
+
+        _time.Advance(BackupsViewModel.RefreshAfterStarting);
+        await WaitFor(() => _source.ReceivedCalls().Count(c => c.GetMethodInfo().Name == nameof(IConfigBackupSource.ReadAsync)) == 2 && !page.IsBusy);
+        Assert.Contains("It timed out.", page.Notice!.Text);
+
+        page.StopSelectingCommand.Execute(null);
+        Assert.Null(page.Notice);
+    }
+
+    [Fact]
     public async Task A_start_stops_when_the_backup_server_changes()
     {
         _source.StartAsync(default!, default).ReturnsForAnyArgs(async call =>
@@ -413,7 +434,72 @@ public sealed class BackupsTests
         Assert.Equal("OK", detail.Device!.StateText);
     }
 
+    [Fact]
+    public async Task Details_left_open_never_act_on_another_servers_devices()
+    {
+        var (page, detail) = await Detail(1);
+        var device = detail.Device!;
+        detail.Leave();
+        _setup.Apply(null);
+        _api.IsConfigured.Returns(true);
+
+        // Nothing read from the old server is offered on the way back, or used by a page still holding it.
+        detail.Return();
+        Assert.Null(detail.Device);
+        Assert.Contains("nothing was started", (await page.StartAsync([device]))!.Text);
+        await _source.DidNotReceiveWithAnyArgs().StartAsync(default!, default);
+    }
+
+    [Fact]
+    public async Task A_change_isnt_read_from_a_server_set_up_since()
+    {
+        var (_, detail) = await Detail(1);
+        _setup.Apply(null);
+        _api.IsConfigured.Returns(true);
+        await detail.SeeChangeCommand.ExecuteAsync(null);
+
+        var compare = await Load(Opened<BackupCompareRequest>(Routes.BackupCompare));
+
+        Assert.Contains("settings changed", compare.Problem);
+        await _source.DidNotReceiveWithAnyArgs().ReadChangeAsync(default!, default);
+    }
+
     // ------------------------------------------------------------ comparing
+
+    [Fact]
+    public async Task The_reference_is_the_first_ticked_device_as_listed()
+    {
+        var page = await Shown();
+        Chip(page, "changed");
+        Tick(page, 1, 2);
+        await page.CompareSelectedCommand.ExecuteAsync(null);
+        Assert.Equal([2, 1], Opened<BackupCompareRequest>(Routes.BackupCompare).Devices.Select(d => d.DeviceId));
+    }
+
+    [Fact]
+    public async Task Leaving_stops_the_comparisons_still_waiting()
+    {
+        var tokens = new List<CancellationToken>();
+        var source = Substitute.For<IConfigBackupSource>();
+        source.CompareAsync(default!, default!, default).ReturnsForAnyArgs(async call =>
+        {
+            tokens.Add(call.Arg<CancellationToken>());
+            await Task.Delay(Timeout.Infinite, call.Arg<CancellationToken>());
+            return null!;
+        });
+        var page = await Shown();
+        Tick(page, 1, 2, 3, 4, 8);
+        await page.CompareSelectedCommand.ExecuteAsync(null);
+        var compare = new BackupCompareViewModel(source, _setup, _share, _navigation, _dialogs);
+        var loading = compare.LoadAsync(Opened<BackupCompareRequest>(Routes.BackupCompare));
+        Assert.Equal(2, tokens.Count);
+
+        compare.Close();
+        await loading.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(2, tokens.Count);
+        Assert.All(tokens, t => Assert.True(t.IsCancellationRequested));
+    }
 
     private async Task<BackupCompareViewModel> Compared(params int[] ids)
     {

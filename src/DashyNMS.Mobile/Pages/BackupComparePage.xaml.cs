@@ -73,6 +73,16 @@ public partial class BackupComparePage : ContentPage, IQueryAttributable, IActiv
         _layout.Hide();
     }
 
+    /// <summary>Back was chosen, rather than the picker or another tab covering it.</summary>
+    protected override void OnNavigatedFrom(NavigatedFromEventArgs args)
+    {
+        base.OnNavigatedFrom(args);
+        if (!Navigation.NavigationStack.Contains(this))
+        {
+            _viewModel.Close();
+        }
+    }
+
     private void OnChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         switch (e.PropertyName)

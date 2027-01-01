@@ -14,7 +14,8 @@ using DesktopNMS.Services;
 namespace DashyNMS.Mobile.Backups;
 
 /// <summary>What came of asking for backups, in a sentence or two.</summary>
-public sealed record BackupNotice(string Text, bool IsProblem);
+/// <param name="UntilRefreshed">Backups started, so the next refresh shows how they went and this has nothing left to say.</param>
+public sealed record BackupNotice(string Text, bool IsProblem, bool UntilRefreshed = false);
 
 /// <summary>
 /// Whether every device's configuration is backed up and what changed lately
@@ -112,17 +113,14 @@ public sealed partial class BackupsViewModel : ViewModelBase, IRefreshable
         Selection.Changed += (_, _) =>
         {
             Tick();
-            if (Notice?.IsProblem == true)
-            {
-                // It was about the devices ticked before.
-                Notice = null;
-            }
+            ForgetProblem();
         };
         Selection.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(BulkSelection.IsSelecting))
             {
                 Tick();
+                ForgetProblem();
             }
         };
     }
@@ -191,6 +189,9 @@ public sealed partial class BackupsViewModel : ViewModelBase, IRefreshable
     /// <summary>The device as last read, whether or not the filters list it; null when it has gone.</summary>
     public BackupDevice? Find(int deviceId) => _all.FirstOrDefault(d => d.DeviceId == deviceId);
 
+    /// <summary>Which backup server the devices' ids belong to, by <see cref="UnimusSetup.Revision"/>.</summary>
+    internal int BackupsRevision => _from.Backups;
+
     /// <summary>Every device with a backup to compare, by name.</summary>
     internal IReadOnlyList<BackupDevice> Comparable() =>
         _all.Where(d => d.HasBackup).OrderBy(d => d.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
@@ -235,6 +236,13 @@ public sealed partial class BackupsViewModel : ViewModelBase, IRefreshable
             return null;
         }
 
+        // A device's own page can outlive the list it came from, and its id may be another device's on the server set up since.
+        if (_from != Source)
+        {
+            _ = RefreshAsync();
+            return new BackupNotice("The backup server's settings changed, so nothing was started. Choose again once Backups has refreshed.", IsProblem: true);
+        }
+
         if (devices.Count == 0)
         {
             return new BackupNotice(chosen.Count == 1
@@ -259,12 +267,16 @@ public sealed partial class BackupsViewModel : ViewModelBase, IRefreshable
             starting.Token.ThrowIfCancellationRequested();
             Selection.ProgressText = $"Starting {BackupText.Count(devices.Count, "backup")}…";
             var result = await _source.StartAsync(devices.Select(d => d.Status.SourceDeviceId!).ToList(), starting.Token);
-            if (result.Accepted + result.Discovering + result.Unconfirmed > 0)
+            var refreshes = result.Accepted + result.Discovering + result.Unconfirmed > 0;
+            if (refreshes)
             {
                 _ = RefreshLaterAsync();
             }
 
-            return new BackupNotice(Describe(result, devices), result.Accepted + result.Discovering == 0 || result.Refused + result.Unmanaged + result.Unconfirmed > 0);
+            return new BackupNotice(
+                Describe(result, devices),
+                result.Accepted + result.Discovering == 0 || result.Refused + result.Unmanaged + result.Unconfirmed > 0,
+                UntilRefreshed: refreshes);
         }
         catch (OperationCanceledException) when (revision != _setup.Revision || starting.IsCancellationRequested)
         {
@@ -450,7 +462,12 @@ public sealed partial class BackupsViewModel : ViewModelBase, IRefreshable
         Notice = null;
         if (await StartAsync(Ticked()) is { } notice)
         {
-            Selection.Stop();
+            // Nothing started, so the same devices can be tried again.
+            if (notice.UntilRefreshed)
+            {
+                Selection.Stop();
+            }
+
             Notice = notice;
         }
     }
@@ -519,7 +536,7 @@ public sealed partial class BackupsViewModel : ViewModelBase, IRefreshable
     private DateTime Now => _time.GetUtcNow().UtcDateTime;
 
     /// <summary>Drops what was read from another server, or as another account, which this one may not be allowed to see.</summary>
-    private void ForgetOthers()
+    internal void ForgetOthers()
     {
         if (!_loaded || _from == Source)
         {
@@ -624,8 +641,17 @@ public sealed partial class BackupsViewModel : ViewModelBase, IRefreshable
 
     private List<int> ShownIds() => Devices.Select(d => d.DeviceId).ToList();
 
-    /// <summary>In the list's order, so a comparison's reference is the first of them. Ticks last through a search, to choose devices one search doesn't find.</summary>
-    private List<BackupDevice> Ticked() => _all.Where(d => Selection.Contains(d.DeviceId)).ToList();
+    /// <summary>In the order shown, so a comparison's reference is the first of them, then any a search or filter hides, as ticks last through both.</summary>
+    private List<BackupDevice> Ticked() => Devices.Concat(_all).Where(d => Selection.Contains(d.DeviceId)).Distinct().ToList();
+
+    /// <summary>What couldn't be done was about the devices ticked before.</summary>
+    private void ForgetProblem()
+    {
+        if (Notice?.IsProblem == true)
+        {
+            Notice = null;
+        }
+    }
 
     private void Tick()
     {
@@ -660,7 +686,12 @@ public sealed partial class BackupsViewModel : ViewModelBase, IRefreshable
             return;
         }
 
-        Notice = null;
+        // A later start may have failed meanwhile, which this refresh doesn't answer.
+        if (Notice?.UntilRefreshed == true)
+        {
+            Notice = null;
+        }
+
         await RefreshAsync();
     }
 

@@ -41,6 +41,7 @@ public sealed partial class BackupCompareViewModel : ViewModelBase
     /// <summary>A few at a time, so a long list doesn't hold up everything else the backup server does.</summary>
     private readonly SemaphoreSlim _turns = new(2);
 
+    private CancellationTokenSource _open = new();
     private BackupCompareRequest? _request;
     private int _revision;
     private ConfigDiffView? _view;
@@ -131,8 +132,10 @@ public sealed partial class BackupCompareViewModel : ViewModelBase
 
     public async Task LoadAsync(BackupCompareRequest request)
     {
+        Close();
+        _open = new CancellationTokenSource();
         _request = request;
-        _revision = _setup.Revision;
+        _revision = request.List.BackupsRevision;
         Reference = null;
         Selected = null;
         Others.Clear();
@@ -149,6 +152,9 @@ public sealed partial class BackupCompareViewModel : ViewModelBase
         Select(Others.FirstOrDefault());
         await CompareAllAsync();
     }
+
+    /// <summary>Gone for good, so the configurations still waited for needn't be sent.</summary>
+    public void Close() => _open.Cancel();
 
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
     {
@@ -240,6 +246,7 @@ public sealed partial class BackupCompareViewModel : ViewModelBase
     {
         var request = _request;
         var change = device.RecentChange ?? new ConfigChange(device.DeviceId, device.Status.SourceDeviceId!, device.Status.Latest!, null);
+        ThrowIfServerChanged();
         var versions = await _source.ReadChangeAsync(change);
         if (request != _request)
         {
@@ -325,7 +332,16 @@ public sealed partial class BackupCompareViewModel : ViewModelBase
         ConfigComparison? comparison = null;
         ConfigDiffView? counts = null;
         string? problem = null;
-        await _turns.WaitAsync();
+        var open = _open.Token;
+        try
+        {
+            await _turns.WaitAsync(open);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
         try
         {
             // Another version may have been chosen while this one waited.
@@ -335,10 +351,14 @@ public sealed partial class BackupCompareViewModel : ViewModelBase
             }
 
             ThrowIfServerChanged();
-            comparison = await _source.CompareAsync(reference.ToSide(), side.ToSide());
+            comparison = await _source.CompareAsync(reference.ToSide(), side.ToSide(), open);
 
             // Counting a long configuration's lines would hold up the page.
             counts = comparison.Diff is { } diff ? await Task.Run(() => diff.Build(new ConfigDiffOptions { OnlyChanged = true })) : null;
+        }
+        catch (OperationCanceledException) when (open.IsCancellationRequested)
+        {
+            return;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
