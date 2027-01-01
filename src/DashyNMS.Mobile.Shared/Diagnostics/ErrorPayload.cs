@@ -81,7 +81,8 @@ public static partial class ErrorPayload
         for (Exception? current = exception; current is not null; current = current.InnerException)
         {
             if (current is OperationCanceledException or TimeoutException or HttpRequestException or SocketException
-                or AuthenticationException or LibreNmsApiException or GraylogApiException or UnimusApiException)
+                or AuthenticationException or LibreNmsApiException or GraylogApiException or UnimusApiException
+                or DesktopNMS.Core.Backups.ConfigBackupException)
             {
                 return true;
             }

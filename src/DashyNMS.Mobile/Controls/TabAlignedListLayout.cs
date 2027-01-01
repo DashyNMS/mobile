@@ -5,11 +5,11 @@ namespace DashyNMS.Mobile.Controls;
 /// <summary>Matches the Alerts/Devices card's base to the native tab pill, with covered rows scrollable clear.</summary>
 internal sealed class TabAlignedListLayout
 {
+    private readonly View _foot;
 #if IOS
     private readonly ContentPage _page;
     private readonly Layout _column;
     private readonly Border _card;
-    private readonly View _foot;
     private readonly Action<Thickness> _detail;
     private readonly Action<Thickness>? _gutters;
     private readonly FootFade? _footFade;
@@ -23,13 +23,20 @@ internal sealed class TabAlignedListLayout
     /// </summary>
     public bool FullHeight { get; set; }
 
+    /// <summary>
+    /// Full-height mode's cards that rise over the foot of the list - a bulk bar, a
+    /// filter card: level with a side tab bar's foot or above a bottom one, with the
+    /// last row scrolling clear of whichever is showing.
+    /// </summary>
+    public IReadOnlyList<View> FootCards { get; init; } = [];
+
     public TabAlignedListLayout(ContentPage page, ListDetail split, Layout column, Border card, CollectionView rows, View foot, Action<Thickness> detail, Action<Thickness>? gutters = null, FootFade? footFade = null)
     {
+        _foot = foot;
 #if IOS
         _page = page;
         _column = column;
         _card = card;
-        _foot = foot;
         _detail = detail;
         _gutters = gutters;
         _footFade = footFade;
@@ -88,6 +95,14 @@ internal sealed class TabAlignedListLayout
             if (_card.Margin != Thickness.Zero) _card.Margin = Thickness.Zero;
             _gutters?.Invoke(gutters);
             var obstruction = fullHeightObstruction ?? (12 + covered);
+            var cardFoot = sideBar && listFoot is { } pillFoot ? pillFoot : 12 + covered;
+            foreach (var card in FootCards)
+            {
+                var margin = new Thickness(gutters.Left, 6, gutters.Right, cardFoot);
+                if (card.Margin != margin) card.Margin = margin;
+                if (card.IsVisible && card.Height > 0) obstruction = Math.Max(obstruction, cardFoot + card.Height);
+            }
+
             var placement = SectionListPlacement.Resolve(obstruction);
             if (_foot.HeightRequest != placement.Footer) _foot.HeightRequest = placement.Footer;
             _footFade?.SetCoveredHeight(!sideBar ? covered : 0);
@@ -101,6 +116,12 @@ internal sealed class TabAlignedListLayout
         var spacer = over > foot ? over - foot + 8 : 0;
         if (_foot.HeightRequest != spacer) _foot.HeightRequest = spacer;
         _detail(new Thickness(0, 0, right, covered));
+#else
+        // The list ends above the tab bar there, and so do the cards.
+        if (FootCards.Count == 0) return;
+        var risen = FootCards.Where(card => card.IsVisible && card.Height > 0).Select(card => card.Height).DefaultIfEmpty().Max();
+        var clear = 24 + risen;
+        if (_foot.HeightRequest != clear) _foot.HeightRequest = clear;
 #endif
     }
 

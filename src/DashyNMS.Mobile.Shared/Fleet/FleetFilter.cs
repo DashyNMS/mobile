@@ -40,7 +40,10 @@ public sealed partial class FleetFilter : ObservableObject
     /// <summary>"Down 13".</summary>
     public string Text => Count is { } count ? $"{Label} {count.ToString("N0", CultureInfo.CurrentCulture)}" : Label;
 
-    public string Description => $"{Text}, {(IsIncluded ? "included" : "excluded")}";
+    public string Description => $"{Text}, {(IsOnly ? IsIncluded ? "only these are shown" : "off" : IsIncluded ? "included" : "excluded")}";
+
+    /// <summary>Lit, it shows its own lines and no others, rather than adding them to the rest (#856).</summary>
+    public bool IsOnly { get; init; }
 
     [RelayCommand]
     private void Toggle() => IsIncluded = !IsIncluded;

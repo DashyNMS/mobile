@@ -72,6 +72,9 @@ public partial class AppShell : Shell
 		Routing.RegisterRoute(Routes.GraylogDevice, typeof(GraylogDevicePickerPage));
 		Routing.RegisterRoute(Routes.MapLocations, typeof(MapLocationPickerPage));
 		Routing.RegisterRoute(Routes.FleetRow, typeof(FleetRowPage));
+		Routing.RegisterRoute(Routes.BackupDevice, typeof(BackupDevicePage));
+		Routing.RegisterRoute(Routes.BackupCompare, typeof(BackupComparePage));
+		Routing.RegisterRoute(Routes.BackupPicker, typeof(BackupPickerPage));
 		Routing.RegisterRoute(Routes.LogEntry, typeof(LogEntryPage));
 		Routing.RegisterRoute(Routes.SettingsSection, typeof(SettingsSectionPage));
 		Routing.RegisterRoute(Routes.NeighbourLink, typeof(NeighbourLinkPage));
@@ -120,6 +123,7 @@ public partial class AppShell : Shell
 		AppPage.Pollers => typeof(PollersPage),
 		AppPage.DevicePolling => typeof(DevicePollingPage),
 		AppPage.Vulnerabilities => typeof(VulnerabilitiesPage),
+		AppPage.Backups => typeof(BackupsPage),
 		AppPage.Map => typeof(MapPage),
 		AppPage.NetworkMap => typeof(NetworkMapPage),
 		AppPage.Neighbours => typeof(NeighboursPage),

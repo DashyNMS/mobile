@@ -169,6 +169,23 @@ public sealed class UnimusSettingsTests
         _settings.DidNotReceive().Save();
     }
 
+    [Theory]
+    [InlineData("0", false)]
+    [InlineData("14", true)]
+    [InlineData("365", true)]
+    [InlineData("366", false)]
+    [InlineData("", false)]
+    public async Task Overdue_days_are_saved_with_the_form_when_they_make_sense(string typed, bool saved)
+    {
+        FillIn();
+        _vm.OverdueDaysText = typed;
+
+        await _vm.SaveCommand.ExecuteAsync(null);
+
+        Assert.Equal(saved ? int.Parse(typed) : 7, _appSettings.BackupOverdueDays);
+        Assert.Equal(saved ? null : "Backups can be overdue after 1 to 365 days.", _vm.ErrorMessage);
+    }
+
     [Fact]
     public async Task Test_tries_the_form_without_touching_the_live_client()
     {

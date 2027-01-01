@@ -23,7 +23,7 @@
                                 <VerticalStackLayout>
                                     <Label Text="Unimus" />
                                     <Label Style="{StaticResource Caption}"
-                                           Text="Config backups and what changed between them, on each device's page. DashyNMS talks to Unimus directly, with its own API token." />
+                                           Text="Config backups and what changed between them, on each device's page and for every device on Backups. DashyNMS talks to Unimus directly, with its own API token." />
                                 </VerticalStackLayout>
                                 <Switch Grid.Column="1" IsToggled="{Binding Enabled}" VerticalOptions="Center"
                                         SemanticProperties.Description="Enable Unimus" />
@@ -81,6 +81,17 @@
                                 </controls:SetupSection>
                                 <Label Style="{StaticResource Caption}"
                                        Text="Devices are matched to Unimus by host name, then IP address. If LibreNMS adds a domain to short names (its mydomain setting), enter it here too." />
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <Label Style="{StaticResource SectionHeader}" Text="BACKUPS" />
+                        <Border Style="{StaticResource Card}">
+                            <VerticalStackLayout Spacing="8">
+                                <controls:SetupSection Label="Overdue after (days)">
+                                    <Entry Text="{Binding OverdueDaysText}" Placeholder="7" Keyboard="Numeric" MaxLength="3"
+                                           SemanticProperties.Description="Overdue after (days)" />
+                                </controls:SetupSection>
+                                <Label Style="{StaticResource Caption}" Text="Backups marks a device Overdue when its last backup is older than this." />
                             </VerticalStackLayout>
                         </Border>
 

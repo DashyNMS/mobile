@@ -54,6 +54,12 @@ public static class Icons
     /// <summary>Right chevron: step to next graph interval (#766).</summary>
     public const string ChevronRight = "M9 6 15 12 9 18";
 
+    /// <summary>Up chevron: to the change before.</summary>
+    public const string ChevronUp = "M6 15 12 9 18 15";
+
+    /// <summary>Down chevron: to the next change.</summary>
+    public const string ChevronDown = "M6 9 12 15 18 9";
+
     /// <summary>Magnifier with plus: zoom in on a graph (#766).</summary>
     public const string ZoomIn = "M10.5 4A6.5 6.5 0 1 0 10.5 17A6.5 6.5 0 1 0 10.5 4Z M15.5 15.5 20 20 M10.5 7.5V13.5 M7.5 10.5H13.5";
 

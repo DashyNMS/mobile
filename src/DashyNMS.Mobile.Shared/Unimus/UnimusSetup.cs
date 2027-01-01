@@ -35,6 +35,7 @@ public sealed class UnimusSetup
     private IReadOnlyList<UnimusDevice>? _devices;
     private DateTimeOffset _devicesFetched;
     private bool _tried;
+    private UnimusConnection? _demo;
     internal int Revision { get; private set; }
 
     public UnimusSetup(
@@ -60,6 +61,44 @@ public sealed class UnimusSetup
     /// <summary>Whether setup has configured the integration; reachability is checked by reads.</summary>
     public bool IsConfigured => _unimus.IsConfigured;
 
+    /// <summary>
+    /// Whether it's set up, for pages that are only there when it is (#856).
+    /// The token is read from the keychain after launch, so until then an
+    /// address that's switched on counts: a pinned page is there from the start.
+    /// </summary>
+    public bool IsSetUp => _unimus.IsConfigured
+        || (!_tried && _settings.Current.Unimus.Enabled && UnimusConnection.TryParseWebRoot(_settings.Current.Unimus.Url, out _, out _));
+
+    /// <summary>It was set up, changed or turned off. Raised on the thread that did it.</summary>
+    public event EventHandler? Changed;
+
+    /// <summary>The demo's example backups are showing (#160), so the saved token isn't read or written.</summary>
+    internal UnimusConnection? Demo => _demo;
+
+    /// <summary>The demo starts: its own backups, answered in the app, with its settings already in place.</summary>
+    internal void UseDemo(UnimusConnection connection)
+    {
+        _demo = connection;
+        Apply(null);
+    }
+
+    /// <summary>The demo ends: the real connection is made again the next time it's needed.</summary>
+    internal void LeaveDemo()
+    {
+        if (_demo is null)
+        {
+            return;
+        }
+
+        _demo = null;
+        _tried = false;
+        Revision++;
+        ForgetDevices();
+        _unimus.Clear();
+        Captured = new(null, Revision);
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
     /// <summary>Configures Unimus from settings the first time it's needed; after that only Save changes it.</summary>
     public async Task<bool> EnsureConfiguredAsync()
     {
@@ -83,6 +122,14 @@ public sealed class UnimusSetup
     /// <param name="newToken">What was typed in the token box; blank keeps the saved one.</param>
     public void Apply(string? newToken)
     {
+        if (_demo is not null)
+        {
+            _tried = true;
+            Configure(_settings.Current.Unimus, null);
+            Changed?.Invoke(this, EventArgs.Empty);
+            return;
+        }
+
         if (!string.IsNullOrWhiteSpace(newToken))
         {
             _tokens.Save(newToken.Trim());
@@ -90,16 +137,23 @@ public sealed class UnimusSetup
 
         _tried = true;
         Configure(_settings.Current.Unimus, string.IsNullOrWhiteSpace(newToken) ? _tokens.Load() : newToken.Trim());
+        Changed?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Settings' "Forget token", and signing out with "forget everything".</summary>
     public void ForgetToken()
     {
         Revision++;
-        _tokens.Clear();
+        _tried = true;
+        if (_demo is null)
+        {
+            _tokens.Clear();
+        }
+
         _unimus.Clear();
         Captured = new(null, Revision);
         ForgetDevices();
+        Changed?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>
@@ -167,6 +221,13 @@ public sealed class UnimusSetup
     {
         Revision++;
         ForgetDevices();
+
+        if (_demo is { } demo && settings.Enabled)
+        {
+            _unimus.Configure(demo);
+            Captured = new(demo, Revision);
+            return;
+        }
 
         if (!settings.Enabled || string.IsNullOrWhiteSpace(token)
             || !UnimusConnection.TryParseWebRoot(settings.Url, out var root, out var error))

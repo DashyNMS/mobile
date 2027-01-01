@@ -27,6 +27,7 @@ These pages cover DashyNMS Mobile 2.1. What you see depends on your LibreNMS per
 - [Check ports and graphs](how-to/ports-and-graphs.md): every port on the network, errors, traffic and changes over time.
 - [Schedule maintenance and rediscover devices](how-to/maintenance.md): before and after planned work.
 - [Check that polling is keeping up](how-to/polling.md): pollers that have gone silent, and devices that are overdue or slow.
+- [Check and compare configuration backups](how-to/backups.md): what isn't backed up, what changed and how devices differ.
 - [Read logs](how-to/logs.md): the event log, the alert log and Graylog.
 - [Use maps, neighbours and health readings](how-to/maps-and-health.md): sites, links, sensors, wireless and routing.
 - [Find where something is connected](how-to/network-search.md): Network Search, by address, MAC or name.

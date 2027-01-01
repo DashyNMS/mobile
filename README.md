@@ -99,7 +99,7 @@ Swipe or press and hold a device, port, alert or log line to ask about it, or ha
 ## And more
 
 - **A dashboard you arrange.** Put open alerts, devices that are down, pinned sensors, traffic graphs and the latest log entries on one screen, in your order.
-- **Unimus.** See each device's configuration backups and compare them.
+- **Configuration backups.** With Unimus, see which devices aren't backed up, what changed, and how one device differs from another.
 - **Works without a signal.** With no signal or the VPN down, the app opens to what it last saw, marked with the time it was updated, and catches up when your server answers.
 - **Help built in.** The full [user guide](docs/guide/README.md) works offline inside the app, under **Settings**.
 - **Made for iPhone and iPad.** Dark or light, with side-by-side layouts on iPad and wider screens.

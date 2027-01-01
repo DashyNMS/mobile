@@ -11,35 +11,6 @@
     Title="{Binding Title}">
 
     <ContentPage.Resources>
-        <!-- The whole row is one button, so it's one stop for a screen reader and says everything it shows. -->
-        <Style x:Key="RowButton" TargetType="Button">
-            <Setter Property="BackgroundColor" Value="Transparent" />
-            <Setter Property="BorderWidth" Value="0" />
-            <Setter Property="CornerRadius" Value="0" />
-            <Setter Property="HorizontalOptions" Value="Fill" />
-            <Setter Property="VerticalOptions" Value="Fill" />
-            <Setter Property="MinimumHeightRequest" Value="44" />
-            <Setter Property="VisualStateManager.VisualStateGroups">
-                <VisualStateGroupList>
-                    <VisualStateGroup x:Name="CommonStates">
-                        <VisualState x:Name="Normal" />
-                        <VisualState x:Name="PointerOver" />
-                        <VisualState x:Name="Disabled" />
-                        <VisualState x:Name="Pressed">
-                            <VisualState.Setters>
-                                <Setter Property="BackgroundColor" Value="{StaticResource PrimaryTint}" />
-                            </VisualState.Setters>
-                        </VisualState>
-                        <VisualState x:Name="Focused">
-                            <VisualState.Setters>
-                                <Setter Property="BackgroundColor" Value="{StaticResource PrimaryTint}" />
-                            </VisualState.Setters>
-                        </VisualState>
-                    </VisualStateGroup>
-                </VisualStateGroupList>
-            </Setter>
-        </Style>
-
         <!-- What it is on the left, how it's doing on the right. -->
         <DataTemplate x:Key="CompactRow" x:DataType="fleet:FleetRow">
             <SwipeView controls:AskIntelligence.Enabled="True">

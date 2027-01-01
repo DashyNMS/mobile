@@ -37,6 +37,7 @@ public sealed class DemoSession
     private readonly ILoggerFactory? _loggers;
     private readonly ILogger<DemoSession>? _logger;
     private readonly string _folder;
+    private readonly Unimus.UnimusSetup? _backups;
     private DemoResponder? _responder;
 
     public DemoSession(
@@ -46,8 +47,10 @@ public sealed class DemoSession
         INavigationService navigation,
         SwitchablePreferences? preferences = null,
         ILoggerFactory? loggers = null,
-        string? folder = null)
+        string? folder = null,
+        Unimus.UnimusSetup? backups = null)
     {
+        _backups = backups;
         _state = state;
         _session = session;
         _settings = settings;
@@ -81,6 +84,7 @@ public sealed class DemoSession
         _responder = responder;
         _state.Set(true);
         _settings.UseDemo(store);
+        _backups?.UseDemo(responder.BackupConnection(store.Current.TimeoutSeconds));
         try
         {
             var result = await _session.ConnectDemoAsync(responder.Connection(store.Current.TimeoutSeconds), cancellationToken);
@@ -142,6 +146,7 @@ public sealed class DemoSession
     private void Restore()
     {
         _settings.UseReal();
+        _backups?.LeaveDemo();
         _preferences?.ClearDemo();
         _responder = null;
         _state.Set(false);
@@ -176,6 +181,8 @@ public sealed class DemoSession
         settings.Notifications.SuppressOnFirstPoll = true;
         settings.ShowAlertTabBadge = false;
         settings.IntelligenceSingleChatMode = true;
+        settings.Unimus.Enabled = true;
+        settings.Unimus.Url = DemoResponder.Address.ToString();
         settings.PinnedDevices = responder.PinnedDevices
             .Select((d, i) => new PinnedDevice { DeviceId = d.Id, DisplayName = d.Name, PinnedAt = DateTimeOffset.Now.AddDays(-10 + i) })
             .ToList();

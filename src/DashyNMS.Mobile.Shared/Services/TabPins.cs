@@ -13,6 +13,7 @@ public enum AppPage
     Ports,
     Wireless,
     Vulnerabilities,
+    Backups,
     Bgp,
     Ospf,
     Vrfs,
@@ -67,17 +68,20 @@ public sealed class TabPins
     private readonly IntelligencePreferences? _intelligence;
     private readonly IIntelligenceModel? _model;
     private readonly RoutingPages? _routing;
+    private readonly Unimus.UnimusSetup? _backups;
     private HashSet<AppPage> _visible;
 
-    public TabPins(IAppPreferences preferences, IntelligencePreferences? intelligence = null, IIntelligenceModel? model = null, RoutingPages? routing = null)
+    public TabPins(IAppPreferences preferences, IntelligencePreferences? intelligence = null, IIntelligenceModel? model = null, RoutingPages? routing = null, Unimus.UnimusSetup? backups = null)
     {
         _preferences = preferences;
         _intelligence = intelligence;
         _model = model;
         _routing = routing;
+        _backups = backups;
         _visible = Available();
         if (intelligence is not null) intelligence.Changed += (_, _) => RefreshAvailability();
         if (routing is not null) routing.Changed += (_, _) => RefreshAvailability();
+        if (backups is not null) backups.Changed += (_, _) => RefreshAvailability();
     }
 
     public static IReadOnlyList<AppPage> Defaults { get; } = [AppPage.Devices, AppPage.Alerts, AppPage.Health];
@@ -118,6 +122,9 @@ public sealed class TabPins
 
         // Only the routing the network has (#134).
         AppPage.Bgp or AppPage.Ospf or AppPage.Vrfs => _routing?.Has(page) == true,
+
+        // Only with a backup server set up (#856).
+        AppPage.Backups => _backups?.IsSetUp == true,
         _ => true,
     };
 
@@ -125,7 +132,8 @@ public sealed class TabPins
 
     /// <summary>
     /// Native availability can change while Settings is open or the app is
-    /// suspended, and which routing there is with the server.
+    /// suspended, which routing there is with the server, and whether there are
+    /// backups with Settings.
     /// </summary>
     public void RefreshAvailability()
     {
@@ -181,6 +189,7 @@ public static class AppPages
         AppPage.Ospf => "OSPF",
         AppPage.Vrfs => "VRFs",
         AppPage.Vulnerabilities => "Vulnerabilities",
+        AppPage.Backups => "Backups",
         AppPage.Map => "Map",
         AppPage.NetworkMap => "Network map",
         AppPage.Neighbours => "Neighbours",
@@ -220,6 +229,7 @@ public static class AppPages
         AppPage.Ospf => "Neighbours and their states",
         AppPage.Vrfs => "Each VRF and its interfaces",
         AppPage.Vulnerabilities => "Potential CVEs across device firmware",
+        AppPage.Backups => "Config backups, and what changed",
         AppPage.Map => "Devices by location",
         AppPage.NetworkMap => "What's connected to what, as a diagram",
         AppPage.Neighbours => "Every CDP/LLDP link",
@@ -238,7 +248,7 @@ public static class AppPages
     public static string Group(AppPage page) => page switch
     {
         AppPage.Devices or AppPage.Alerts or AppPage.AlertRules or AppPage.Health or AppPage.Vulnerabilities
-            or AppPage.Ports or AppPage.Wireless => "Monitor",
+            or AppPage.Ports or AppPage.Wireless or AppPage.Backups => "Monitor",
         AppPage.Bgp or AppPage.Ospf or AppPage.Vrfs => "Routing",
         AppPage.Map or AppPage.NetworkMap or AppPage.Neighbours or AppPage.GroupsLocations or AppPage.NetworkSearch => "Network",
         AppPage.Logs or AppPage.Graylog => "Logs",

@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView
+    x:Class="DashyNMS.Mobile.Views.BackupDeviceView"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:DashyNMS.Mobile.Controls"
+    xmlns:backups="clr-namespace:DashyNMS.Mobile.Backups;assembly=DashyNMS.Mobile.Shared"
+    xmlns:sections="clr-namespace:DashyNMS.Mobile.DeviceSections;assembly=DashyNMS.Mobile.Shared"
+    x:DataType="backups:BackupDeviceViewModel"
+    SafeAreaEdges="None">
+    <Grid RowDefinitions="Auto,*" SafeAreaEdges="None" BackgroundColor="{AppThemeBinding Light={StaticResource BackgroundLight}, Dark={StaticResource BackgroundDark}}">
+        <controls:BackBar x:Name="TopBar" />
+        <Grid Grid.Row="1" SafeAreaEdges="None">
+            <ScrollView x:Name="Scroller" SafeAreaEdges="None">
+                <VerticalStackLayout x:Name="Column" Padding="16,20,16,24" Spacing="12">
+                    <Label Style="{StaticResource Caption}" Text="Nothing to show. Go back and choose a device from the list." IsVisible="{Binding HasNoDevice}" />
+                    <VerticalStackLayout Spacing="12" IsVisible="{Binding HasDevice}">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Style="{StaticResource PageTitle}" Text="{Binding Device.Name}" LineBreakMode="CharacterWrap" SemanticProperties.HeadingLevel="Level1" />
+                            <Label Text="{Binding Device.StateText}" FontFamily="BodySemibold" LineBreakMode="WordWrap"
+                                   TextColor="{Binding Device.RowStatus, Converter={StaticResource StatusText}}" />
+                            <Label Style="{StaticResource Caption}" Text="{Binding BackedUpText}" IsVisible="{Binding HasBackup}" LineBreakMode="WordWrap" />
+                            <Label Style="{StaticResource Caption}" Text="{Binding Device.Explanation}" IsVisible="{Binding HasExplanation}" LineBreakMode="WordWrap" />
+                        </VerticalStackLayout>
+
+                        <Button Text="{Binding BackUpText}" Command="{Binding BackUpCommand}" IsVisible="{Binding CanBackUp}" />
+
+                        <!-- Whether the backup was accepted or refused. -->
+                        <Border Style="{StaticResource Card}" Padding="14,12" IsVisible="{Binding HasNotice}">
+                            <Border.Triggers>
+                                <DataTrigger TargetType="Border" Binding="{Binding Notice.IsProblem}" Value="True">
+                                    <Setter Property="BackgroundColor" Value="{StaticResource CriticalTint}" />
+                                    <Setter Property="Stroke" Value="{StaticResource CriticalStroke}" />
+                                </DataTrigger>
+                            </Border.Triggers>
+                            <Label Text="{Binding Notice.Text}" FontSize="13" />
+                        </Border>
+
+                        <Border Style="{StaticResource Card}" Padding="0">
+                            <VerticalStackLayout Spacing="0">
+                                <VerticalStackLayout IsVisible="{Binding HasBackup}">
+                                    <controls:SettingsOverviewRow ContentPadding="14,0" Title="See what changed" Summary="{Binding ChangedText}" Command="{Binding SeeChangeCommand}" />
+                                    <BoxView Style="{StaticResource Divider}" Margin="14,0,0,0" />
+                                    <controls:SettingsOverviewRow ContentPadding="14,0" Title="Compare with another device" Summary="Any version of either" Command="{Binding CompareCommand}" />
+                                    <BoxView Style="{StaticResource Divider}" Margin="14,0,0,0" />
+                                </VerticalStackLayout>
+                                <VerticalStackLayout IsVisible="{Binding CanBackUp}">
+                                    <controls:SettingsOverviewRow ContentPadding="14,0" Title="Backup history" Summary="Every version" Command="{Binding OpenHistoryCommand}" />
+                                    <BoxView Style="{StaticResource Divider}" Margin="14,0,0,0" />
+                                </VerticalStackLayout>
+                                <controls:SettingsOverviewRow ContentPadding="14,0" Title="Open device" Summary="Alerts, ports and graphs" Command="{Binding OpenDeviceCommand}" />
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}" IsVisible="{Binding HasFacts}">
+                            <VerticalStackLayout Spacing="12" BindableLayout.ItemsSource="{Binding Facts}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="sections:SectionField">
+                                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                                            <Label Style="{StaticResource Caption}" Text="{Binding Name}" LineBreakMode="WordWrap" />
+                                            <Label Grid.Column="1" Text="{Binding Value}" TextType="Text" LineBreakMode="WordWrap" HorizontalTextAlignment="End" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                        </Border>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </ScrollView>
+            <BoxView x:Name="Fade" HeightRequest="20" VerticalOptions="Start" InputTransparent="True">
+                <BoxView.Background>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="{AppThemeBinding Light={StaticResource BackgroundLight}, Dark={StaticResource BackgroundDark}}" Offset="0" />
+                        <GradientStop Color="{AppThemeBinding Light={StaticResource BackgroundLightClear}, Dark={StaticResource BackgroundDarkClear}}" Offset="1" />
+                    </LinearGradientBrush>
+                </BoxView.Background>
+            </BoxView>
+        </Grid>
+    </Grid>
+</ContentView>

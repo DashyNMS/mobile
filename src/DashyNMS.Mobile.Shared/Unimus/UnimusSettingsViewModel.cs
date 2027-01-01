@@ -1,3 +1,4 @@
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DashyNMS.Mobile.Services;
@@ -37,6 +38,10 @@ public sealed partial class UnimusSettingsViewModel : ViewModelBase
     [ObservableProperty]
     private bool _testSucceeded;
 
+    /// <summary>Days without a backup that make a device's overdue (#856), as typed.</summary>
+    [ObservableProperty]
+    private string _overdueDaysText;
+
     public UnimusSettingsViewModel(
         ISettingsStore settings,
         UnimusSetup setup,
@@ -52,7 +57,10 @@ public sealed partial class UnimusSettingsViewModel : ViewModelBase
         _dialogs = dialogs;
         _navigation = navigation;
         _draft = settings.Current.Unimus.Clone();
-        _hasStoredToken = tokens.HasStoredToken;
+        _overdueDaysText = settings.Current.BackupOverdueDays.ToString(CultureInfo.CurrentCulture);
+
+        // The demo (#160) never looks at the phone's own token.
+        _hasStoredToken = setup.Demo is null && tokens.HasStoredToken;
     }
 
     public bool Enabled
@@ -148,14 +156,22 @@ public sealed partial class UnimusSettingsViewModel : ViewModelBase
             return;
         }
 
+        if (!int.TryParse(OverdueDaysText, NumberStyles.Integer, CultureInfo.CurrentCulture, out var overdueDays)
+            || overdueDays is < 1 or > AppSettings.MaxBackupOverdueDays)
+        {
+            ErrorMessage = $"Backups can be overdue after 1 to {AppSettings.MaxBackupOverdueDays} days.";
+            return;
+        }
+
         _draft.Url = _draft.Url?.Trim();
         _draft.MyDomain = string.IsNullOrWhiteSpace(_draft.MyDomain) ? null : _draft.MyDomain.Trim().TrimStart('.');
         _settings.Current.Unimus = _draft.Clone();
+        _settings.Current.BackupOverdueDays = overdueDays;
         _settings.Save();
         _setup.Apply(TokenInput);
 
         TokenInput = string.Empty;
-        HasStoredToken = _tokens.HasStoredToken;
+        HasStoredToken = _setup.Demo is null && _tokens.HasStoredToken;
 
         await _navigation.GoToAsync(Routes.Back);
     }
@@ -197,6 +213,12 @@ public sealed partial class UnimusSettingsViewModel : ViewModelBase
 
     private UnimusConnection? BuildConnection(out string? error)
     {
+        if (_setup.Demo is { } demo)
+        {
+            error = null;
+            return demo;
+        }
+
         if (!UnimusConnection.TryParseWebRoot(_draft.Url, out var root, out error))
         {
             return null;
