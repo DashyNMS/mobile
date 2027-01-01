@@ -2,7 +2,7 @@
 
 Some tasks need [DashyNMS on a computer](https://github.com/DashyNMS/desktop/wiki) or the LibreNMS web interface.
 
-| Task | On Mobile 2.1 |
+| Task | On Mobile |
 | --- | --- |
 | Alert rule delays, repeats and operations, and muting a rule | Not available. You can [create and change rules](../how-to/alerts.md#create-or-change-a-rule). |
 | Delete an alert template | Not available |
