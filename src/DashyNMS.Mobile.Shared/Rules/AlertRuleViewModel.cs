@@ -10,9 +10,9 @@ using DesktopNMS.Core.Models;
 namespace DashyNMS.Mobile.Rules;
 
 /// <summary>
-/// One alert rule, read-only (#22): what it matches, where it applies, how
-/// it notifies, its template, and what it has alerting now - enough to
-/// understand an alert without desktop's editor.
+/// One alert rule (#22): what it matches, where it applies, how it notifies,
+/// its template, and what it has alerting now. It's turned on or off and
+/// deleted here; Edit opens <see cref="RuleEditorViewModel"/> (#844).
 /// </summary>
 /// <remarks>
 /// LibreNMS's API gives a rule's targets as ids, so the devices, groups and
@@ -29,6 +29,9 @@ public sealed partial class AlertRuleViewModel : ViewModelBase, IRefreshable
     private readonly DashyNMS.Mobile.Alerts.NotifyRules? _rules;
     private readonly IDialogService? _dialogs;
     private readonly CorePolling? _polling;
+    private readonly RuleStore? _store;
+    private SessionScope? _scope;
+    private int _seenChanges;
 
     [ObservableProperty]
     private string _title = "Alert rule";
@@ -85,8 +88,9 @@ public sealed partial class AlertRuleViewModel : ViewModelBase, IRefreshable
     [ObservableProperty]
     private bool _hasLoaded;
 
-    public AlertRuleViewModel(ILibreNmsClient client, ISettingsStore settings, INavigationService navigation, DashyNMS.Mobile.Alerts.NotifyRules? rules = null, IDialogService? dialogs = null, CorePolling? polling = null)
+    public AlertRuleViewModel(ILibreNmsClient client, ISettingsStore settings, INavigationService navigation, DashyNMS.Mobile.Alerts.NotifyRules? rules = null, IDialogService? dialogs = null, CorePolling? polling = null, RuleStore? store = null)
     {
+        _store = store;
         _dialogs = dialogs;
         _polling = polling;
         _client = client;
@@ -150,9 +154,21 @@ public sealed partial class AlertRuleViewModel : ViewModelBase, IRefreshable
         // rest fills in behind it; alerts and templates start now, alongside.
         SupplementaryStatus = null;
         OnPropertyChanged(nameof(HasSupplementaryStatus));
+        var scope = _store?.Scope();
         var alertsTask = BestEffort(() => _client.Alerts.ListAsync(AlertQuery.Open));
         var templatesTask = BestEffort(() => _client.AlertTemplates.ListAsync());
-        if (await _client.Rules.GetAsync(id) is not { } rule)
+        AlertRule? read;
+        int changes;
+        do
+        {
+            // One that started before the switch was saved would turn it back.
+            changes = _store?.Changes ?? 0;
+            read = await _client.Rules.GetAsync(id);
+        }
+        while (_store is not null && _store.Changes != changes);
+
+        _seenChanges = changes;
+        if (read is not { } rule)
         {
             ErrorMessage = "This rule is no longer in LibreNMS.";
             return;
@@ -160,10 +176,12 @@ public sealed partial class AlertRuleViewModel : ViewModelBase, IRefreshable
 
         // Failed rule requests leave the displayed rule's pending details valid.
         var generation = ++_generation;
+        _scope = scope;
         ShowRule(rule);
         ShowTargets(rule, _devices, _groups, _locations, _settings.Current);
         HasLoaded = true;
         OnPropertyChanged(nameof(CanChangeNotifications));
+        ShowPermissions();
         Extras = LoadExtrasAsync(rule, alertsTask, templatesTask, generation);
     });
 
@@ -259,6 +277,9 @@ public sealed partial class AlertRuleViewModel : ViewModelBase, IRefreshable
         Severity = rule.Severity;
         SeverityText = rule.Severity.ToDisplayString();
         IsDisabled = rule.Disabled;
+        ShowSwitch(!rule.Disabled);
+        IsMuted = rule.Extra?.Mute ?? false;
+        ChangeError = null;
         Condition = RuleText.ConditionSource(rule);
         ConditionNote = string.Join(" ", new[]
         {
@@ -320,6 +341,186 @@ public sealed partial class AlertRuleViewModel : ViewModelBase, IRefreshable
             : string.IsNullOrWhiteSpace(template.Name) ? $"Template {template.Id}" : template.Name;
         OnPropertyChanged(nameof(HasTemplate));
         OnPropertyChanged(nameof(HasNoTemplate));
+    }
+
+    // ------------------------------------------------------------ changing it (#844)
+
+    /// <summary>The Enabled switch. Moving it saves straight away, and it goes back if LibreNMS doesn't take it.</summary>
+    [ObservableProperty]
+    private bool _isRuleEnabled;
+
+    /// <summary>LibreNMS's old "Mute alerts": any save clears it, as the API has no field for it.</summary>
+    [ObservableProperty]
+    private bool _isMuted;
+
+    /// <summary>Why the switch or Delete didn't work, beside them rather than as a failure to load.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasChangeError))]
+    private string? _changeError;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanSwitch), nameof(CanEdit), nameof(SwitchNote))]
+    [NotifyCanExecuteChangedFor(nameof(EditCommand), nameof(DeleteCommand))]
+    private bool _isChanging;
+
+    private bool _showingSwitch;
+
+    public bool HasChangeError => ChangeError is not null;
+
+    /// <summary>Set by the page: a delete that ends after it was left mustn't go back from whatever is showing by then.</summary>
+    public bool IsShowing { get; set; } = true;
+
+    private bool _isDeleted;
+
+    /// <summary>The page is showing again: back if its rule was deleted meanwhile, and read again if anything was saved.</summary>
+    public Task ShowAsync()
+    {
+        IsShowing = true;
+        if (_isDeleted)
+        {
+            return _navigation.GoToAsync(Routes.Back);
+        }
+
+        RefreshIfChanged();
+        return Task.CompletedTask;
+    }
+
+    /// <summary>The rule is gone. Beside the list, the host clears its pane; on a page of its own it goes back.</summary>
+    public event EventHandler? Deleted;
+
+    /// <summary>Turned on or off, so a list beside it is out of date.</summary>
+    public event EventHandler? Switched;
+
+    public string? EditRefusedText => _store?.RefusedText(ApiPermission.EditRules);
+
+    public string? DeleteRefusedText => _store?.RefusedText(ApiPermission.DeleteRules);
+
+    public bool HasDeleteRefusedText => DeleteRefusedText is not null;
+
+    public bool CanEdit => _store is not null && HasLoaded && !IsChanging && EditRefusedText is null;
+
+    public bool CanSwitch => CanEdit;
+
+    public string SwitchNote => IsChanging ? "Saving…" : EditRefusedText ?? "Changes save straight away.";
+
+    partial void OnIsRuleEnabledChanged(bool value)
+    {
+        if (!_showingSwitch)
+        {
+            Switching = SwitchAsync(value);
+        }
+    }
+
+    /// <summary>The save the switch started; awaited by tests.</summary>
+    internal Task Switching { get; private set; } = Task.CompletedTask;
+
+    private async Task SwitchAsync(bool enabled)
+    {
+        var saved = await ChangeAsync(store => store.SetEnabledAsync(_ruleId, enabled, _scope));
+        if (!saved)
+        {
+            ShowSwitch(!IsDisabled);
+            return;
+        }
+
+        IsDisabled = !enabled;
+        IsMuted = false;
+        ShowSwitch(enabled); // a refresh may have moved it while this was saving
+        OnPropertyChanged(nameof(HeaderText));
+        Switched?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand(CanExecute = nameof(CanEdit))]
+    private Task EditAsync() => _navigation.GoToAsync(Routes.RuleEditor, new Dictionary<string, object> { [Routes.RuleIdParameter] = _ruleId });
+
+    private bool CanDelete() => _store is not null && _dialogs is not null && HasLoaded && !IsChanging && !HasDeleteRefusedText;
+
+    [RelayCommand(CanExecute = nameof(CanDelete))]
+    private async Task DeleteAsync()
+    {
+        if (!await _dialogs!.ConfirmDestructiveAsync("Delete rule",
+                $"Delete \"{_ruleName}\" from LibreNMS? It stops alerting for everyone. {Confirmations.CannotBeUndone}", "Delete")
+            || !await ChangeAsync(store => store.DeleteRuleAsync(_ruleId, _scope)))
+        {
+            return;
+        }
+
+        if (Deleted is { } deleted)
+        {
+            deleted(this, EventArgs.Empty);
+        }
+        else if (IsShowing)
+        {
+            await _navigation.GoToAsync(Routes.Back);
+        }
+        else
+        {
+            _isDeleted = true;
+        }
+    }
+
+    private async Task<bool> ChangeAsync(Func<RuleStore, Task<RuleSave>> change)
+    {
+        if (_store is null || IsChanging)
+        {
+            return false;
+        }
+
+        ChangeError = null;
+        IsChanging = true;
+        try
+        {
+            var result = await change(_store);
+            ChangeError = result switch
+            {
+                RuleSave.Gone => "This rule is no longer in LibreNMS.",
+                RuleSave.OtherServer => "Not changed: DashyNMS is connected to another server now.",
+                _ => null,
+            };
+            _seenChanges = _store.Changes;
+            return result == RuleSave.Saved;
+        }
+        catch (Exception ex) when (ex is LibreNmsApiException or HttpRequestException or OperationCanceledException or TimeoutException)
+        {
+            // Once the token is refused, the note by the switch or the button says why.
+            ShowPermissions();
+            ChangeError = ex is LibreNmsApiException api ? api.ToUserMessage() : Describe(ex);
+            return false;
+        }
+        finally
+        {
+            IsChanging = false;
+            ShowPermissions();
+        }
+    }
+
+    /// <summary>Reads it again when something was saved since, as an editor opened from here may have.</summary>
+    public void RefreshIfChanged()
+    {
+        ShowPermissions();
+        if (_store is not null && HasLoaded && _seenChanges != _store.Changes)
+        {
+            RefreshCommand.Execute(null);
+        }
+    }
+
+    private void ShowSwitch(bool enabled)
+    {
+        _showingSwitch = true;
+        IsRuleEnabled = enabled;
+        _showingSwitch = false;
+    }
+
+    private void ShowPermissions()
+    {
+        OnPropertyChanged(nameof(EditRefusedText));
+        OnPropertyChanged(nameof(DeleteRefusedText));
+        OnPropertyChanged(nameof(HasDeleteRefusedText));
+        OnPropertyChanged(nameof(CanEdit));
+        OnPropertyChanged(nameof(CanSwitch));
+        OnPropertyChanged(nameof(SwitchNote));
+        EditCommand.NotifyCanExecuteChanged();
+        DeleteCommand.NotifyCanExecuteChanged();
     }
 
     // ------------------------------------------------------------ notifications (#102)
@@ -401,8 +602,8 @@ public sealed partial class AlertRuleViewModel : ViewModelBase, IRefreshable
 }
 
 /// <summary>
-/// One alert template, read-only (#22): its titles and body, monospaced as
-/// written, and which rules use it.
+/// One alert template (#22): its titles and body, monospaced as written, and
+/// which rules use it. Edit opens <see cref="TemplateEditorViewModel"/> (#845).
 /// </summary>
 public sealed partial class AlertTemplateViewModel : ViewModelBase, IRefreshable
 {
@@ -428,8 +629,40 @@ public sealed partial class AlertTemplateViewModel : ViewModelBase, IRefreshable
     [ObservableProperty]
     private bool _hasLoaded;
 
-    public AlertTemplateViewModel(ILibreNmsClient client, INavigationService navigation)
+    private readonly RuleStore? _store;
+    private int _seenChanges;
+
+    /// <summary>Why it can't be changed with this account; null while it may be.</summary>
+    public string? RefusedText => _store?.RefusedText(ApiPermission.ChangeTemplates);
+
+    public bool HasRefusedText => RefusedText is not null;
+
+    public bool CanEdit => _store is not null && HasLoaded && !HasRefusedText;
+
+    [RelayCommand(CanExecute = nameof(CanEdit))]
+    private Task EditAsync() => _navigation.GoToAsync(Routes.TemplateEditor, new Dictionary<string, object> { [Routes.TemplateIdParameter] = TemplateId ?? 0 });
+
+    /// <summary>Reads it again when something was saved since, as its editor may have.</summary>
+    public void RefreshIfChanged()
     {
+        ShowPermission();
+        if (_store is not null && HasLoaded && _seenChanges != _store.Changes)
+        {
+            RefreshCommand.Execute(null);
+        }
+    }
+
+    private void ShowPermission()
+    {
+        OnPropertyChanged(nameof(RefusedText));
+        OnPropertyChanged(nameof(HasRefusedText));
+        OnPropertyChanged(nameof(CanEdit));
+        EditCommand.NotifyCanExecuteChanged();
+    }
+
+    public AlertTemplateViewModel(ILibreNmsClient client, INavigationService navigation, RuleStore? store = null)
+    {
+        _store = store;
         _client = client;
         _navigation = navigation;
     }
@@ -471,7 +704,8 @@ public sealed partial class AlertTemplateViewModel : ViewModelBase, IRefreshable
         }
 
         RulesStatus = string.Empty;
-        var template = await _client.AlertTemplates.GetAsync(id);
+        _seenChanges = _store?.Changes ?? 0;
+        var template = await RuleStore.ReadTemplateAsync(_client, id);
         if (template is null)
         {
             ErrorMessage = "This template is no longer in LibreNMS.";
@@ -524,10 +758,12 @@ public sealed partial class AlertTemplateViewModel : ViewModelBase, IRefreshable
             .Select(r => new AlertRuleItem(r, 0, name))
             .OrderBy(r => r.IsDisabled)
             .ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase));
-        UsedBy = template.AlertRules.Count == 0 ? "No explicit rule assignments. Default-template status is not reported." : "Assigned to " + RuleText.Count(template.AlertRules.Count, "rule");
+        UsedBy = template.AlertRules.Count == 0 && template.Name == TemplateEditorViewModel.DefaultTemplate ? "Used by every rule without a template of its own."
+            : template.AlertRules.Count == 0 ? "No explicit rule assignments. Default-template status is not reported." : "Assigned to " + RuleText.Count(template.AlertRules.Count, "rule");
         if (rulesAuthoritative && Rules.Count < template.AlertRules.Count)
             UsedBy += $" · {Rules.Count} available to this account";
         HasLoaded = true;
+        ShowPermission();
         OnPropertyChanged(nameof(HasRules));
 
         OnPropertyChanged(nameof(HasAlertTitle));

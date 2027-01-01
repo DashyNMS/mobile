@@ -18,7 +18,11 @@
 
         <controls:PageHeader x:Name="Header" Title="Alert rules" Margin="16,0">
             <controls:PageHeader.Actions>
+            <HorizontalStackLayout Spacing="4">
+            <controls:IconButton x:Name="TemplatesButton" Kind="Plain" Icon="{x:Static controls:Icons.Lines}" Command="{Binding OpenTemplatesCommand}" SemanticProperties.Description="Alert templates" />
+            <controls:IconButton x:Name="AddButton" Kind="Plain" Icon="{x:Static controls:Icons.Add}" Command="{Binding AddCommand}" SemanticProperties.Description="New rule" />
             <controls:IconButton x:Name="SearchButton" Kind="Plain" Icon="{x:Static controls:Icons.Search}" SemanticProperties.Description="Search rules" />
+            </HorizontalStackLayout>
             </controls:PageHeader.Actions>
         </controls:PageHeader>
 
@@ -94,7 +98,12 @@
             <Grid SafeAreaEdges="None">
             <RefreshView SafeAreaEdges="None" x:Name="PullRefresh" Command="{Binding RefreshCommand}">
                 <CollectionView controls:KeyboardDismiss.OnScroll="False" Margin="0,-1,0,0" x:Name="List" ItemsSource="{Binding Rules}" SelectionMode="None">
-                    <CollectionView.Header><BoxView HeightRequest="20" Color="Transparent" /></CollectionView.Header>
+                    <CollectionView.Header>
+                        <VerticalStackLayout>
+                            <BoxView HeightRequest="20" Color="Transparent" />
+                            <Label Style="{StaticResource Caption}" Padding="14,0,14,12" Text="{Binding RefusedText}" IsVisible="{Binding HasRefusedText}" LineBreakMode="WordWrap" />
+                        </VerticalStackLayout>
+                    </CollectionView.Header>
                     <CollectionView.Footer><BoxView x:Name="ListFoot" Color="Transparent" /></CollectionView.Footer>
                     <CollectionView.EmptyView>
                         <VerticalStackLayout Spacing="8" Padding="20,32" IsVisible="{Binding IsEmpty}">
@@ -105,7 +114,7 @@
                         </VerticalStackLayout>
                     </CollectionView.EmptyView>
                     <CollectionView.ItemTemplate>
-                        <!-- Read-only (#22): severity, the rule and complete wrapping condition,
+                        <!-- Severity, the rule and complete wrapping condition,
                              where it applies and its template, and what it has alerting. -->
                         <DataTemplate x:DataType="rules:AlertRuleItem">
                             <SwipeView controls:AskIntelligence.Enabled="True">

@@ -53,6 +53,10 @@ public static class RuleText
 
     public static string Name(AlertRule rule) => string.IsNullOrWhiteSpace(rule.Name) ? $"Rule {rule.Id}" : rule.Name;
 
+    /// <summary>"core-sw-01, edge-rtr-02, lab-ap-03 and 4 more": enough to recognise a choice without filling the page.</summary>
+    internal static string Names(IReadOnlyList<string> names) =>
+        names.Count <= 4 ? string.Join(", ", names) : $"{string.Join(", ", names.Take(3))} and {names.Count - 3} more";
+
     internal static string Count(int count, string thing) => count == 1 ? $"1 {thing}" : $"{count} {thing}s";
 }
 
@@ -114,14 +118,15 @@ public sealed record AlertRuleItem(AlertRule Rule, int Alerting, string? Templat
 }
 
 /// <summary>
-/// LibreNMS's alert rules, read-only (#22): desktop has the editor, but on a
-/// phone it's for seeing which rules exist and what they match while
-/// looking into an alert. Rules alerting now come first, then by severity.
+/// LibreNMS's alert rules (#22): which exist and what they match, with adding
+/// one (#844) and the alert templates (#845) from here. Rules alerting now
+/// come first, then by severity.
 /// </summary>
 public sealed partial class AlertRulesViewModel : ViewModelBase, IRefreshable
 {
     private readonly ILibreNmsClient _client;
     private readonly INavigationService _navigation;
+    private readonly RuleStore? _store;
     private IReadOnlyList<AlertRuleItem> _all = [];
     private bool _loaded;
     private int? _selectedId;
@@ -158,8 +163,9 @@ public sealed partial class AlertRulesViewModel : ViewModelBase, IRefreshable
     [ObservableProperty]
     private bool _showDisabled = true;
 
-    public AlertRulesViewModel(ILibreNmsClient client, INavigationService navigation)
+    public AlertRulesViewModel(ILibreNmsClient client, INavigationService navigation, RuleStore? store = null)
     {
+        _store = store;
         _client = client;
         _navigation = navigation;
     }
@@ -235,6 +241,28 @@ public sealed partial class AlertRulesViewModel : ViewModelBase, IRefreshable
 
     [RelayCommand]
     private void ToggleAlerting() => OnlyAlerting = !OnlyAlerting;
+
+    /// <summary>Why a rule can't be added with this account; null while it may be.</summary>
+    public string? RefusedText => _store?.RefusedText(ApiPermission.CreateRules);
+
+    public bool HasRefusedText => RefusedText is not null;
+
+    private bool CanAdd() => !HasRefusedText;
+
+    /// <summary>An ID of none is a new rule: Shell drops a query with nothing in it.</summary>
+    [RelayCommand(CanExecute = nameof(CanAdd))]
+    private Task AddAsync() => _navigation.GoToAsync(Routes.RuleEditor, new Dictionary<string, object> { [Routes.RuleIdParameter] = 0 });
+
+    [RelayCommand]
+    private Task OpenTemplatesAsync() => _navigation.GoToAsync(Routes.AlertTemplates);
+
+    /// <summary>LibreNMS may have refused one since the page was last shown.</summary>
+    public void ShowPermission()
+    {
+        OnPropertyChanged(nameof(RefusedText));
+        OnPropertyChanged(nameof(HasRefusedText));
+        AddCommand.NotifyCanExecuteChanged();
+    }
 
     [RelayCommand]
     private Task RefreshAsync() => RunAsync(async () =>

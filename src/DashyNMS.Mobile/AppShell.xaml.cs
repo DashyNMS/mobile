@@ -57,6 +57,12 @@ public partial class AppShell : Shell
 		Routing.RegisterRoute(Routes.SpotlightPicker, typeof(SpotlightPickerPage));
 		Routing.RegisterRoute(Routes.AlertRule, typeof(AlertRulePage));
 		Routing.RegisterRoute(Routes.AlertTemplate, typeof(AlertTemplatePage));
+		Routing.RegisterRoute(Routes.AlertTemplates, typeof(AlertTemplatesPage));
+		Routing.RegisterRoute(Routes.RuleEditor, typeof(RuleEditorPage));
+		Routing.RegisterRoute(Routes.RuleCondition, typeof(RuleConditionPage));
+		Routing.RegisterRoute(Routes.RuleField, typeof(RuleFieldPage));
+		Routing.RegisterRoute(Routes.Checklist, typeof(ChecklistPage));
+		Routing.RegisterRoute(Routes.TemplateEditor, typeof(TemplateEditorPage));
 		Routing.RegisterRoute(Routes.GraylogSettings, typeof(GraylogSettingsPage));
 		Routing.RegisterRoute(Routes.UnimusSettings, typeof(UnimusSettingsPage));
 		Routing.RegisterRoute(Routes.UnimusBackups, typeof(UnimusBackupsPage));

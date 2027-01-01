@@ -41,4 +41,42 @@ Choose **Export as CSV** to share the alerts shown. Check the file before sendin
 
 ## See what a rule does
 
-**More → Alert rules** lists each rule, what it matches and what it is alerting. Rules are read-only on the phone. A rule that tests a field your LibreNMS version has removed says what to use instead.
+**More → Alert rules** lists each rule, what it matches and what it is alerting. Tap a rule to read it. A rule that tests a field your LibreNMS version has removed says what to use instead.
+
+## Create or change a rule
+
+Rules belong to LibreNMS, so a change here affects everyone who uses your server.
+
+1. Open **More → Alert rules** and tap **New rule** (+), or open a rule and tap **Edit** (the pencil).
+2. Give it a name and a severity.
+3. Under **Alert when**, tap **Add condition** and choose a field, a test and a value. Field names are LibreNMS's own, and only those your server has are offered. Tap **All of these match** to change it to any.
+4. Use **Add group** for conditions that belong together, such as "port is down and (type is network or type is firewall)". Tap a group to change or remove it.
+5. Tap the row under **Applies to** to tick devices, groups and locations. Tick nothing to cover every device, or turn on **Everything except what's ticked**.
+6. Tap **Save**. Going back without saving discards your changes.
+
+![Editing an alert rule's conditions](../images/rule-editor.png)
+
+If somebody else changed the rule after you opened it, DashyNMS asks before replacing their changes.
+
+To turn a rule on or off, open it and use **Enabled**, which saves straight away. **Delete rule** is at the bottom of the same page and asks first.
+
+Some things stay in LibreNMS, because its API can't set them safely:
+
+- **Who is told, and when.** Delays, repeats and the rule's operation are set on LibreNMS's own rule page.
+- **Mute alerts.** You can't mute a rule here. A rule that still has LibreNMS's old **Mute alerts** setting loses it on any save, and DashyNMS warns you first.
+
+## Create or change an alert template
+
+A template is the text of the notifications LibreNMS sends.
+
+1. In **More → Alert rules**, tap **Alert templates**, then **New template** (+), or open one and tap **Edit**.
+2. Write the titles and the body. Tap a name under **Insert** to add a value such as the hostname at the cursor.
+3. Tap **Preview** to read it with sample values. LibreNMS fills in the real ones when it sends an alert.
+4. Tap the row under **Used by** to tick the rules that use it.
+5. Tap **Save**. LibreNMS checks the template, and if it has a mistake its message appears at the top and nothing is saved.
+
+![Previewing an alert template with sample values](../images/template-editor.png)
+
+Rules without a template of their own use LibreNMS's **Default Alert Template**. A template can only be deleted in LibreNMS.
+
+If your LibreNMS account isn't allowed to change rules or templates, those buttons are turned off and the page says why.

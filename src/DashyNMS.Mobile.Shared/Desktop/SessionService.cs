@@ -36,6 +36,13 @@ public interface ISessionService : DesktopNMS.Core.Services.IConnectionState
     /// </summary>
     DashyNMS.Mobile.Services.SessionScope? CurrentScope { get; }
 
+    /// <summary>
+    /// Cancelled just before another connection replaces this one. A change to the server is
+    /// sent with it: Core retries a failed PUT on whichever connection it has by then, where
+    /// the same ID is something else (#844).
+    /// </summary>
+    CancellationToken ConnectionToken { get; }
+
     /// <summary>Version details of the connected instance, populated on sign-in.</summary>
     SystemInfo? ServerInfo { get; }
 
@@ -105,6 +112,7 @@ public sealed class SessionService : ISessionService
     /// </summary>
     private readonly object _switching = new();
     private long _generation;
+    private CancellationTokenSource _ending = new();
 
     public SessionService(
         ILibreNmsClient client,
@@ -135,6 +143,17 @@ public sealed class SessionService : ISessionService
     public LibreNmsConnection? Connection => _client.Connection;
 
     public long ConnectionGeneration => Interlocked.Read(ref _generation);
+
+    public CancellationToken ConnectionToken
+    {
+        get
+        {
+            lock (_switching)
+            {
+                return _ending.Token;
+            }
+        }
+    }
 
     public DashyNMS.Mobile.Services.SessionScope? CurrentScope
     {
@@ -309,6 +328,8 @@ public sealed class SessionService : ISessionService
         lock (_switching)
         {
             Interlocked.Increment(ref _generation);
+            _ending.Cancel();
+            _ending = new CancellationTokenSource();
             change();
         }
     }

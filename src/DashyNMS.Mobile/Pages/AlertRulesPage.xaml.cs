@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace DashyNMS.Mobile.Pages;
 
-/// <summary>LibreNMS's alert rules, read-only (#22): from More, or pinned to the tab bar.</summary>
+/// <summary>LibreNMS's alert rules (#22): from More, or pinned to the tab bar.</summary>
 public partial class AlertRulesPage : ContentPage, IDetailHost, ISearchHost, IActivePage
 {
 	private readonly AlertRulesViewModel _viewModel;
@@ -30,7 +30,8 @@ public partial class AlertRulesPage : ContentPage, IDetailHost, ISearchHost, IAc
 #if IOS
         SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.None, SafeAreaRegions.Container, SafeAreaRegions.None, SafeAreaRegions.None);
         Header.BackInGlass = TabBarButtons.IsAvailable;
-        SearchButton.IsVisible = !TabBarButtons.IsAvailable;
+        SearchButton.IsVisible = AddButton.IsVisible = TemplatesButton.IsVisible = !TabBarButtons.IsAvailable;
+        viewModel.AddCommand.CanExecuteChanged += (_, _) => Dispatcher.Dispatch(PlaceControls);
         List.HandlerChanged += (_, _) => StopInsets();
         List.Loaded += (_, _) => StopInsets();
 #endif
@@ -47,6 +48,14 @@ public partial class AlertRulesPage : ContentPage, IDetailHost, ISearchHost, IAc
 		var view = new AlertRuleView(services.GetRequiredService<AlertRuleViewModel>());
 		view.Bar.ShowsBack = false;
 		view.Load(parameters);
+        view.ViewModel.Switched += (_, _) => _viewModel.RefreshCommand.Execute(null);
+        view.ViewModel.Deleted += (_, _) => OnDeleted(view);
+#if IOS
+        view.ViewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(AlertRuleViewModel.CanEdit)) Dispatcher.Dispatch(PlaceControls);
+        };
+#endif
 		Split.Detail = _detail = view;
         _detailId = view.ViewModel.RuleId;
         _viewModel.Select(_detailId);
@@ -54,11 +63,27 @@ public partial class AlertRulesPage : ContentPage, IDetailHost, ISearchHost, IAc
 		return true;
 	}
 
+    /// <summary>Another rule may have been opened beside the list while it was being deleted.</summary>
+    private void OnDeleted(AlertRuleView view)
+    {
+        if (ReferenceEquals(_detail, view))
+        {
+            Split.Detail = _detail = null;
+            _detailId = null;
+            _viewModel.Select(null);
+            PlaceControls();
+        }
+
+        _viewModel.RefreshCommand.Execute(null);
+    }
+
 	// Every time: what's alerting changes while you're away.
 	protected override void OnAppearing()
 	{
 		base.OnAppearing();
         Activate();
+        _viewModel.ShowPermission();
+        _detail?.ViewModel.RefreshIfChanged();
 		_viewModel.RefreshCommand.Execute(null);
 	}
 
@@ -69,11 +94,7 @@ public partial class AlertRulesPage : ContentPage, IDetailHost, ISearchHost, IAc
         Header.Apply(this);
         _edges ??= CoveredEdges.Watch(this, PlaceControls);
 #if IOS
-        List<GlassAction> actions = [];
-        if (PageHeader.IsPushed(this))
-            actions.Add(new("chevron.backward", "Back to " + BackBar.PreviousTitle(this),
-                () => _ = Shell.Current.GoToAsync(".."), IsBack: true));
-        TabBarButtons.Show(this, OpenSearch, "Search rules", actions);
+        _glass = null;
         TabBarButtons.Moved -= OnGlassMoved;
         TabBarButtons.Moved += OnGlassMoved;
 #endif
@@ -100,6 +121,9 @@ public partial class AlertRulesPage : ContentPage, IDetailHost, ISearchHost, IAc
     {
         // Watcher and glass callbacks can already be queued when a child takes ownership.
         if (!_active || !ActivePage.IsCurrent(this)) return;
+#if IOS
+        ShowGlass();
+#endif
 
         var clear = CoveredEdges.ForScrolling(this);
         var outside = Math.Max(0, Width - Body.Width);
@@ -141,6 +165,36 @@ public partial class AlertRulesPage : ContentPage, IDetailHost, ISearchHost, IAc
     }
 
 #if IOS
+    private (string? Back, string? Edit, bool CanAdd, bool CanEdit, PageActionPlace Place)? _glass;
+
+    /// <summary>
+    /// New rule and Alert templates, with Edit for the rule beside the list: next to the
+    /// title where there's room, and otherwise by the tab bar with Back and search.
+    /// </summary>
+    private void ShowGlass()
+    {
+        if (!TabBarButtons.IsAvailable) return;
+        var shown = Split.IsSplit ? _detail?.ViewModel : null;
+        var state = (Back: PageHeader.IsPushed(this) ? BackBar.PreviousTitle(this) : null, Edit: shown?.Title,
+            CanAdd: _viewModel.AddCommand.CanExecute(null), CanEdit: shown?.CanEdit ?? false,
+            Place: Header.ResolveActionPlacement(this, shown is null ? 2 : 3));
+        if (_glass == state) return;
+        _glass = state;
+        List<GlassAction> actions =
+        [
+            new("plus", "New rule", () => _viewModel.AddCommand.Execute(null), IsEnabled: state.CanAdd),
+            new("doc.text", "Alert templates", () => _viewModel.OpenTemplatesCommand.Execute(null)),
+        ];
+        if (shown is not null)
+            actions.Insert(0, new("pencil", $"Edit {state.Edit}", () => shown.EditCommand.Execute(null), IsEnabled: state.CanEdit));
+        List<GlassAction> bar = state.Back is { } back
+            ? [new("chevron.backward", "Back to " + back, () => _ = Shell.Current.GoToAsync(".."), IsBack: true)]
+            : [];
+        var beside = state.Place == PageActionPlace.HeaderGlass;
+        Header.SetHeaderGlass(beside ? actions : []);
+        TabBarButtons.Show(this, OpenSearch, "Search rules", beside ? bar : [.. bar, .. actions]);
+    }
+
     private void OnGlassMoved(object? sender, EventArgs e) => Dispatcher.Dispatch(PlaceControls);
     private void StopInsets()
     {

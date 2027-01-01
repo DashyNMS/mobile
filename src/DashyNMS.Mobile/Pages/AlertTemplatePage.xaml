@@ -10,7 +10,7 @@
     SafeAreaEdges="Container"
     Title="{Binding Title}">
 
-    <!-- One alert template, read-only (#22), laid out as a rule's page (#122): a header card,
+    <!-- One alert template (#22), laid out as a rule's page (#122): a header card,
          the titles and body as written, then the rules that use it. -->
     <!-- The busy card while it loads, or after a pull; no platform spinner (#111, #123). -->
     <Grid x:Name="Root">
@@ -40,6 +40,8 @@
                             <Label Style="{StaticResource Faint}" Text="{Binding UsedBy}" />
                         </VerticalStackLayout>
                     </Border>
+                    <Button x:Name="EditButton" Style="{StaticResource SecondaryButton}" Text="Edit template" Command="{Binding EditCommand}" IsVisible="{Binding HasLoaded}" />
+                    <Label Style="{StaticResource Caption}" Margin="4,0" Text="{Binding RefusedText}" IsVisible="{Binding HasRefusedText}" LineBreakMode="WordWrap" />
 
                     <Label Style="{StaticResource SectionHeader}" Text="Alert title" Margin="4,8,0,0" IsVisible="{Binding HasAlertTitle}" />
                     <Border StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="12,10" IsVisible="{Binding HasAlertTitle}"
@@ -71,7 +73,7 @@
                         <VerticalStackLayout BindableLayout.ItemsSource="{Binding Rules}" Margin="0,-1,0,0">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="rules:AlertRuleItem">
-                                    <Grid Style="{StaticResource ListRow}" MinimumHeightRequest="44" SemanticProperties.Description="{Binding RelatedRuleDescription}" SemanticProperties.Hint="Opens the read-only rule" ColumnDefinitions="Auto,*,Auto" RowDefinitions="*,Auto" ColumnSpacing="12">
+                                    <Grid Style="{StaticResource ListRow}" MinimumHeightRequest="44" SemanticProperties.Description="{Binding RelatedRuleDescription}" SemanticProperties.Hint="Opens the rule" ColumnDefinitions="Auto,*,Auto" RowDefinitions="*,Auto" ColumnSpacing="12">
                                         <Grid.Triggers>
                                             <DataTrigger TargetType="Grid" Binding="{Binding IsDisabled}" Value="True">
                                                 <Setter Property="Opacity" Value="0.55" />

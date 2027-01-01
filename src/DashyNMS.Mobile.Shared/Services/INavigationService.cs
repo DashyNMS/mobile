@@ -231,7 +231,7 @@ public static class Routes
     /// <summary>Groups &amp; locations, pushed from the Devices tab.</summary>
     public const string GroupsLocations = "groupslocations";
 
-    /// <summary>LibreNMS's alert rules, read-only (#22).</summary>
+    /// <summary>LibreNMS's alert rules (#22).</summary>
     public const string AlertRules = "alertrules";
 
     /// <summary>One alert rule, with <see cref="RuleIdParameter"/> (#22).</summary>
@@ -239,6 +239,33 @@ public static class Routes
 
     /// <summary>One alert template, with <see cref="TemplateIdParameter"/> (#22).</summary>
     public const string AlertTemplate = "alerttemplate";
+
+    /// <summary>LibreNMS's alert templates (#845).</summary>
+    public const string AlertTemplates = "alerttemplates";
+
+    /// <summary>Creates or edits an alert rule (#844), with <see cref="RuleIdParameter"/>: 0 for a new one.</summary>
+    public const string RuleEditor = "ruleeditor";
+
+    /// <summary>One condition of the rule being edited, with <see cref="RuleConditionParameter"/>.</summary>
+    public const string RuleCondition = "rulecondition";
+
+    /// <summary>Query attribute: a <c>RuleConditionRequest</c>, for <see cref="RuleCondition"/>.</summary>
+    public const string RuleConditionParameter = "condition";
+
+    /// <summary>The field a condition tests, with <see cref="RuleFieldParameter"/>.</summary>
+    public const string RuleField = "rulefield";
+
+    /// <summary>Query attribute: a <c>RuleFieldRequest</c>, for <see cref="RuleField"/>.</summary>
+    public const string RuleFieldParameter = "field";
+
+    /// <summary>What a rule covers, or which rules use a template, with <see cref="ChecklistParameter"/>.</summary>
+    public const string Checklist = "checklist";
+
+    /// <summary>Query attribute: a <c>ChecklistRequest</c>, for <see cref="Checklist"/>.</summary>
+    public const string ChecklistParameter = "checklist";
+
+    /// <summary>Creates or edits an alert template (#845), with <see cref="TemplateIdParameter"/>: 0 for a new one.</summary>
+    public const string TemplateEditor = "templateeditor";
 
     /// <summary>Query attribute: which graph <see cref="DeviceGraphs"/> opens on - the one tapped (#119); else its first.</summary>
     public const string GraphParameter = "graph";

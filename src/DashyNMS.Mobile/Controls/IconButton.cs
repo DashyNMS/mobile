@@ -80,6 +80,12 @@ public static class Icons
 
     /// <summary>A tick: something asked for has finished.</summary>
     public const string Tick = "M5 12.5 10 17.5 19 7";
+
+    /// <summary>A plus: a new rule or template.</summary>
+    public const string Add = "M12 5V19 M5 12H19";
+
+    /// <summary>A pencil: change what's shown.</summary>
+    public const string Edit = "M4 20H8L19 9 15 5 4 16Z M13 7 17 11";
 }
 
 /// <summary>How an <see cref="IconButton"/> draws.</summary>

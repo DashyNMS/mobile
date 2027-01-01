@@ -4,7 +4,7 @@ using DashyNMS.Mobile.Controls;
 
 namespace DashyNMS.Mobile.Pages;
 
-/// <summary>Shown via <see cref="Routes.AlertTemplate"/>: one alert template, read-only (#22).</summary>
+/// <summary>Shown via <see cref="Routes.AlertTemplate"/>: one alert template (#22, #845).</summary>
 public partial class AlertTemplatePage : ContentPage, IQueryAttributable, IActivePage
 {
 	private readonly AlertTemplateViewModel _viewModel;
@@ -16,6 +16,11 @@ public partial class AlertTemplatePage : ContentPage, IQueryAttributable, IActiv
 		InitializeComponent();
 		BindingContext = _viewModel = viewModel;
 #if IOS
+        if (TabBarButtons.IsAvailable) EditButton.IsVisible = false; // it's in the glass beside Back
+        viewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(AlertTemplateViewModel.CanEdit) && _edges is not null && viewModel.CanEdit != _canEdit) Dispatcher.Dispatch(ShowGlass);
+        };
         Microsoft.Maui.Controls.PlatformConfiguration.iOSSpecific.Page.SetUseSafeArea(this, false);
         SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.None, SafeAreaRegions.Container, SafeAreaRegions.None, SafeAreaRegions.None);
         Scroller.HandlerChanged += (_, _) => StopInsets();
@@ -39,6 +44,7 @@ public partial class AlertTemplatePage : ContentPage, IQueryAttributable, IActiv
 	{
 		base.OnAppearing();
 		Activate();
+		_viewModel.RefreshIfChanged();
 	}
 
 	public void Activate()
@@ -53,9 +59,7 @@ public partial class AlertTemplatePage : ContentPage, IQueryAttributable, IActiv
         }
 #if IOS
         TopBar.IsVisible = !TabBarButtons.IsAvailable;
-        TabBarButtons.Show(this, null, string.Empty,
-            [new("chevron.backward", "Back to " + BackBar.PreviousTitle(this),
-                () => _ = Shell.Current.GoToAsync(".."), IsBack: true)]);
+        ShowGlass();
         TabBarButtons.Moved -= OnGlassMoved;
         TabBarButtons.Moved += OnGlassMoved;
 #endif
@@ -91,13 +95,24 @@ public partial class AlertTemplatePage : ContentPage, IQueryAttributable, IActiv
     private void OnResumed(object? sender, EventArgs e)
     {
 #if IOS
-        TabBarButtons.Show(this, null, string.Empty,
-            [new("chevron.backward", "Back to " + BackBar.PreviousTitle(this),
-                () => _ = Shell.Current.GoToAsync(".."), IsBack: true)]);
+        ShowGlass();
 #endif
         Dispatcher.Dispatch(PlaceControls);
     }
 #if IOS
+    private bool _canEdit;
+
+    private void ShowGlass()
+    {
+        if (_edges is null || !ActivePage.IsCurrent(this)) return;
+        _canEdit = _viewModel.CanEdit;
+        TabBarButtons.Show(this, null, string.Empty,
+        [
+            new("chevron.backward", "Back to " + BackBar.PreviousTitle(this), () => _ = Shell.Current.GoToAsync(".."), IsBack: true),
+            new("pencil", "Edit template", () => _viewModel.EditCommand.Execute(null), IsEnabled: _canEdit),
+        ]);
+    }
+
     private void OnGlassMoved(object? sender, EventArgs e) => Dispatcher.Dispatch(PlaceControls);
 
     private void StopInsets()
