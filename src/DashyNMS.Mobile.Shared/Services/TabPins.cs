@@ -65,7 +65,7 @@ public sealed class TabPins
 
     internal const string Key = "tabpins";
 
-    /// <summary>Groups and Locations were one page until 2.2.0 (#842): its pin becomes Groups.</summary>
+    /// <summary>Groups and Locations were one page until 27.1.0 (#842): its pin becomes Groups.</summary>
     private const string OldGroupsAndLocations = "GroupsLocations";
 
     private readonly IAppPreferences _preferences;

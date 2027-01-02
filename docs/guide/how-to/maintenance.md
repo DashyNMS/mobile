@@ -12,6 +12,8 @@
 
 Going back discards the form without scheduling anything. If LibreNMS refuses one device, DashyNMS names it and still schedules the others; if LibreNMS refuses your account as a whole, scheduling stops there and leaves any earlier devices scheduled. Scheduling requires permission on your LibreNMS account.
 
+To put every device in a poller group into maintenance when its pollers have stopped, see [Quiet a group whose pollers are off](polling.md#quiet-a-group-whose-pollers-are-off).
+
 ## Rediscover a device
 
 After changing a device's hardware or ports, open it and choose **Rediscover**. A card under the device's header says when you asked, and stays there on the device's section pages too. LibreNMS runs discovery when it is next able to, so this can take several minutes.

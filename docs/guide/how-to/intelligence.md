@@ -12,7 +12,7 @@ On iPhone and iPad, Apple Intelligence works out the answers on the device. Your
 - A device that supports Apple Intelligence.
 - Apple Intelligence turned on in the Settings app, under **Apple Intelligence & Siri**, with its model downloaded.
 
-Intelligence is not available on Android, or on older iPhones and iPads, in 2.1.
+Intelligence is not available on Android, or on older iPhones and iPads, in 27.1.
 
 ## Turn it on
 
