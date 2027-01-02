@@ -228,8 +228,26 @@ public static class Routes
     /// <summary>Settings › Notifications › Add a rule (#167): a rule on every device for the chosen mode's list.</summary>
     public const string AddNotifyRule = "addnotifyrule";
 
-    /// <summary>Groups &amp; locations, pushed from the Devices tab.</summary>
-    public const string GroupsLocations = "groupslocations";
+    /// <summary>LibreNMS's device groups (#842).</summary>
+    public const string Groups = "groups";
+
+    /// <summary>LibreNMS's locations (#842).</summary>
+    public const string Locations = "locations";
+
+    /// <summary>One device group or location (#842), with <see cref="PlaceParameter"/>.</summary>
+    public const string Place = "place";
+
+    /// <summary>Query attribute: a <c>PlaceRef</c>, for <see cref="Place"/>.</summary>
+    public const string PlaceParameter = "place";
+
+    /// <summary>Creates or edits a device group (#842), with <see cref="PlaceIdParameter"/>: 0 for a new one.</summary>
+    public const string GroupEditor = "groupeditor";
+
+    /// <summary>Creates or edits a location (#842), with <see cref="PlaceIdParameter"/>: 0 for a new one.</summary>
+    public const string LocationEditor = "locationeditor";
+
+    /// <summary>Query attribute: a device group's or location's id, for its form.</summary>
+    public const string PlaceIdParameter = "placeid";
 
     /// <summary>LibreNMS's alert rules (#22).</summary>
     public const string AlertRules = "alertrules";
@@ -258,7 +276,7 @@ public static class Routes
     /// <summary>Query attribute: a <c>RuleFieldRequest</c>, for <see cref="RuleField"/>.</summary>
     public const string RuleFieldParameter = "field";
 
-    /// <summary>What a rule covers, or which rules use a template, with <see cref="ChecklistParameter"/>.</summary>
+    /// <summary>What a rule covers, which rules use a template, or the devices in a group, with <see cref="ChecklistParameter"/>.</summary>
     public const string Checklist = "checklist";
 
     /// <summary>Query attribute: a <c>ChecklistRequest</c>, for <see cref="Checklist"/>.</summary>
@@ -282,7 +300,7 @@ public static class Routes
     /// <summary>Query attribute: a device group's name (or the "not in a group" key), for <see cref="Devices"/>.</summary>
     public const string GroupParameter = "group";
 
-    /// <summary>Query attribute: a location's name, for <see cref="Devices"/>.</summary>
+    /// <summary>Query attribute: a location's name, for <see cref="Devices"/> or <see cref="Map"/>.</summary>
     public const string LocationParameter = "location";
 
     /// <summary>Query attribute: a <c>DeviceState</c> to show only, for <see cref="Devices"/>.</summary>

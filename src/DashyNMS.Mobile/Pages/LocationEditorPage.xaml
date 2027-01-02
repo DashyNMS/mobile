@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="DashyNMS.Mobile.Pages.LocationEditorPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:DashyNMS.Mobile.Controls"
+    xmlns:places="clr-namespace:DashyNMS.Mobile.Places;assembly=DashyNMS.Mobile.Shared"
+    x:DataType="places:LocationEditorViewModel"
+    HideSoftInputOnTapped="True"
+    Title="{Binding Title}">
+
+    <controls:SetupLayout x:Name="Setup">
+        <controls:SetupLayout.Header>
+            <controls:PageHeader x:Name="Header" Title="{Binding Title}" />
+        </controls:SetupLayout.Header>
+        <controls:SetupLayout.Body>
+            <Grid SafeAreaEdges="None">
+                <ScrollView x:Name="FormScroll" SafeAreaEdges="None">
+                    <VerticalStackLayout Padding="0,20,0,12" Spacing="12" SafeAreaEdges="None">
+                        <Label Style="{StaticResource Caption}" Text="Nothing changes in LibreNMS until you save. Back discards your changes." LineBreakMode="WordWrap" />
+                        <Label Style="{StaticResource Caption}" Text="{Binding RefusedText}" IsVisible="{Binding HasRefusedText}" LineBreakMode="WordWrap" />
+                        <Label Style="{StaticResource Error}" Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}" LineBreakMode="WordWrap" />
+                        <Button Style="{StaticResource SecondaryButton}" Text="Retry" Command="{Binding ReloadCommand}" IsVisible="{Binding CanRetry}" />
+                        <VerticalStackLayout Spacing="12" IsVisible="{Binding IsReady}" IsEnabled="{Binding CanEdit}" SafeAreaEdges="None">
+                            <Border Style="{StaticResource Card}">
+                                <VerticalStackLayout Spacing="4">
+                                    <controls:SetupSection Label="Name">
+                                        <Border Style="{StaticResource Field}"><Entry Text="{Binding Name}" Placeholder="DC1, London" SemanticProperties.Description="Location name" /></Border>
+                                    </controls:SetupSection>
+                                    <Label Style="{StaticResource Caption}" Margin="0,0,0,8" LineBreakMode="WordWrap"
+                                           Text="LibreNMS puts a device here when the device reports this name as its location." />
+                                    <controls:SetupSection Label="Latitude (-90 to 90)">
+                                        <Border Style="{StaticResource Field}"><Entry Text="{Binding Latitude}" HandlerChanged="OnNumericHandlerChanged" Placeholder="51.5074" SemanticProperties.Description="Latitude" SemanticProperties.Hint="From -90 to 90" /></Border>
+                                    </controls:SetupSection>
+                                    <controls:SetupSection Label="Longitude (-180 to 180)">
+                                        <Border Style="{StaticResource Field}"><Entry Text="{Binding Longitude}" HandlerChanged="OnNumericHandlerChanged" Placeholder="-0.1278" SemanticProperties.Description="Longitude" SemanticProperties.Hint="From -180 to 180" /></Border>
+                                    </controls:SetupSection>
+                                    <Label Style="{StaticResource Caption}" IsVisible="{Binding IsMovedByDevices}" LineBreakMode="WordWrap"
+                                           Text="LibreNMS may move this location again if its devices report coordinates of their own." />
+                                </VerticalStackLayout>
+                            </Border>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </ScrollView>
+                <BoxView HeightRequest="20" VerticalOptions="Start" InputTransparent="True" AutomationProperties.IsInAccessibleTree="False">
+                    <BoxView.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Offset="0" Color="{AppThemeBinding Light={StaticResource BackgroundLight}, Dark={StaticResource BackgroundDark}}" />
+                            <GradientStop Offset="1" Color="{AppThemeBinding Light={StaticResource BackgroundLightClear}, Dark={StaticResource BackgroundDarkClear}}" />
+                        </LinearGradientBrush>
+                    </BoxView.Background>
+                </BoxView>
+                <controls:BusyCard Text="{Binding BusyText}" IsVisible="{Binding IsBusy}" VerticalOptions="Start" Margin="0,20,0,0" ZIndex="1" />
+            </Grid>
+        </controls:SetupLayout.Body>
+        <controls:SetupLayout.PrimaryAction>
+            <Button Text="Save" Command="{Binding SaveCommand}" HorizontalOptions="Fill" Margin="0,12,0,0" />
+        </controls:SetupLayout.PrimaryAction>
+    </controls:SetupLayout>
+
+</ContentPage>

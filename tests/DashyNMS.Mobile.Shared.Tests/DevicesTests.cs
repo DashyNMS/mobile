@@ -291,8 +291,9 @@ public sealed class DevicesViewModelTests
         vm.SearchText = "something old";
         vm.ShowUp = false;
 
-        // As arriving from Groups & locations: set, then the tab refreshes.
+        // As arriving from a group's details: set, then the tab refreshes.
         vm.ShowOnly(group: "London kit");
+        vm.SelectedGroup = null!; // as the page's picker does with a choice it doesn't offer yet
         await vm.RefreshCommand.ExecuteAsync(null);
         await vm.Extras;
 
@@ -304,6 +305,88 @@ public sealed class DevicesViewModelTests
         vm.ShowOnly(location: "Leeds");
         Assert.Equal(["access-sw"], Names(vm));
         Assert.Null(vm.SelectedGroup.Key);
+
+        var fresh = NewViewModel();
+        fresh.ShowOnly(location: "Leeds");
+        fresh.SelectedLocation = null!;
+        await fresh.RefreshCommand.ExecuteAsync(null);
+        Assert.Equal(["access-sw"], Names(fresh));
+
+        // Only until it's shown: another choice since then holds.
+        fresh.SelectedLocation = fresh.LocationOptions[0];
+        await fresh.RefreshCommand.ExecuteAsync(null);
+        Assert.Null(fresh.SelectedLocation.Key);
+    }
+
+    [Fact]
+    public async Task A_group_asked_for_never_shows_every_device_while_or_when_its_members_cannot_be_read()
+    {
+        var members = new TaskCompletionSource<IReadOnlyDictionary<int, IReadOnlyList<string>>>();
+        var client = Fakes.Client(devices: [Fakes.Device(1, "core-sw"), Fakes.Device(2, "access-sw")]);
+        client.DeviceGroups.GetMembershipByDeviceAsync(default).ReturnsForAnyArgs(_ => members.Task);
+        var vm = new DevicesViewModel(client, _navigation, _settings, _bookmarks, _time);
+        vm.ShowOnly(group: "Core");
+        vm.SelectedGroup = null!;
+        await vm.RefreshCommand.ExecuteAsync(null);
+        Assert.Empty(vm.Devices);
+        Assert.Equal("Loading the group's devices…", vm.EmptyText);
+
+        members.SetException(new LibreNmsApiException("Timed out"));
+        await vm.Extras;
+        Assert.Empty(vm.Devices);
+        Assert.StartsWith("Couldn't load which devices are in this group.", vm.EmptyText);
+        Assert.Equal("Group Core", vm.FiltersText);
+        Assert.True(vm.HasActiveFilters);
+
+        members = new();
+        string? shown = null;
+        vm.PropertyChanged += (_, e) => shown = e.PropertyName == nameof(vm.EmptyText) ? vm.EmptyText : shown;
+        await vm.RefreshCommand.ExecuteAsync(null);
+        Assert.Equal("Loading the group's devices…", shown);
+        members.SetResult(new Dictionary<int, IReadOnlyList<string>> { [1] = ["Core"] });
+        await vm.Extras;
+        Assert.Equal(["core-sw"], Names(vm));
+    }
+
+    [Fact]
+    public async Task A_choice_made_since_a_shortcut_wins_over_it()
+    {
+        var vm = NewViewModel();
+        await vm.RefreshCommand.ExecuteAsync(null);
+        await vm.Extras;
+        vm.ShowOnly(location: "Just added");
+        vm.SelectedLocation = vm.LocationOptions.Single(o => o.Key == "Leeds");
+        await vm.RefreshCommand.ExecuteAsync(null);
+        Assert.Equal("Leeds", vm.SelectedLocation.Key);
+
+        vm.ShowOnly(group: "Just added");
+        vm.SelectedGroup = vm.GroupOptions.Single(o => o.Key == "London kit");
+        await vm.RefreshCommand.ExecuteAsync(null);
+        await vm.Extras;
+        Assert.Equal("London kit", vm.SelectedGroup.Key);
+    }
+
+    [Fact]
+    public async Task A_group_s_choice_is_let_go_while_its_count_changes()
+    {
+        var membership = new Dictionary<int, IReadOnlyList<string>> { [1] = ["Core"] };
+        var client = Fakes.Client(devices: [Fakes.Device(1, "core-sw"), Fakes.Device(2, "access-sw")]);
+        client.DeviceGroups.GetMembershipByDeviceAsync(default).ReturnsForAnyArgs(_ => new Dictionary<int, IReadOnlyList<string>>(membership));
+        var vm = new DevicesViewModel(client, _navigation, _settings, _bookmarks, _time);
+        await vm.RefreshCommand.ExecuteAsync(null);
+        await vm.Extras;
+        vm.ShowOnly(group: "Core");
+
+        // A picker whose own choice goes from its list sends back null, over and over (#842).
+        var during = new List<string?>();
+        vm.GroupOptions.CollectionChanged += (_, _) => during.Add(vm.SelectedGroup.Key);
+        membership[2] = ["Core"];
+        await vm.RefreshCommand.ExecuteAsync(null);
+        await vm.Extras;
+
+        Assert.Equal([null], during);
+        Assert.Equal("Core (2)", vm.SelectedGroup.Label);
+        Assert.Equal(["access-sw", "core-sw"], Names(vm));
     }
 
     [Fact]

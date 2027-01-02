@@ -20,7 +20,8 @@ public enum AppPage
     Map,
     NetworkMap,
     Neighbours,
-    GroupsLocations,
+    Groups,
+    Locations,
     NetworkSearch,
     Logs,
     Graylog,
@@ -64,6 +65,9 @@ public sealed class TabPins
 
     internal const string Key = "tabpins";
 
+    /// <summary>Groups and Locations were one page until 2.2.0 (#842): its pin becomes Groups.</summary>
+    private const string OldGroupsAndLocations = "GroupsLocations";
+
     private readonly IAppPreferences _preferences;
     private readonly IntelligencePreferences? _intelligence;
     private readonly IIntelligenceModel? _model;
@@ -105,6 +109,7 @@ public sealed class TabPins
             }
 
             return saved.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(name => name == OldGroupsAndLocations ? nameof(AppPage.Groups) : name)
                 .Select(name => Enum.TryParse<AppPage>(name, out var page) && Enum.IsDefined(page) ? page : (AppPage?)null)
                 .OfType<AppPage>()
                 .Where(IsAvailable)
@@ -193,7 +198,8 @@ public static class AppPages
         AppPage.Map => "Map",
         AppPage.NetworkMap => "Network map",
         AppPage.Neighbours => "Neighbours",
-        AppPage.GroupsLocations => "Groups & locations",
+        AppPage.Groups => "Groups",
+        AppPage.Locations => "Locations",
         AppPage.NetworkSearch => "Network Search",
         AppPage.Logs => "Event and alert logs",
         AppPage.Graylog => "Graylog",
@@ -207,7 +213,6 @@ public static class AppPages
     /// <summary>A shorter title for the tab bar, where there's room for about ten characters.</summary>
     public static string TabTitle(AppPage page) => page switch
     {
-        AppPage.GroupsLocations => "Groups",
         AppPage.NetworkSearch => "Search",
         AppPage.AlertRules => "Rules",
         AppPage.NetworkMap => "Network",
@@ -233,7 +238,8 @@ public static class AppPages
         AppPage.Map => "Devices by location",
         AppPage.NetworkMap => "What's connected to what, as a diagram",
         AppPage.Neighbours => "Every CDP/LLDP link",
-        AppPage.GroupsLocations => "Device counts and what's down",
+        AppPage.Groups => "Device groups, and what's down",
+        AppPage.Locations => "Sites, and what's down",
         AppPage.NetworkSearch => "Where an address, MAC or name is connected",
         AppPage.Logs => "The whole network, newest first",
         AppPage.Graylog => "Messages from your Graylog server",
@@ -250,18 +256,14 @@ public static class AppPages
         AppPage.Devices or AppPage.Alerts or AppPage.AlertRules or AppPage.Health or AppPage.Vulnerabilities
             or AppPage.Ports or AppPage.Wireless or AppPage.Backups => "Monitor",
         AppPage.Bgp or AppPage.Ospf or AppPage.Vrfs => "Routing",
-        AppPage.Map or AppPage.NetworkMap or AppPage.Neighbours or AppPage.GroupsLocations or AppPage.NetworkSearch => "Network",
+        AppPage.Map or AppPage.NetworkMap or AppPage.Neighbours or AppPage.Groups or AppPage.Locations or AppPage.NetworkSearch => "Network",
         AppPage.Logs or AppPage.Graylog => "Logs",
         AppPage.Pollers or AppPage.DevicePolling => "Server",
         _ => "App",
     };
 
     /// <summary>The tab bar icon, one of Resources/Images' tab_*.svg.</summary>
-    public static string Icon(AppPage page) => page switch
-    {
-        AppPage.GroupsLocations => "tab_groups.png",
-        _ => "tab_" + page.ToString().ToLowerInvariant() + ".png",
-    };
+    public static string Icon(AppPage page) => "tab_" + page.ToString().ToLowerInvariant() + ".png";
 
     /// <summary>
     /// The page's route segment as a tab under <see cref="Routes.Main"/>.
@@ -285,7 +287,8 @@ public static class AppPages
         AppPage.Map => Routes.Map,
         AppPage.NetworkMap => Routes.NetworkMap,
         AppPage.Neighbours => Routes.Neighbours,
-        AppPage.GroupsLocations => Routes.GroupsLocations,
+        AppPage.Groups => Routes.Groups,
+        AppPage.Locations => Routes.Locations,
         AppPage.AlertRules => Routes.AlertRules,
         AppPage.Logs => Routes.Logs,
         AppPage.Graylog => Routes.Graylog,

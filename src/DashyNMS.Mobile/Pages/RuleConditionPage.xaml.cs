@@ -4,7 +4,7 @@ using DashyNMS.Mobile.Services;
 
 namespace DashyNMS.Mobile.Pages;
 
-/// <summary>One condition of the rule being edited (#844). Shown via <see cref="Routes.RuleCondition"/>.</summary>
+/// <summary>One condition of the rule or group being edited (#844, #842). Shown via <see cref="Routes.RuleCondition"/>.</summary>
 public sealed partial class RuleConditionPage : ContentPage, IQueryAttributable, IActivePage
 {
     private readonly RuleConditionViewModel _viewModel;

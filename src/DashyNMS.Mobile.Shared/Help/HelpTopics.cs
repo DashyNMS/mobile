@@ -32,7 +32,7 @@ public static class HelpTopics
 
     public static HelpTopic For(AppPage page) => page switch
     {
-        AppPage.Devices or AppPage.GroupsLocations => new("Find-and-investigate-a-device"),
+        AppPage.Devices or AppPage.Groups or AppPage.Locations => new("Find-and-investigate-a-device"),
         AppPage.Alerts => Alerts,
         AppPage.AlertRules => new("Investigate-and-acknowledge-alerts", "see-what-a-rule-does"),
         AppPage.Health => new("Use-maps-neighbours-and-health-readings", "check-sensor-readings"),

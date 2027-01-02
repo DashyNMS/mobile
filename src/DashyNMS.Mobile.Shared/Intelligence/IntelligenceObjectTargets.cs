@@ -3,6 +3,7 @@ using DashyNMS.Mobile.DeviceSections;
 using DashyNMS.Mobile.Graylog;
 using DashyNMS.Mobile.Logs;
 using DashyNMS.Mobile.Map;
+using DashyNMS.Mobile.Places;
 using DashyNMS.Mobile.Rules;
 using DashyNMS.Mobile.Search;
 using DashyNMS.Mobile.Topology;
@@ -36,6 +37,8 @@ public static class IntelligenceObjectTargets
             Location l => new("location", l.Id),
             TopRow { PortId: > 0 } p => new("port", p.PortId.Value, p.DeviceId),
             TopRow d => new("device", d.DeviceId),
+            PlaceItem p => p.IntelligenceObject,
+            PlaceViewModel { Place.Id: { } id } p => new(p.Noun, id),
             SectionRow { IntelligenceObject: { } identity } => identity,
             SectionRow { LinkDeviceId: > 0 } d => new("device", d.LinkDeviceId.Value),
             LogEntryItem { DeviceId: > 0 } l => new("device", l.DeviceId),
@@ -131,6 +134,8 @@ public static class IntelligenceObjectTargets
         Location l => l.Name,
         TopRow r => r.Title,
         SectionRow r => r.Title,
+        PlaceItem p => p.Title,
+        PlaceViewModel p => p.Title,
         NeighbourItemViewModel n => n.Name,
         EndpointViewModel e => e.Title,
         EndpointRowViewModel e => e.Record.MonitoredDevice?.BestName ?? e.Record.Title,

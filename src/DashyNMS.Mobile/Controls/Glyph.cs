@@ -29,6 +29,7 @@ public sealed class Glyph : ContentView
         ["tab_groups.png"] = "M12 3.5 3 8.2l9 4.7 9-4.7z M3 12.2l9 4.7 9-4.7 M3 16.2l9 4.7 9-4.7",
         ["tab_health.png"] = "M3 12h4l2.5-6 5 12 2.5-6H21",
         ["tab_intelligence.png"] = "M10 4L12.2 10.8L19 13L12.2 15.2L10 22L7.8 15.2L1 13L7.8 10.8Z M18 1.5L19 5L22.5 6L19 7L18 10.5L17 7L13.5 6L17 5Z",
+        ["tab_locations.png"] = "M4.5 21V5.5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2V21 M14.5 10h3a2 2 0 0 1 2 2v9 M2.5 21h19 M8 7.5h3M8 11.5h3M8 15.5h3",
         ["tab_logs.png"] = "M7 4H17A2 2 0 0 1 19 6V19A2 2 0 0 1 17 21H7A2 2 0 0 1 5 19V6A2 2 0 0 1 7 4Z M9 4V2.8h6V4 M8.5 9.5h7M8.5 13h7M8.5 16.5h4.5",
         ["tab_map.png"] = "M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z M9.6 10A2.4 2.4 0 1 0 14.4 10A2.4 2.4 0 1 0 9.6 10Z",
         ["tab_more.png"] = "M4 6h16M4 12h16M4 18h16",

@@ -62,6 +62,9 @@ public partial class AppShell : Shell
 		Routing.RegisterRoute(Routes.RuleCondition, typeof(RuleConditionPage));
 		Routing.RegisterRoute(Routes.RuleField, typeof(RuleFieldPage));
 		Routing.RegisterRoute(Routes.Checklist, typeof(ChecklistPage));
+		Routing.RegisterRoute(Routes.Place, typeof(PlacePage));
+		Routing.RegisterRoute(Routes.GroupEditor, typeof(GroupEditorPage));
+		Routing.RegisterRoute(Routes.LocationEditor, typeof(LocationEditorPage));
 		Routing.RegisterRoute(Routes.TemplateEditor, typeof(TemplateEditorPage));
 		Routing.RegisterRoute(Routes.GraylogSettings, typeof(GraylogSettingsPage));
 		Routing.RegisterRoute(Routes.UnimusSettings, typeof(UnimusSettingsPage));
@@ -133,7 +136,8 @@ public partial class AppShell : Shell
 		AppPage.Map => typeof(MapPage),
 		AppPage.NetworkMap => typeof(NetworkMapPage),
 		AppPage.Neighbours => typeof(NeighboursPage),
-		AppPage.GroupsLocations => typeof(GroupsLocationsPage),
+		AppPage.Groups => typeof(GroupsPage),
+		AppPage.Locations => typeof(LocationsPage),
 		AppPage.NetworkSearch => typeof(NetworkSearchPage),
 		AppPage.AlertRules => typeof(AlertRulesPage),
 		AppPage.Logs => typeof(LogsPage),

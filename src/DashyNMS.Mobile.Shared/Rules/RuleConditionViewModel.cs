@@ -9,16 +9,18 @@ namespace DashyNMS.Mobile.Rules;
 
 /// <summary>
 /// The condition to edit, or where a new one goes. <paramref name="NewGroupMatchesAny"/> puts the new one in a
-/// group of its own, as LibreNMS can't keep an empty group waiting for it.
+/// group of its own, as LibreNMS can't keep an empty group waiting for it. <paramref name="ForDevices"/> is for a
+/// condition that picks a device group's devices (#842) rather than one an alert rule tests.
 /// </summary>
 public sealed record RuleConditionRequest(
     RuleConditionDraft Draft,
     RuleConditionGroup Group,
     RuleCondition? Existing = null,
     bool? NewGroupMatchesAny = null,
-    Version? ServerVersion = null);
+    Version? ServerVersion = null,
+    bool ForDevices = false);
 
-/// <summary>One condition on its own page (#844). Done puts it in the rule's draft; nothing is saved until the rule is.</summary>
+/// <summary>One condition on its own page (#844). Done puts it in the rule's or group's draft; nothing is saved until that is.</summary>
 public sealed partial class RuleConditionViewModel(INavigationService navigation) : ViewModelBase
 {
     private RuleConditionRequest? _request;
@@ -50,7 +52,8 @@ public sealed partial class RuleConditionViewModel(INavigationService navigation
     public string FieldDescription => HasField ? $"Field {FieldName}. Change field" : ChooseFieldText;
 
     public string NoteText => _request?.NewGroupMatchesAny is null
-        ? "The rule changes in LibreNMS when you save it."
+        ? _request?.ForDevices == true ? "The group changes in LibreNMS when you save it." : "The rule changes in LibreNMS when you save it."
+        : _request.ForDevices ? "A group of conditions starts with one. Tap it in the list to add more."
         : "A group starts with one condition. Tap the group in the rule to add more.";
 
     public bool IsExisting => _request?.Existing is not null;
@@ -89,7 +92,7 @@ public sealed partial class RuleConditionViewModel(INavigationService navigation
     public string ValueLabel => HasSecondValue ? "From" : "Value";
 
     public string? ValueHint => !HasTypedValue ? null
-        : IsList(SelectedOperator?.Value) ? "Separate several values with commas."
+        : IsList(SelectedOperator?.Value) ? _request?.ForDevices == true ? "Separate several values with commas. LibreNMS also splits them at spaces." : "Separate several values with commas."
         : _field?.Type == "datetime" ? "A date and time as LibreNMS stores it, such as 2026-12-31 18:00:00."
         : null;
 
@@ -113,7 +116,7 @@ public sealed partial class RuleConditionViewModel(INavigationService navigation
     [RelayCommand]
     private Task ChooseFieldAsync() => navigation.GoToAsync(Routes.RuleField, new Dictionary<string, object>
     {
-        [Routes.RuleFieldParameter] = new RuleFieldRequest(_field?.Field, _request?.ServerVersion, Choose),
+        [Routes.RuleFieldParameter] = new RuleFieldRequest(_field?.Field, _request?.ServerVersion, Choose, _request?.ForDevices ?? false),
     });
 
     internal void Choose(AlertConditionField field)
@@ -201,6 +204,12 @@ public sealed partial class RuleConditionViewModel(INavigationService navigation
             return;
         }
 
+        if (value.Length == 0 && TakesValue && request.ForDevices)
+        {
+            ErrorMessage = "Enter a value. To find devices where it's blank, choose \"is empty\".";
+            return;
+        }
+
         // A space can be part of a pattern or of text; it never is in a number or a date.
         if (field.Type == "string" && !IsList(test.Value))
         {
@@ -252,7 +261,7 @@ public sealed partial class RuleConditionViewModel(INavigationService navigation
 }
 
 /// <summary>Choosing a condition's field: <paramref name="Current"/> is ticked, and <paramref name="Chosen"/> hears the choice.</summary>
-public sealed record RuleFieldRequest(string? Current, Version? ServerVersion, Action<AlertConditionField> Chosen);
+public sealed record RuleFieldRequest(string? Current, Version? ServerVersion, Action<AlertConditionField> Chosen, bool ForDevices = false);
 
 /// <summary>A field to choose, by LibreNMS's own name for it, which its rule editor and desktop show too.</summary>
 public sealed record RuleFieldChoice(AlertConditionField Field, bool IsCurrent)
@@ -278,7 +287,7 @@ public sealed partial class RuleFieldViewModel(INavigationService navigation) : 
     public void Load(RuleFieldRequest request)
     {
         _request = request;
-        _all = AlertRuleCompatibility.FieldGroups(request.ServerVersion)
+        _all = (request.ForDevices ? DeviceGroupRules.FieldGroups(request.ServerVersion) : AlertRuleCompatibility.FieldGroups(request.ServerVersion))
             .SelectMany(g => g.Fields)
             .Select(f => new RuleFieldChoice(f, string.Equals(f.Field, request.Current, StringComparison.OrdinalIgnoreCase)))
             .OrderByDescending(f => f.IsCurrent)

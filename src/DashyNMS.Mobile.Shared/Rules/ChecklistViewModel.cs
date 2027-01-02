@@ -55,7 +55,7 @@ public sealed partial class ChecklistItem(ChecklistEntry entry) : ObservableObje
 
 /// <summary>
 /// Ticks the devices, groups and locations a rule covers (#844), or the rules a
-/// template is for (#845). Done hands them to the draft; nothing is saved here.
+/// template is for (#845), or the devices in a group (#842). Done hands them to the draft; nothing is saved here.
 /// </summary>
 public sealed partial class ChecklistViewModel(INavigationService navigation) : ViewModelBase
 {

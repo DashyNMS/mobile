@@ -136,7 +136,14 @@ public static class ServiceCollectionExtensions
         services.AddTransient<Vulnerabilities.VulnerabilityDetailViewModel>();
         services.AddTransient<Vulnerabilities.DeviceVulnerabilitiesViewModel>();
         services.AddTransient<Vulnerabilities.VulnerabilityDefinitionsSettingsViewModel>();
-        services.AddTransient<GroupsLocationsViewModel>();
+        services.AddTransient<Places.GroupsViewModel>();
+        services.AddTransient<Places.LocationsViewModel>();
+        services.AddTransient<Places.PlaceViewModel>();
+        services.AddTransient<Places.GroupEditorViewModel>();
+        services.AddTransient<Places.LocationEditorViewModel>();
+
+        // One, so a page beneath a form knows something was saved.
+        services.AddSingleton<Places.PlaceStore>();
         services.AddTransient<Rules.AlertRulesViewModel>();
         services.AddTransient<Rules.AlertRuleViewModel>();
         services.AddTransient<Rules.AlertTemplateViewModel>();

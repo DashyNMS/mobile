@@ -20,17 +20,11 @@ namespace DashyNMS.Mobile.Rules;
 /// answers by replacing the rule's operation with one that notifies the default
 /// transports, so Core never sends them.
 /// </remarks>
-public sealed partial class RuleEditorViewModel : ViewModelBase
+public sealed partial class RuleEditorViewModel : ConditionEditorViewModel
 {
     public const string DeviceKind = "Devices";
     public const string GroupKind = "Groups";
     public const string LocationKind = "Locations";
-
-    private const string MatchAll = "Match all of these";
-    private const string MatchAny = "Match any of these";
-    private const string AddConditionHere = "Add a condition";
-    private const string AddGroupHere = "Add a group inside";
-    private const string RemoveGroup = "Remove this group";
 
     private readonly ILibreNmsClient _client;
     private readonly RuleStore _store;
@@ -100,6 +94,7 @@ public sealed partial class RuleEditorViewModel : ViewModelBase
     private bool _exceptTargets;
 
     public RuleEditorViewModel(ILibreNmsClient client, RuleStore store, ISettingsStore settings, INavigationService navigation, IDialogService dialogs)
+        : base(navigation, dialogs)
     {
         _client = client;
         _store = store;
@@ -123,8 +118,6 @@ public sealed partial class RuleEditorViewModel : ViewModelBase
     /// <summary>Set by the page: a save that ends after it was left mustn't go back from whatever is showing by then.</summary>
     public bool IsShowing { get; set; } = true;
 
-    public RuleConditionDraft Conditions { get; } = new();
-
     public string BusyText => IsSaving ? "Saving…" : "Loading the rule…";
 
     /// <summary>Off while saving, as anything typed by then isn't part of it.</summary>
@@ -146,16 +139,16 @@ public sealed partial class RuleEditorViewModel : ViewModelBase
     public string WarningDescription => Chosen("Warning", IsWarning);
     public string CriticalDescription => Chosen("Critical", IsCritical);
 
-    public string MatchDescription => $"Conditions: {Conditions.RootMatchText}";
-
-    public bool HasNoConditions => Conditions.IsEmpty && !Conditions.IsUnreadable;
-
-    public bool CanChangeConditions => !Conditions.IsUnreadable;
-
     /// <summary>A rule from before LibreNMS's condition editor has only text, which its API won't take back.</summary>
-    public string NoConditionsText => _original?.Rule is { Length: > 0 } old
+    public override string NoConditionsText => _original?.Rule is { Length: > 0 } old
         ? $"This rule uses LibreNMS's old format, which can't be saved here as it is: {old}. Add the same test as conditions."
-        : "No conditions yet. Add at least one.";
+        : base.NoConditionsText;
+
+    public override string UnreadableText => "DashyNMS can't read this rule's conditions, so they stay as they are. Change them in LibreNMS.";
+
+    protected override string MatchTitle => "Alert when";
+
+    protected override Version? ServerVersion => _store.ServerVersion;
 
     public string TargetSummary => RuleText.Targets(new AlertRule
     {
@@ -275,7 +268,7 @@ public sealed partial class RuleEditorViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsMuted));
     }
 
-    // ------------------------------------------------------------ severity and conditions
+    // ------------------------------------------------------------ severity
 
     [RelayCommand]
     private void ChooseSeverity(string? severity) => Severity = severity switch
@@ -284,64 +277,6 @@ public sealed partial class RuleEditorViewModel : ViewModelBase
         "warning" => AlertSeverity.Warning,
         _ => AlertSeverity.Critical,
     };
-
-    [RelayCommand]
-    private async Task ChooseMatchAsync()
-    {
-        var picked = await _dialogs.ChooseAsync("Alert when", [MatchAll, MatchAny]);
-        if (picked is not null)
-        {
-            Conditions.SetMatch(Conditions.Root, picked == MatchAny);
-        }
-    }
-
-    [RelayCommand]
-    private Task AddConditionAsync() => OpenConditionAsync(new(Conditions, Conditions.Root, ServerVersion: _store.ServerVersion));
-
-    [RelayCommand]
-    private Task AddGroupAsync() => OpenNewGroupAsync(Conditions.Root);
-
-    /// <summary>A condition opens; a group asks what to do with it.</summary>
-    [RelayCommand]
-    private async Task OpenLineAsync(RuleConditionLine? line)
-    {
-        if (line?.Part is RuleCondition condition)
-        {
-            await OpenConditionAsync(new(Conditions, condition.Parent!, condition, ServerVersion: _store.ServerVersion));
-            return;
-        }
-
-        if (line?.Part is not RuleConditionGroup group)
-        {
-            return;
-        }
-
-        switch (await _dialogs.ChooseAsync("Group", [group.MatchesAny ? MatchAll : MatchAny, AddConditionHere, AddGroupHere], RemoveGroup))
-        {
-            case MatchAll:
-                Conditions.SetMatch(group, matchesAny: false);
-                break;
-            case MatchAny:
-                Conditions.SetMatch(group, matchesAny: true);
-                break;
-            case AddConditionHere:
-                await OpenConditionAsync(new(Conditions, group, ServerVersion: _store.ServerVersion));
-                break;
-            case AddGroupHere:
-                await OpenNewGroupAsync(group);
-                break;
-            case RemoveGroup:
-                Conditions.Remove(group);
-                break;
-        }
-    }
-
-    /// <summary>A group inside one that matches the same way would change nothing, so it starts as the other.</summary>
-    private Task OpenNewGroupAsync(RuleConditionGroup parent) =>
-        OpenConditionAsync(new(Conditions, parent, NewGroupMatchesAny: !parent.MatchesAny, ServerVersion: _store.ServerVersion));
-
-    private Task OpenConditionAsync(RuleConditionRequest request) =>
-        _navigation.GoToAsync(Routes.RuleCondition, new Dictionary<string, object> { [Routes.RuleConditionParameter] = request });
 
     // ------------------------------------------------------------ what it covers
 
@@ -397,14 +332,18 @@ public sealed partial class RuleEditorViewModel : ViewModelBase
             var style = _settings.Current.DeviceNameStyle;
             return new ChecklistSource(
                 [
-                    .. (devicesTask.Result ?? []).Select(d => new ChecklistEntry(DeviceKind, d.DeviceId, new DeviceItem(d, style).Name,
-                        string.Join(" · ", new[] { d.Ip, d.LocationName() }.Where(t => !string.IsNullOrWhiteSpace(t))))),
+                    .. DeviceEntries(devicesTask.Result ?? [], style),
                     .. (groupsTask.Result ?? []).Select(g => new ChecklistEntry(GroupKind, g.Id, g.Name)),
                     .. (locationsTask.Result ?? []).Select(l => new ChecklistEntry(LocationKind, l.Id, DeviceLocation.Name(l.Name) ?? $"Location {l.Id}")),
                 ],
                 missing.Count == 0 ? null : $"Couldn't load the {string.Join(" or ", missing)}. Anything already ticked is kept.");
         }
     }
+
+    /// <summary>Devices to tick, here or in a group (#842).</summary>
+    internal static IEnumerable<ChecklistEntry> DeviceEntries(IReadOnlyList<Device> devices, DeviceNameStyle style) =>
+        devices.Select(d => new ChecklistEntry(DeviceKind, d.DeviceId, new DeviceItem(d, style).Name,
+            string.Join(" · ", new[] { d.Ip, d.LocationName() }.Where(t => !string.IsNullOrWhiteSpace(t)))));
 
     private static ChecklistEntry Unnamed(string kind, string noun, int id) =>
         new(kind, id, $"{noun} {id.ToString(CultureInfo.InvariantCulture)}", "Not in the list LibreNMS sent");
@@ -417,14 +356,6 @@ public sealed partial class RuleEditorViewModel : ViewModelBase
         OnPropertyChanged(nameof(TargetNames));
         OnPropertyChanged(nameof(HasTargetNames));
         OnPropertyChanged(nameof(TargetDescription));
-    }
-
-    private void RaiseConditions()
-    {
-        OnPropertyChanged(nameof(MatchDescription));
-        OnPropertyChanged(nameof(HasNoConditions));
-        OnPropertyChanged(nameof(CanChangeConditions));
-        OnPropertyChanged(nameof(NoConditionsText));
     }
 
     // ------------------------------------------------------------ saving

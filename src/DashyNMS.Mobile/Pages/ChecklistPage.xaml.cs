@@ -4,7 +4,7 @@ using DashyNMS.Mobile.Services;
 
 namespace DashyNMS.Mobile.Pages;
 
-/// <summary>Ticks what a rule covers (#844) or which rules use a template (#845). Shown via <see cref="Routes.Checklist"/>.</summary>
+/// <summary>Ticks what a rule covers (#844), which rules use a template (#845), or the devices in a group (#842). Shown via <see cref="Routes.Checklist"/>.</summary>
 public sealed partial class ChecklistPage : ContentPage, IQueryAttributable, ISearchHost, IActivePage
 {
     private readonly ChecklistViewModel _viewModel;

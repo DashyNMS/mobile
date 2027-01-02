@@ -6,8 +6,8 @@ using DashyNMS.Mobile.Services;
 
 namespace DashyNMS.Mobile.Pages;
 
-/// <summary>Shown via <see cref="Routes.Map"/>, from a pinned tab or More.</summary>
-public partial class MapPage : ContentPage, IActivePage
+/// <summary>Shown via <see cref="Routes.Map"/>, from a pinned tab, More, or a location's details with <see cref="Routes.LocationParameter"/>.</summary>
+public partial class MapPage : ContentPage, IActivePage, IQueryAttributable
 {
 	private readonly MapViewModel _viewModel;
 	private bool _loaded;
@@ -89,6 +89,17 @@ public partial class MapPage : ContentPage, IActivePage
 				e.Cancel = true;
 			}
 		};
+	}
+
+	public void ApplyQueryAttributes(IDictionary<string, object> query)
+	{
+		if (query.TryGetValue(Routes.LocationParameter, out var value) && value is string location)
+		{
+			_viewModel.ShowLocation(location);
+		}
+
+		// Applied once, or coming back from a device would undo another choice.
+		query.Clear();
 	}
 
 	protected override void OnAppearing()
