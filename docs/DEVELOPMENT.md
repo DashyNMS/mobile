@@ -42,6 +42,8 @@ rather than rewritten.
   to the top; recently viewed devices show in a strip above the list. Pins
   and recents are desktop's own settings. Maintenance windows are checked per
   device after the list loads, as on desktop.
+  **+** adds one device, by SNMP or ping only, with its poller group and how
+  its ports are matched (#843); adding several at once stays on desktop.
 - **Device detail**, laid out as desktop's Device View overview: the name,
   state and hardware/OS/IP; **Rediscover**, **Schedule maintenance** (now or
   later, a duration, and desktop's skip/mute/run-alerts choice), pin, and
@@ -61,6 +63,9 @@ rather than rewritten.
   (tap through to the neighbour; a device with no ports, such as an access
   point, still lists the devices that see it), VLANs, FDB, ARP, routing (BGP, OSPF,
   VRFs), wireless, inventory and the event log.
+  **Edit** on the Device card changes the details desktop does, renames the
+  device or deletes it (#843). SNMP credentials are sent to LibreNMS and never
+  kept or filled back in.
 - **Alerts**: on LibreNMS 26.10, faults appear in expandable groups by device
   and rule, with fault totals, worst severity, first and last seen times, and
   partial acknowledgement. Expanded children name their entities. Groups stay
@@ -871,10 +876,10 @@ stands. ✅ done, 🟡 partly, ⬜ not yet, ➖ not planned for a phone.
 | Alert rules and templates | Full editor | ✅ Create, edit, turn on or off and delete rules (#844); create and edit templates with a preview (#845) |
 | Devices list | Sortable grid, column picker, state chips, Type/Location/Group filters, search | ✅ State chips (incl. maintenance), Type/Location/Group filters (one choice each), search, seven sorts |
 | Pinned and recently viewed devices | ✅ | ✅ On Devices and the dashboard (pin by swiping or from Device View) |
-| Bulk actions, add device | ✅ | ➖ Maybe add device later |
+| Bulk actions, add device | ✅ | 🟡 Pin, rediscover and maintenance for several; adds one device at a time by SNMP or ping (#843) |
 | Device View: overview, active alerts | ✅ | ✅ |
 | Device View: availability/outages, sensors, resources (CPU/memory/disk), ports, neighbours, VLANs, FDB/ARP, routing, wireless, inventory, graphs, event log | ✅ | ✅ Each section on its own page, searchable; neighbours link to their devices |
-| Device actions: rediscover, maintenance window, edit, delete | ✅ | 🟡 Rediscover and maintenance windows; edit/delete stay on desktop |
+| Device actions: rediscover, maintenance window, edit, delete | ✅ | ✅ Edit, rename and delete too (#843) |
 | Open in browser / SSH / Telnet | ✅ | SSH and Telnet, in whichever app on the phone handles the link; no Open in browser |
 | Health (sensors across all devices vs limits) | ✅ | ✅ Desktop's four categories, problems first |
 | Groups and locations | ✅ | ✅ Counts and devices down, details, and creating, editing and deleting them (#842) |

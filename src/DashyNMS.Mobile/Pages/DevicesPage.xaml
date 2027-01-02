@@ -26,6 +26,8 @@
                 <!-- Where there's no glass by the tab bar (Android, iOS before 26):
                      icons only, so the title keeps its line on a narrow phone. -->
                 <HorizontalStackLayout Spacing="4" SafeAreaEdges="None">
+                    <controls:IconButton x:Name="AddButton" Kind="Plain" Icon="{x:Static controls:Icons.Add}" Command="{Binding AddCommand}"
+                                         SemanticProperties.Description="Add device" />
                     <controls:IconButton x:Name="SearchButton" Kind="Plain" Icon="{x:Static controls:Icons.Search}" Command="{Binding ToggleSearchCommand}"
                                          IsOn="{Binding IsSearchOpen}" SemanticProperties.Description="Search devices" />
                     <controls:IconButton x:Name="FilterButton" Kind="Plain" Icon="{x:Static controls:Icons.Filter}" Command="{Binding ToggleFilterPanelCommand}"
@@ -49,6 +51,9 @@
             <!-- How the last bulk action went: "Rediscovery requested for 5 devices." -->
             <Label Style="{StaticResource Caption}" Text="{Binding Selection.ResultText}" IsVisible="{Binding Selection.HasResult}"
                    Margin="4,0,4,6" />
+            <!-- Add device is off when the token isn't allowed it (#843): say why. -->
+            <Label Style="{StaticResource Caption}" Text="{Binding AddRefusedText}" IsVisible="{Binding HasAddRefusedText}"
+                   Margin="4,0,4,6" LineBreakMode="WordWrap" />
         </VerticalStackLayout>
 
         <!-- Desktop's state chips: all four remain discoverable at rest (#708),

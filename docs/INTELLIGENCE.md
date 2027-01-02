@@ -1294,13 +1294,13 @@ the same guide, and its lookups would spend the context a network question needs
 ## Shared 27.1 packages (#854)
 
 Mobile pins edge builds of both packages until their 27.1.0 releases (#866). Shared
-`2.2.0-edge.42` comes from DashyNMS/mcp's protected `main` commit
-`443eeb24b158d7929b561e537b45786cd90f529b`, published by `shared-package.yml` in
-Edge build run 53061003114. Shared's minimum is Core `2.2.0-edge.50`, for
-the fleet-wide port, wireless and routing reads (#134). Core is pinned at
-`2.2.0-edge.54` (DashyNMS/core `9255f5a`), for groups filled by rule (#842)
-and putting a poller group into maintenance (#863). Both are built for .NET 11 only. The Shared package SHA-256 is
-`24c53b606dec7b45d12d38d40f2b2abdc270841b08fe36fae6cc5296db797051`.
+`27.1.0-edge.43` comes from DashyNMS/mcp's protected `main` commit
+`a2149fb40a05c7267d372a7140bba0cc8bd929ec`, published by `shared-package.yml` in
+Edge build run 53291619001. Core is pinned at
+`27.1.0-edge.55` (DashyNMS/core `90d1cfb`), which is also Shared's minimum. Shared's
+catalogue now lists `port_groups` (DashyNMS/mcp#261), which the phone doesn't offer
+the model yet. Both are built for .NET 11 only. The Shared package SHA-256 is
+`f402c5693989fcee69afc869b912717cd47657c114ed52f5e81a35716fd1dc50`.
 Its GitHub-hosted provenance attestation was verified against that commit and
 `shared-package.yml` before pinning. MCP changed no shared fixtures since 2.1.0-edge.31
 (`b27d507266447aa9e8f8e5a8ac065b6691f3d458`), where the PortLookups, Graphs and

@@ -314,6 +314,24 @@ public static class Routes
     /// <summary>Query attribute carrying the device id for <see cref="DeviceDetail"/>.</summary>
     public const string DeviceIdParameter = "id";
 
+    /// <summary>Adds a device (#843).</summary>
+    public const string AddDevice = "adddevice";
+
+    /// <summary>Edits, renames or deletes a device (#843), with <see cref="DeviceIdParameter"/>.</summary>
+    public const string EditDevice = "editdevice";
+
+    /// <summary>One text field of a device being edited, with <see cref="DeviceFormParameter"/> holding a <c>DeviceTextRequest</c>.</summary>
+    public const string DeviceText = "devicetext";
+
+    /// <summary>A device's poller group or port matching, with <see cref="DeviceFormParameter"/> holding a <c>DeviceChoiceRequest</c>.</summary>
+    public const string DeviceChoice = "devicechoice";
+
+    /// <summary>A device's SNMP settings, with <see cref="DeviceFormParameter"/> holding a <c>DeviceSnmpRequest</c>.</summary>
+    public const string DeviceSnmp = "devicesnmp";
+
+    /// <summary>Query attribute: what <see cref="DeviceText"/>, <see cref="DeviceChoice"/> or <see cref="DeviceSnmp"/> is for.</summary>
+    public const string DeviceFormParameter = "deviceform";
+
     /// <summary>One Device View section - with <see cref="DeviceIdParameter"/> and <see cref="SectionParameter"/>.</summary>
     public const string DeviceSection = "devicesection";
 

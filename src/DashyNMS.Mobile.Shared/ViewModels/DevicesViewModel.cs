@@ -129,6 +129,8 @@ public sealed partial class DevicesViewModel : ViewModelBase, IRefreshable
 
     private readonly LastKnownData? _lastKnown;
 
+    private readonly DeviceForms.DeviceStore _store;
+
     public DevicesViewModel(
         ILibreNmsClient client,
         INavigationService navigation,
@@ -137,8 +139,10 @@ public sealed partial class DevicesViewModel : ViewModelBase, IRefreshable
         TimeProvider time,
         MaintenanceScan? maintenance = null,
         IAppPreferences? preferences = null,
-        IDialogService? dialogs = null, CorePolling? polling = null, LastKnownData? lastKnown = null)
+        IDialogService? dialogs = null, CorePolling? polling = null, LastKnownData? lastKnown = null,
+        DeviceForms.DeviceStore? store = null)
     {
+        _store = store ?? new DeviceForms.DeviceStore(client, bookmarks);
         _lastKnown = lastKnown;
         _polling = polling;
         _dialogs = dialogs;
@@ -677,6 +681,24 @@ public sealed partial class DevicesViewModel : ViewModelBase, IRefreshable
             Selection.Hold(item.DeviceId);
         }
     }
+
+    /// <summary>Why Add device is off for this account (#843); null while it's allowed.</summary>
+    public string? AddRefusedText => _store.AddRefusedText;
+
+    public bool HasAddRefusedText => AddRefusedText is not null;
+
+    /// <summary>The page is showing again: LibreNMS may have refused an add meanwhile.</summary>
+    public void ShowPermission()
+    {
+        OnPropertyChanged(nameof(AddRefusedText));
+        OnPropertyChanged(nameof(HasAddRefusedText));
+        AddCommand.NotifyCanExecuteChanged();
+    }
+
+    private bool CanAdd() => !HasAddRefusedText;
+
+    [RelayCommand(CanExecute = nameof(CanAdd))]
+    private Task AddAsync() => _navigation.GoToAsync(Routes.AddDevice);
 
     [RelayCommand]
     private void StartSelecting() => Selection.Start();

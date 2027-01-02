@@ -65,6 +65,11 @@ public partial class AppShell : Shell
 		Routing.RegisterRoute(Routes.Place, typeof(PlacePage));
 		Routing.RegisterRoute(Routes.GroupEditor, typeof(GroupEditorPage));
 		Routing.RegisterRoute(Routes.LocationEditor, typeof(LocationEditorPage));
+		Routing.RegisterRoute(Routes.AddDevice, typeof(AddDevicePage));
+		Routing.RegisterRoute(Routes.EditDevice, typeof(EditDevicePage));
+		Routing.RegisterRoute(Routes.DeviceText, typeof(DeviceTextPage));
+		Routing.RegisterRoute(Routes.DeviceChoice, typeof(DeviceChoicePage));
+		Routing.RegisterRoute(Routes.DeviceSnmp, typeof(DeviceSnmpPage));
 		Routing.RegisterRoute(Routes.TemplateEditor, typeof(TemplateEditorPage));
 		Routing.RegisterRoute(Routes.GraylogSettings, typeof(GraylogSettingsPage));
 		Routing.RegisterRoute(Routes.UnimusSettings, typeof(UnimusSettingsPage));

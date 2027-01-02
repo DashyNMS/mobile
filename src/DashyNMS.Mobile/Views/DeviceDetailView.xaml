@@ -432,7 +432,12 @@
                     <!-- Key facts first with a toggle for secondary metadata, and two columns on wide screens (#790). -->
                     <Border Style="{StaticResource Card}" Padding="14,12">
                         <VerticalStackLayout Spacing="4">
-                            <Label Style="{StaticResource CardTitle}" Text="Device" />
+                            <!-- As the Dependencies card's: a 44pt Edit beside a heading just as tall. -->
+                            <Grid ColumnDefinitions="*,Auto">
+                                <Label Style="{StaticResource CardTitle}" Text="Device" VerticalOptions="Fill" VerticalTextAlignment="Center" />
+                                <Button Grid.Column="1" Style="{StaticResource LinkButton}" Text="Edit" Command="{Binding EditCommand}" Margin="0,0,-8,0"
+                                        SemanticProperties.Description="Edit this device" />
+                            </Grid>
                             <controls:CardGrid x:Name="PropertyRows" MinColumnWidth="260" MaxColumns="2" Gap="0"
                                                BindableLayout.ItemsSource="{Binding VisibleProperties}">
                                 <BindableLayout.ItemTemplate>
@@ -464,6 +469,7 @@
                             <Button Style="{StaticResource LinkButton}" Text="{Binding MorePropertiesText}"
                                     Command="{Binding ToggleAllPropertiesCommand}" IsVisible="{Binding HasHiddenProperties}"
                                     HorizontalOptions="Fill" />
+                            <Label Style="{StaticResource Caption}" Text="{Binding EditRefusedText}" IsVisible="{Binding HasEditRefusedText}" LineBreakMode="WordWrap" />
                         </VerticalStackLayout>
                     </Border>
 

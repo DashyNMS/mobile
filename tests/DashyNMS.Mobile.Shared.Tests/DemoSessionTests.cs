@@ -49,6 +49,21 @@ public sealed class DemoSessionTests : IDisposable
         Directory.Delete(_folder, recursive: true);
     }
 
+    /// <summary>The example network accepts device changes as LibreNMS would, without keeping them (#843).</summary>
+    [Fact]
+    public async Task Devices_can_be_added_edited_and_deleted_in_the_demo()
+    {
+        Assert.True(await _demo.EnterAsync());
+        var store = new DashyNMS.Mobile.DeviceForms.DeviceStore(_client, new DeviceBookmarks(_settings, TimeProvider.System), _session);
+        var device = (await _client.Devices.ListAsync())[0];
+
+        Assert.Equal(DashyNMS.Mobile.DeviceForms.DeviceChange.Sent, (await store.AddAsync(new AddDeviceRequest { Hostname = "sw-lab-04.example.net" }, store.Scope())).Outcome);
+        var edit = await store.EditAsync(device, "renamed.example.net", new Dictionary<string, string?> { ["notes"] = "Example" }, store.Scope());
+        Assert.True(edit.FieldsSaved);
+        Assert.Null(edit.RenameError);
+        Assert.Equal(DashyNMS.Mobile.DeviceForms.DeviceChange.Sent, await store.DeleteAsync(device.DeviceId, store.Scope()));
+    }
+
     [Fact]
     public async Task The_demo_runs_on_its_own_settings_and_the_example_network()
     {

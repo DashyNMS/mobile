@@ -91,6 +91,42 @@ If a location's devices report coordinates of their own, LibreNMS may move it ag
 
 **Delete location** asks first and says how many devices will be left without a location. The devices themselves stay in LibreNMS.
 
+## Add a device
+
+1. In **Devices**, tap **Add device** (+). On a small or short screen it may be in the **…** menu.
+2. Enter the device's hostname or IP address.
+3. Choose how LibreNMS checks it:
+   - **SNMP:** choose the version and enter the community, or the v3 username and passwords. Leave the community or username blank to try the ones your server is set up with.
+   - **Ping only:** for a device without SNMP. You can enter its operating system, system name and hardware, as LibreNMS can't read them.
+4. Under **Options**, choose the poller group, the location, how LibreNMS matches ports and the SNMP port and transport, if you need to.
+5. Tap **Add device**.
+
+![Adding switch-09.example.net by SNMP v2c](../images/add-device.png)
+
+LibreNMS tries to reach the device first, so this can take a while. If it can't, the form says why and keeps what you entered. Turn on **Add without checking** to add it anyway.
+
+DashyNMS sends the community and passwords to your LibreNMS server and doesn't keep them.
+
+To add several devices at once, use [DashyNMS on a computer](https://github.com/DashyNMS/desktop/wiki).
+
+## Edit, rename or delete a device
+
+1. Open the device and tap **Edit** on its **Device** card.
+2. Change what you need. Tap a row such as **Location** or **Poller group** to change it on its own page. To rename the device in LibreNMS, change **Hostname or IP address**.
+3. Tap **Save**. Going back without saving discards your changes.
+
+![Editing core-sw-01, with its hostname, type, location and contact](../images/edit-device.png)
+
+**SNMP settings** shows **Not changed** because LibreNMS doesn't share the ones it has. The version and credentials you enter there replace them when you save. Leave the port blank, or the transport on **Default**, to keep the one LibreNMS has.
+
+**Disabled** stops polling and alerts. **Ignore alerts** keeps polling the device without alerting, and **Ignore status** leaves it out of availability.
+
+**Delete device** is at the bottom of the page and asks first. Its history and graphs are deleted too, and this can't be undone.
+
+If your account isn't allowed to add, edit or delete devices, the button is turned off once LibreNMS has refused a change, and the page says why.
+
+The example network accepts these changes but doesn't keep them.
+
 ## Search within a page
 
 Use the magnifier on a device's section, for example to find one port or sensor. On iOS 26 and later the buttons sit in a row at the bottom or side of the screen. On earlier iOS versions and on Android they sit at the top. The search stays active after you close the keyboard, and a summary line shows what is filtered.

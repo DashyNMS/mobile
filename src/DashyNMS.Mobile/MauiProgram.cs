@@ -207,6 +207,11 @@ public static class MauiProgram
 		builder.Services.AddTransient<PlacePage>();
 		builder.Services.AddTransient<GroupEditorPage>();
 		builder.Services.AddTransient<LocationEditorPage>();
+		builder.Services.AddTransient<AddDevicePage>();
+		builder.Services.AddTransient<EditDevicePage>();
+		builder.Services.AddTransient<DeviceTextPage>();
+		builder.Services.AddTransient<DeviceChoicePage>();
+		builder.Services.AddTransient<DeviceSnmpPage>();
 		builder.Services.AddTransient<AlertRulesPage>();
 		builder.Services.AddTransient<AlertRulePage>();
 		builder.Services.AddTransient<AlertTemplatePage>();

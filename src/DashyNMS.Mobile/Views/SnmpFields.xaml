@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+    How LibreNMS reaches a device (#843): SNMP with a community or v3 credentials, or
+    ping only with what SNMP would have said. In Add device and in Edit's SNMP settings.
+-->
+<ContentView
+    x:Class="DashyNMS.Mobile.Views.SnmpFields"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:DashyNMS.Mobile.Controls"
+    xmlns:forms="clr-namespace:DashyNMS.Mobile.DeviceForms;assembly=DashyNMS.Mobile.Shared"
+    x:DataType="forms:SnmpForm">
+
+    <ContentView.Resources>
+        <Style x:Key="Choice" TargetType="controls:ChoiceSegment" BasedOn="{StaticResource Segment}">
+            <Setter Property="FontSize" Value="14" />
+            <Style.Triggers>
+                <Trigger TargetType="controls:ChoiceSegment" Property="IsChosen" Value="True">
+                    <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}" />
+                    <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextLight}, Dark={StaticResource TextDark}}" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+    </ContentView.Resources>
+
+    <VerticalStackLayout Spacing="4">
+        <controls:SetupSection Label="Check it with">
+            <Border Style="{StaticResource SegmentBar}">
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
+                    <controls:ChoiceSegment Style="{StaticResource Choice}" Text="SNMP" IsChosen="{Binding IsSnmp}"
+                                            Command="{Binding ChooseSnmpCommand}" SemanticProperties.Description="{Binding SnmpDescription}" />
+                    <controls:ChoiceSegment Grid.Column="1" Style="{StaticResource Choice}" Text="Ping only" IsChosen="{Binding IsPingOnly}"
+                                            Command="{Binding ChoosePingOnlyCommand}" SemanticProperties.Description="{Binding PingOnlyDescription}" />
+                </Grid>
+            </Border>
+        </controls:SetupSection>
+
+        <controls:SetupSection Label="SNMP version" IsVisible="{Binding IsSnmp}">
+            <Border Style="{StaticResource SegmentBar}">
+                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4">
+                    <controls:ChoiceSegment Style="{StaticResource Choice}" Text="v2c" IsChosen="{Binding IsV2c}"
+                                            Command="{Binding ChooseVersionCommand}" CommandParameter="v2c" SemanticProperties.Description="{Binding V2cDescription}" />
+                    <controls:ChoiceSegment Grid.Column="1" Style="{StaticResource Choice}" Text="v1" IsChosen="{Binding IsV1}"
+                                            Command="{Binding ChooseVersionCommand}" CommandParameter="v1" SemanticProperties.Description="{Binding V1Description}" />
+                    <controls:ChoiceSegment Grid.Column="2" Style="{StaticResource Choice}" Text="v3" IsChosen="{Binding IsV3}"
+                                            Command="{Binding ChooseVersionCommand}" CommandParameter="v3" SemanticProperties.Description="{Binding V3Description}" />
+                </Grid>
+            </Border>
+        </controls:SetupSection>
+
+        <!-- Hidden like a password, which it is. -->
+        <controls:SetupSection Label="Community" IsVisible="{Binding IsCommunity}">
+            <Border Style="{StaticResource Field}">
+                <Entry controls:DeviceSecretInput.Text="{Binding Community}" Placeholder="{Binding CommunityPlaceholder}" SemanticProperties.Description="Community" />
+            </Border>
+        </controls:SetupSection>
+
+        <VerticalStackLayout Spacing="4" IsVisible="{Binding IsV3}">
+            <controls:SetupSection Label="Username">
+                <Border Style="{StaticResource Field}">
+                    <Entry controls:CodeInput.Enabled="True" Text="{Binding AuthName}" Placeholder="{Binding CommunityPlaceholder}" SemanticProperties.Description="SNMP username" />
+                </Border>
+            </controls:SetupSection>
+            <controls:SetupSection Label="Security level">
+                <Border Style="{StaticResource Field}">
+                    <Picker Title="Security level" ItemsSource="{Binding AuthLevels}" SelectedItem="{Binding AuthLevel}" SemanticProperties.Description="Security level" />
+                </Border>
+            </controls:SetupSection>
+            <VerticalStackLayout Spacing="4" IsVisible="{Binding NeedsAuth}">
+                <controls:SetupSection Label="Authentication password">
+                    <Border Style="{StaticResource Field}">
+                        <Entry controls:DeviceSecretInput.Text="{Binding AuthPassword}" SemanticProperties.Description="Authentication password" />
+                    </Border>
+                </controls:SetupSection>
+                <controls:SetupSection Label="Authentication algorithm">
+                    <Border Style="{StaticResource Field}">
+                        <Picker Title="Authentication algorithm" ItemsSource="{Binding AuthAlgorithms}" SelectedItem="{Binding AuthAlgorithm}" SemanticProperties.Description="Authentication algorithm" />
+                    </Border>
+                </controls:SetupSection>
+            </VerticalStackLayout>
+            <VerticalStackLayout Spacing="4" IsVisible="{Binding NeedsPrivacy}">
+                <controls:SetupSection Label="Privacy password">
+                    <Border Style="{StaticResource Field}">
+                        <Entry controls:DeviceSecretInput.Text="{Binding PrivacyPassword}" SemanticProperties.Description="Privacy password" />
+                    </Border>
+                </controls:SetupSection>
+                <controls:SetupSection Label="Privacy algorithm">
+                    <Border Style="{StaticResource Field}">
+                        <Picker Title="Privacy algorithm" ItemsSource="{Binding PrivacyAlgorithms}" SelectedItem="{Binding PrivacyAlgorithm}" SemanticProperties.Description="Privacy algorithm" />
+                    </Border>
+                </controls:SetupSection>
+            </VerticalStackLayout>
+            <Label Style="{StaticResource Caption}" IsVisible="{Binding NeedsAuth}" LineBreakMode="WordWrap"
+                   Text="SHA-224 and above, and AES-192 and above, only work if the LibreNMS server supports them." />
+        </VerticalStackLayout>
+
+        <VerticalStackLayout Spacing="4" IsVisible="{Binding IsPingOnly}">
+            <controls:SetupSection Label="Operating system (optional)">
+                <Border Style="{StaticResource Field}">
+                    <Entry controls:CodeInput.Enabled="True" Text="{Binding Os}" Placeholder="ping" SemanticProperties.Description="Operating system" />
+                </Border>
+            </controls:SetupSection>
+            <controls:SetupSection Label="System name (optional)">
+                <Border Style="{StaticResource Field}">
+                    <Entry controls:CodeInput.Enabled="True" Text="{Binding SysName}" SemanticProperties.Description="System name" />
+                </Border>
+            </controls:SetupSection>
+            <controls:SetupSection Label="Hardware (optional)">
+                <Border Style="{StaticResource Field}">
+                    <Entry Text="{Binding Hardware}" SemanticProperties.Description="Hardware" />
+                </Border>
+            </controls:SetupSection>
+        </VerticalStackLayout>
+    </VerticalStackLayout>
+</ContentView>

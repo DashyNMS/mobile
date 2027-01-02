@@ -119,6 +119,18 @@ public sealed class DeviceBookmarks
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>Unpins a deleted device and drops it from recently viewed (#843), as opening it from there would find nothing.</summary>
+    public void Forget(int deviceId)
+    {
+        if (Current.PinnedDevices.RemoveAll(d => d.DeviceId == deviceId) + Current.RecentlyViewedDevices.RemoveAll(d => d.DeviceId == deviceId) == 0)
+        {
+            return;
+        }
+
+        _settings.Save();
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
     /// <summary>Moves the device to the front of the recently viewed list.</summary>
     public void RecordViewed(int deviceId, string displayName)
     {
