@@ -19,7 +19,11 @@ public abstract partial class FleetListPage : ContentPage, IDetailHost, ISearchH
     private readonly TabAlignedListLayout _listLayout;
     private readonly ButtonSearch _search;
     private readonly Action _refresh;
+    private readonly bool _canGroup;
     private bool _active;
+    private bool _isSheetOpen;
+    private DataTemplate? _rowTemplate;
+    private DataTemplate? _cardTemplate;
 #if IOS
     private Foundation.NSObject? _contentSizeObserver;
 #endif
@@ -30,23 +34,45 @@ public abstract partial class FleetListPage : ContentPage, IDetailHost, ISearchH
         BindingContext = _viewModel = viewModel;
         Chips.Show(viewModel.Filters);
         _listLayout = new TabAlignedListLayout(this, Split, Body, ListCard, List, ListFoot,
-            clear => (Split.Detail as FleetRowView)?.PlaceContent(clear), PlaceGutters, BottomFade) { FullHeight = true };
+            clear => (Split.Detail as FleetRowView)?.PlaceContent(clear), PlaceGutters, BottomFade) { FullHeight = true, FootCards = [GroupSheet] };
         _refresh = PullToRefresh.ShowBusyCard(PullRefresh, Busy, viewModel, viewModel.LoadingText, viewModel.RefreshingText);
         _search = new ButtonSearch(SearchSlot, SearchField, Search, List);
         SearchButton.Command = new Command(OpenSearch);
         SearchSlot.SizeChanged += (_, _) => _listLayout.Place();
         FilterStrip.SizeChanged += (_, _) => _listLayout.Place();
         viewModel.Reloaded += OnReloaded;
+        _canGroup = viewModel.GroupingOptions.Count > 0;
+        if (_canGroup)
+        {
+            GroupButton.Command = new Command(() => OpenSheet(!_isSheetOpen));
+            GroupDone.Command = new Command(() => OpenSheet(false));
+            var tapOff = new TapGestureRecognizer();
+            tapOff.Tapped += (_, _) => OpenSheet(false);
+            Dim.GestureRecognizers.Add(tapOff);
+            GroupSheet.SizeChanged += (_, _) => Dispatcher.Dispatch(Place);
+            viewModel.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(FleetListViewModel.SelectedGrouping))
+                {
+                    ShowGrouping();
+                }
+            };
+        }
+
         FitText();
+        ShowGrouping();
 #if IOS
         Header.BackInGlass = TabBarButtons.IsAvailable;
         SearchButton.IsVisible = !TabBarButtons.IsAvailable;
+        GroupButton.IsVisible = _canGroup && !TabBarButtons.IsAvailable;
         Loaded += (_, _) => _contentSizeObserver ??= UIKit.UIApplication.Notifications.ObserveContentSizeCategoryChanged((_, _) => Dispatcher.Dispatch(FitText));
         Unloaded += (_, _) =>
         {
             _contentSizeObserver?.Dispose();
             _contentSizeObserver = null;
         };
+#else
+        GroupButton.IsVisible = _canGroup;
 #endif
     }
 
@@ -73,6 +99,7 @@ public abstract partial class FleetListPage : ContentPage, IDetailHost, ISearchH
     {
         base.OnAppearing();
         Activate();
+        _viewModel.OnShown();
         _ = _viewModel.RefreshIfStaleAsync();
     }
 
@@ -82,18 +109,8 @@ public abstract partial class FleetListPage : ContentPage, IDetailHost, ISearchH
         _active = true;
         Header.Apply(this);
         FitText(); // the text size may have changed while a pinned page was away
+        ShowGlass();
 #if IOS
-        if (TabBarButtons.IsAvailable)
-        {
-            List<GlassAction> bar = [];
-            if (PageHeader.IsPushed(this))
-            {
-                bar.Add(new("chevron.backward", "Back to " + BackBar.PreviousTitle(this), () => _ = Shell.Current.GoToAsync(".."), IsBack: true));
-            }
-
-            TabBarButtons.Show(this, OpenSearch, _viewModel.SearchPlaceholder, bar);
-        }
-
         TabBarButtons.Moved -= OnGlassMoved;
         TabBarButtons.Moved += OnGlassMoved;
 #endif
@@ -104,7 +121,10 @@ public abstract partial class FleetListPage : ContentPage, IDetailHost, ISearchH
     {
         _active = false;
         base.OnDisappearing();
+        _viewModel.OnHidden();
         _search.Close();
+        _isSheetOpen = false;
+        GroupSheet.IsVisible = Dim.IsVisible = false;
 #if IOS
         TabBarButtons.Moved -= OnGlassMoved;
         TabBarButtons.Hide(this);
@@ -115,8 +135,91 @@ public abstract partial class FleetListPage : ContentPage, IDetailHost, ISearchH
     {
         if (_active)
         {
+            OpenSheet(false);
             _search.Open();
         }
+    }
+
+    /// <summary>Back, grouping where the page has it, and search by the tab bar.</summary>
+    private void ShowGlass()
+    {
+#if IOS
+        if (!_active || !TabBarButtons.IsAvailable)
+        {
+            return;
+        }
+
+        List<GlassAction> bar = [];
+        if (PageHeader.IsPushed(this))
+        {
+            bar.Add(new("chevron.backward", "Back to " + BackBar.PreviousTitle(this), () => _ = Shell.Current.GoToAsync(".."), IsBack: true));
+        }
+
+        if (_canGroup)
+        {
+            bar.Add(new(IsGrouped ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle", GroupLabel, () => OpenSheet(!_isSheetOpen)));
+        }
+
+        TabBarButtons.Show(this, OpenSearch, _viewModel.SearchPlaceholder, bar);
+#endif
+    }
+
+    private bool IsGrouped => _viewModel is PollersViewModel { IsGrouped: true };
+
+    private string GroupLabel => IsGrouped ? "Group, grouped by poller group" : "Group";
+
+    private void OpenSheet(bool open)
+    {
+        if (!_canGroup || !_active || _isSheetOpen == open)
+        {
+            return;
+        }
+
+        _isSheetOpen = open;
+        if (open)
+        {
+            _search.Close();
+        }
+
+        Dispatcher.Dispatch(() =>
+        {
+            FootCards.Slide(GroupSheet, _isSheetOpen, Place);
+            FootCards.Dim(Dim, _isSheetOpen);
+        });
+    }
+
+    /// <summary>One card of rows, or a card for each group on the page itself.</summary>
+    private void ShowGrouping()
+    {
+        if (!_canGroup || _viewModel is not PollersViewModel pollers)
+        {
+            return;
+        }
+
+        GroupButton.IsOn = IsGrouped;
+        SemanticProperties.SetDescription(GroupButton, GroupLabel);
+        ListFade.IsVisible = !IsGrouped;
+        CardsFade.IsVisible = IsGrouped;
+        ListCard.StrokeThickness = IsGrouped ? 0 : 1;
+        if (IsGrouped)
+        {
+            ListCard.BackgroundColor = Colors.Transparent;
+        }
+        else
+        {
+            ListCard.SetAppThemeColor(BackgroundColorProperty, (Color)Application.Current!.Resources["SurfaceLight"], (Color)Application.Current.Resources["SurfaceDark"]);
+        }
+
+        // Emptied first: neither template can draw the other's items.
+        var template = Template();
+        if (List.ItemTemplate != template || !ReferenceEquals(List.ItemsSource, IsGrouped ? pollers.Groups : pollers.Rows))
+        {
+            List.ItemsSource = null;
+            List.ItemTemplate = template;
+            List.ItemsSource = IsGrouped ? pollers.Groups : pollers.Rows;
+        }
+
+        ShowGlass();
     }
 
     /// <summary>Asked for, so the busy card shows: there may be no rows to say anything is happening.</summary>
@@ -144,14 +247,18 @@ public abstract partial class FleetListPage : ContentPage, IDetailHost, ISearchH
 
     private void FitText()
     {
-        var template = (DataTemplate)Resources[StatusFilterBar.CurrentFontScale() >= StackFrom ? "StackedRow" : "CompactRow"];
+        var row = (DataTemplate)Resources[StatusFilterBar.CurrentFontScale() >= StackFrom ? "StackedRow" : "CompactRow"];
 
         // Setting it again would build every row again and lose the place in the list.
-        if (List.ItemTemplate != template)
+        if (_rowTemplate != row)
         {
-            List.ItemTemplate = template;
+            _rowTemplate = row;
+            _cardTemplate = new DataTemplate(() => new PollerGroupCard(row));
+            List.ItemTemplate = Template();
         }
     }
+
+    private DataTemplate? Template() => IsGrouped ? _cardTemplate : _rowTemplate;
 
     /// <summary>The chips scroll the full width; everything that rests keeps to the safe gutters.</summary>
     private void PlaceGutters(Thickness gutters)

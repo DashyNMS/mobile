@@ -4,7 +4,7 @@ using DashyNMS.Mobile.ViewModels;
 
 namespace DashyNMS.Mobile.Pages;
 
-/// <summary>Shown via <see cref="Routes.Maintenance"/>, with the device id and name - or several devices (#85).</summary>
+/// <summary>Shown via <see cref="Routes.Maintenance"/>, with the device id and name - or several devices (#85), or a poller group (#863).</summary>
 public partial class MaintenancePage : ContentPage, IQueryAttributable, IActivePage
 {
 	private readonly MaintenanceViewModel _viewModel;
@@ -22,6 +22,14 @@ public partial class MaintenancePage : ContentPage, IQueryAttributable, IActiveP
 
 	public void ApplyQueryAttributes(IDictionary<string, object> query)
 	{
+		if (query.TryGetValue(Routes.PollerGroupParameter, out var group) && group is int groupId)
+		{
+			query.TryGetValue(Routes.DeviceNameParameter, out var groupName);
+			_ = _viewModel.InitializePollerGroupAsync(groupId, groupName as string ?? $"Group {groupId}");
+			PlaceControls();
+			return;
+		}
+
 		// Several ticked in Devices (#85).
 		if (query.TryGetValue(Routes.DevicesParameter, out var several) && several is IReadOnlyList<(int Id, string Name)> devices)
 		{
@@ -59,7 +67,9 @@ public partial class MaintenancePage : ContentPage, IQueryAttributable, IActiveP
 			FormCards.ColumnDefinitions.Clear();
 			for (var i = 0; i < columns; i++) FormCards.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
 		}
-		View[] sections = [WhenSection, DurationSection, BehaviorSection, DetailsSection];
+		View[] sections = _viewModel.IsPollerGroup
+			? [DurationSection, BehaviorSection, AcknowledgeSection, DetailsSection]
+			: [WhenSection, DurationSection, BehaviorSection, DetailsSection];
 		for (var i = 0; i < sections.Length; i++)
 		{
 			Grid.SetRow(sections[i], wide ? i / 2 : i);

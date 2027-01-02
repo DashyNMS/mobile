@@ -17,6 +17,7 @@ public sealed class AlertWatchCoordinator : IDisposable
     public static readonly TimeSpan MinimumForegroundInterval = TimeSpan.FromSeconds(30);
 
     private readonly CorePolling? _polling;
+    private readonly PollerGroupWatch? _pollerGroups;
     private readonly ISessionService _session;
     private readonly ISettingsStore _settings;
     private readonly AlertWatcher _watcher;
@@ -45,8 +46,10 @@ public sealed class AlertWatchCoordinator : IDisposable
         ILogger<AlertWatchCoordinator> logger,
         AlertTabDot? tabDot = null, CorePolling? polling = null, Demo.DemoState? demo = null,
         Vulnerabilities.IMobileAdvisoryService? advisories = null,
-        Vulnerabilities.AdvisoryNotificationPreferences? advisoryNotifications = null)
+        Vulnerabilities.AdvisoryNotificationPreferences? advisoryNotifications = null,
+        PollerGroupWatch? pollerGroups = null)
     {
+        _pollerGroups = pollerGroups;
         _demo = demo;
         _advisories = advisories;
         _advisoryNotifications = advisoryNotifications;
@@ -116,6 +119,7 @@ public sealed class AlertWatchCoordinator : IDisposable
     public void SetForeground(bool foreground)
     {
         _polling?.SetForeground(foreground);
+        _pollerGroups?.SetForeground(foreground);
         _foreground = foreground;
         Apply();
     }

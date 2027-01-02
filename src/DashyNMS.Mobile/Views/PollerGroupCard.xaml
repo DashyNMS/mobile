@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView
+    x:Class="DashyNMS.Mobile.Views.PollerGroupCard"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:fleet="clr-namespace:DashyNMS.Mobile.Fleet;assembly=DashyNMS.Mobile.Shared"
+    x:DataType="fleet:PollerGroupViewModel"
+    Padding="0,0,0,10"
+    SafeAreaEdges="None">
+    <Border Style="{StaticResource ListCard}" SafeAreaEdges="None">
+        <VerticalStackLayout SafeAreaEdges="None">
+
+            <!-- How the group is doing, then its name: the whole heading opens and closes the card. -->
+            <Grid SafeAreaEdges="None">
+                <Grid Padding="14" ColumnDefinitions="*,Auto" ColumnSpacing="12" InputTransparent="True" AutomationProperties.ExcludedWithChildren="True" SafeAreaEdges="None">
+                    <VerticalStackLayout Spacing="2" SafeAreaEdges="None">
+                        <Border Style="{StaticResource Pill}" Margin="0,0,0,5" BackgroundColor="{Binding Status, Converter={StaticResource StatusTint}}" IsVisible="{Binding HasState}">
+                            <HorizontalStackLayout Spacing="6">
+                                <!-- A group with nothing polling it gets a symbol, not a dot, so its colour isn't all that sets it apart. -->
+                                <Path Data="M12 3A9 9 0 1 0 12.01 3Z M12 7.5V12.5 M12 16V16.2" WidthRequest="14" HeightRequest="14" Aspect="Uniform" VerticalOptions="Center"
+                                      StrokeThickness="2" StrokeLineCap="Round" StrokeLineJoin="Round" IsVisible="{Binding IsOff}"
+                                      Stroke="{Binding Status, Converter={StaticResource StatusText}}" />
+                                <Ellipse WidthRequest="7" HeightRequest="7" VerticalOptions="Center" IsVisible="{Binding IsOff, Converter={StaticResource Invert}}"
+                                         Fill="{Binding Status, Converter={StaticResource StatusText}}" />
+                                <Label Style="{StaticResource PillText}" Text="{Binding StateText}" TextColor="{Binding Status, Converter={StaticResource StatusText}}" />
+                            </HorizontalStackLayout>
+                        </Border>
+                        <Label Style="{StaticResource CardTitle}" FontSize="17" Text="{Binding Title}" LineBreakMode="WordWrap" />
+                        <Label Style="{StaticResource Faint}" Text="{Binding SummaryText}" LineBreakMode="WordWrap" />
+                        <!-- A closed card still says it's been dealt with. -->
+                        <Label Style="{StaticResource Faint}" Text="{Binding MaintenanceTitle}" FontFamily="BodySemibold" IsVisible="{Binding ShowsMaintenanceInHeading}" LineBreakMode="WordWrap"
+                               TextColor="{AppThemeBinding Light={StaticResource MaintenanceTextLight}, Dark={StaticResource MaintenanceTextDark}}" />
+                    </VerticalStackLayout>
+                    <Path Grid.Column="1" Data="M9 6 15 12 9 18" StrokeThickness="2" StrokeLineCap="Round" StrokeLineJoin="Round"
+                          WidthRequest="16" HeightRequest="16" Aspect="Uniform" VerticalOptions="Start" Margin="0,4,0,0"
+                          Stroke="{AppThemeBinding Light={StaticResource TextFaintLight}, Dark={StaticResource TextFaintDark}}">
+                        <Path.Triggers>
+                            <DataTrigger TargetType="Path" Binding="{Binding IsExpanded}" Value="True">
+                                <Setter Property="Rotation" Value="90" />
+                            </DataTrigger>
+                        </Path.Triggers>
+                    </Path>
+                </Grid>
+                <Button Style="{StaticResource RowButton}" Command="{Binding ToggleCommand}"
+                        SemanticProperties.Description="{Binding HeaderDescription}" SemanticProperties.HeadingLevel="Level2" />
+            </Grid>
+
+            <VerticalStackLayout IsVisible="{Binding IsExpanded}" SafeAreaEdges="None">
+                <VerticalStackLayout x:Name="RowsHost" BindableLayout.ItemsSource="{Binding Rows}" SafeAreaEdges="None" />
+
+                <VerticalStackLayout IsVisible="{Binding HasMoreOverdue}" SafeAreaEdges="None">
+                    <BoxView Style="{StaticResource Divider}" />
+                    <Button Style="{StaticResource LinkButton}" Text="{Binding MoreOverdueText}" MinimumHeightRequest="44" HorizontalOptions="Start" Margin="6,2"
+                            Command="{Binding ShowOverdueCommand}" />
+                </VerticalStackLayout>
+
+                <!-- Quieting the group (#863): only while nothing is polling it, and then how that's going. -->
+                <VerticalStackLayout IsVisible="{Binding HasFoot}" SafeAreaEdges="None">
+                    <BoxView Style="{StaticResource Divider}" />
+                    <VerticalStackLayout Padding="14,12" Spacing="8" IsVisible="{Binding ShowsStart}" SafeAreaEdges="None">
+                        <Button Style="{StaticResource SecondaryButton}" Text="Put into maintenance…" Command="{Binding StartMaintenanceCommand}"
+                                SemanticProperties.Description="{Binding StartDescription}" />
+                        <Label Style="{StaticResource Caption}" Text="{Binding StartRefusedText}" IsVisible="{Binding HasStartRefused}" LineBreakMode="WordWrap" />
+                    </VerticalStackLayout>
+                    <VerticalStackLayout Padding="14,12,14,4" Spacing="6" IsVisible="{Binding IsInMaintenance}" SafeAreaEdges="None">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                            <Path Data="M14.7 6.3A4 4 0 0 0 9.3 11.7L3 18V21H6L12.3 14.7A4 4 0 0 0 17.7 9.3L15.2 11.8 12.8 11.2 12.2 8.8Z" WidthRequest="16" HeightRequest="16" Aspect="Uniform" VerticalOptions="Center"
+                                  StrokeThickness="2" StrokeLineCap="Round" StrokeLineJoin="Round" AutomationProperties.IsInAccessibleTree="False"
+                                  Stroke="{AppThemeBinding Light={StaticResource MaintenanceTextLight}, Dark={StaticResource MaintenanceTextDark}}" />
+                            <Label Grid.Column="1" Style="{StaticResource RowTitle}" Text="{Binding MaintenanceTitle}" LineBreakMode="WordWrap"
+                                   TextColor="{AppThemeBinding Light={StaticResource MaintenanceTextLight}, Dark={StaticResource MaintenanceTextDark}}" />
+                        </Grid>
+                        <Label Style="{StaticResource Caption}" Text="{Binding MaintenanceText}" LineBreakMode="WordWrap" />
+                        <Label Style="{StaticResource Caption}" LineBreakMode="WordWrap"
+                               Text="Only LibreNMS can end it early, so the devices stay in maintenance even if the pollers return." />
+                        <Label Style="{StaticResource Caption}" Text="{Binding MaintenanceProblem}" IsVisible="{Binding HasMaintenanceProblem}" LineBreakMode="WordWrap"
+                               TextColor="{AppThemeBinding Light={StaticResource CriticalTextLight}, Dark={StaticResource CriticalTextDark}}" />
+                        <Label Style="{StaticResource Caption}" Text="{Binding FailedText}" IsVisible="{Binding HasFailed}" LineBreakMode="WordWrap"
+                               TextColor="{AppThemeBinding Light={StaticResource CriticalTextLight}, Dark={StaticResource CriticalTextDark}}" />
+                        <FlexLayout Wrap="Wrap" Margin="0,4,0,0">
+                            <Button Style="{StaticResource SecondaryButton}" Text="Try again" Margin="0,0,8,8" Command="{Binding RetryCommand}"
+                                    SemanticProperties.Description="{Binding RetryDescription}" IsVisible="{Binding HasFailed}" />
+                            <Button Style="{StaticResource SecondaryButton}" Text="Stop acknowledging" Margin="0,0,0,8" Command="{Binding StopAcknowledgingCommand}"
+                                    SemanticProperties.Description="{Binding StopAcknowledgingDescription}" IsVisible="{Binding IsAcknowledging}" />
+                        </FlexLayout>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </Border>
+</ContentView>

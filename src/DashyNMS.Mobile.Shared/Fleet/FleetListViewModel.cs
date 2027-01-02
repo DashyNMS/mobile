@@ -13,7 +13,7 @@ namespace DashyNMS.Mobile.Fleet;
 /// <param name="Rows">Problems first, in the order to list them.</param>
 /// <param name="Summary">"99 ports on 24 devices": the whole network, whatever the filters.</param>
 /// <param name="Problem">Why part of it is missing, when the rest could be read.</param>
-public sealed record FleetLoad(IReadOnlyList<FleetRow> Rows, string Summary, string? Problem = null);
+public record FleetLoad(IReadOnlyList<FleetRow> Rows, string Summary, string? Problem = null);
 
 /// <summary>
 /// A page listing one kind of thing across every device (#134): Ports,
@@ -82,27 +82,39 @@ public abstract partial class FleetListViewModel : ViewModelBase, IRefreshable
 
     public BulkObservableCollection<FleetRow> Rows { get; } = new();
 
-    public bool HasRows => Rows.Count > 0;
+    /// <summary>How the list can be grouped, its first choice being not at all; empty on a page that can't be (#864).</summary>
+    public virtual IReadOnlyList<string> GroupingOptions => [];
+
+    /// <summary>One of <see cref="GroupingOptions"/>.</summary>
+    public virtual string? SelectedGrouping { get => null; set { } }
+
+    /// <summary>How many lines are listed, and how many there are without the chips and search.</summary>
+    protected virtual (int Shown, int All) Listed => (Rows.Count, _all.Count);
+
+    /// <summary>"2 of 9 shown".</summary>
+    protected virtual string ListedText => $"{Listed.Shown:N0} of {Listed.All:N0} shown";
+
+    public bool HasRows => Listed.Shown > 0;
 
     public bool HasActiveFilters => _scope is not null || Filters.Any(f => !f.IsIncluded) || !string.IsNullOrWhiteSpace(SearchText);
 
     /// <summary>"99 ports on 24 devices", or how many of them the chips and search leave.</summary>
     public string CountText => !_loaded ? string.Empty
-        : _scope is not null ? $"{_scopeName} · {Rows.Count:N0} of {_all.Count:N0} shown"
-        : _all.Count > 0 && Rows.Count != _all.Count ? $"{Rows.Count:N0} of {_all.Count:N0} shown"
+        : _scope is not null ? $"{_scopeName} · {ListedText}"
+        : Listed.All > 0 && Listed.Shown != Listed.All ? ListedText
         : _summary;
 
-    public bool IsEmpty => _loaded && !IsBusy && !HasError && Rows.Count == 0;
+    public bool IsEmpty => _loaded && !IsBusy && !HasError && Listed.Shown == 0;
 
-    public string EmptyTitle => _all.Count > 0 ? "Nothing matches" : NothingTitle;
+    public string EmptyTitle => Listed.All > 0 ? "Nothing matches" : NothingTitle;
 
-    public string EmptyText => _all.Count > 0 ? "Change the filters or the search to see more." : NothingText;
+    public string EmptyText => Listed.All > 0 ? "Change the filters or the search to see more." : NothingText;
 
     /// <summary>Rows were read again, so a pane showing one of them can show it as it is now.</summary>
     public event EventHandler? Reloaded;
 
     /// <summary>The line as last read, whether or not the filters list it; null when it has gone.</summary>
-    public FleetRow? Find(string key) => _all.FirstOrDefault(r => r.Key == key);
+    public virtual FleetRow? Find(string key) => _all.FirstOrDefault(r => r.Key == key);
 
     public Task RefreshIfStaleAsync() =>
         !_loaded || _source != Source || _time.GetUtcNow() - _loadedAt >= StaleAfter ? RefreshAsync() : Task.CompletedTask;
@@ -140,6 +152,26 @@ public abstract partial class FleetListViewModel : ViewModelBase, IRefreshable
     }
 
     protected abstract Task<FleetLoad> LoadAsync();
+
+    /// <summary>What a page keeps beside its rows: as just read, or null when it was another server's and has to go.</summary>
+    protected virtual void Keep(FleetLoad? load)
+    {
+    }
+
+    /// <summary>The chips or the search changed, or the rows did, for a page that shows them in more than one way.</summary>
+    /// <param name="included">Whether the chips leave a line in.</param>
+    protected virtual void OnFiltered(Func<FleetRow, bool> included, string term)
+    {
+    }
+
+    /// <summary>The page is showing, so it may listen for changes; <see cref="OnHidden"/> stops it, as the page may never be shown again.</summary>
+    public virtual void OnShown()
+    {
+    }
+
+    public virtual void OnHidden()
+    {
+    }
 
     /// <summary>A read was taken as this server's. Not one that ended after signing in elsewhere.</summary>
     protected virtual void OnRead(bool any)
@@ -200,6 +232,8 @@ public abstract partial class FleetListViewModel : ViewModelBase, IRefreshable
             return Task.CompletedTask;
         }
 
+        // The line as the list has it: a card may show it shortened.
+        row = Find(row.Key) ?? row;
         var (route, parameters) = TargetOf(row);
         parameters[Routes.FleetRowParameter] = row;
         return Navigation.GoToAsync(route, parameters);
@@ -262,6 +296,7 @@ public abstract partial class FleetListViewModel : ViewModelBase, IRefreshable
 
             _source = source;
             _all = load.Rows;
+            Keep(load);
             _summary = load.Summary;
             _loaded = true;
             _loadedAt = _time.GetUtcNow();
@@ -293,16 +328,19 @@ public abstract partial class FleetListViewModel : ViewModelBase, IRefreshable
 
         _loaded = false;
         _all = [];
+        Keep(null);
         ApplyFilter();
         Reloaded?.Invoke(this, EventArgs.Empty);
     }
 
-    private void ApplyFilter()
+    protected void ApplyFilter()
     {
         var term = SearchText.Trim();
         var excluded = Filters.Where(f => !f.IsIncluded).Select(f => f.Key).ToHashSet();
         var scoped = _scope is null ? _all : _all.Where(_scope).ToList();
-        Rows.ReplaceAll(scoped.Where(r => (r.Filter is null || !excluded.Contains(r.Filter)) && (term.Length == 0 || r.Matches(term))).ToList());
+        bool Included(FleetRow row) => row.Filter is null || !excluded.Contains(row.Filter);
+        Rows.ReplaceAll(scoped.Where(r => Included(r) && (term.Length == 0 || r.Matches(term))).ToList());
+        OnFiltered(Included, term);
 
         // Of the whole network, or the part a link opened: a search narrows the list, not what is there.
         foreach (var filter in Filters)

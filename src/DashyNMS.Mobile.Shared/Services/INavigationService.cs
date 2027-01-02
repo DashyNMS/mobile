@@ -322,6 +322,9 @@ public static class Routes
 
     public const string Maintenance = "maintenance";
 
+    /// <summary>Query attribute: the poller group id <see cref="Maintenance"/> is for (#863), with <see cref="DeviceNameParameter"/> its name.</summary>
+    public const string PollerGroupParameter = "pollergroup";
+
     /// <summary>What a device depends on (#841), with <see cref="DeviceIdParameter"/> and <see cref="DeviceNameParameter"/>.</summary>
     public const string EditParents = "editparents";
 

@@ -64,7 +64,10 @@
 
             <controls:PageHeader x:Name="Header" Title="{Binding Title}" Margin="16,0">
                 <controls:PageHeader.Actions>
-                    <controls:IconButton x:Name="SearchButton" Kind="Plain" Icon="{x:Static controls:Icons.Search}" SemanticProperties.Description="{Binding SearchPlaceholder}" />
+                    <HorizontalStackLayout>
+                        <controls:IconButton x:Name="SearchButton" Kind="Plain" Icon="{x:Static controls:Icons.Search}" SemanticProperties.Description="{Binding SearchPlaceholder}" />
+                        <controls:IconButton x:Name="GroupButton" Kind="Plain" Icon="{x:Static controls:Icons.Filter}" IsVisible="False" />
+                    </HorizontalStackLayout>
                 </controls:PageHeader.Actions>
             </controls:PageHeader>
 
@@ -115,7 +118,7 @@
                             </CollectionView.EmptyView>
                         </CollectionView>
                     </RefreshView>
-                    <BoxView Margin="1,1,1,0" HeightRequest="8" VerticalOptions="Start" InputTransparent="True">
+                    <BoxView x:Name="ListFade" Margin="1,1,1,0" HeightRequest="8" VerticalOptions="Start" InputTransparent="True">
                         <BoxView.Background>
                             <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
                                 <GradientStop Color="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}" Offset="0" />
@@ -123,9 +126,32 @@
                             </LinearGradientBrush>
                         </BoxView.Background>
                     </BoxView>
+                    <!-- Cards scroll beneath the page rather than a list's card, so they fade into that. -->
+                    <BoxView x:Name="CardsFade" HeightRequest="8" VerticalOptions="Start" InputTransparent="True" IsVisible="False">
+                        <BoxView.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Color="{AppThemeBinding Light={StaticResource BackgroundLight}, Dark={StaticResource BackgroundDark}}" Offset="0" />
+                                <GradientStop Color="{AppThemeBinding Light={StaticResource BackgroundLightClear}, Dark={StaticResource BackgroundDarkClear}}" Offset="1" />
+                            </LinearGradientBrush>
+                        </BoxView.Background>
+                    </BoxView>
                 </Grid>
             </Border>
             <controls:FootFade x:Name="BottomFade" Grid.Row="5" />
+
+            <!-- Grouping, where a page has it (#864): the card Ports rises from the foot, with the list dimmed behind. -->
+            <BoxView x:Name="Dim" Grid.Row="2" Grid.RowSpan="4" IsVisible="False" Opacity="0"
+                     Color="{AppThemeBinding Light={StaticResource BackgroundLight}, Dark={StaticResource BackgroundDark}}" />
+            <Border x:Name="GroupSheet" Grid.Row="5" Style="{StaticResource Card}" IsVisible="False" VerticalOptions="End" Margin="16,6,16,12" SafeAreaEdges="None">
+                <VerticalStackLayout Spacing="6" SafeAreaEdges="None">
+                    <Grid ColumnDefinitions="*,Auto" SafeAreaEdges="None">
+                        <Label Style="{StaticResource CardTitle}" Text="Group" VerticalOptions="Center" />
+                        <Button x:Name="GroupDone" Grid.Column="1" Style="{StaticResource LinkButton}" Text="Done" MinimumHeightRequest="44" />
+                    </Grid>
+                    <Picker Title="Group" MinimumHeightRequest="44" ItemsSource="{Binding GroupingOptions}" SelectedItem="{Binding SelectedGrouping}"
+                            SemanticProperties.Description="Group" />
+                </VerticalStackLayout>
+            </Border>
         </Grid>
     </controls:ListDetail>
 </ContentPage>

@@ -38,6 +38,7 @@ public sealed partial class SettingsViewModel : ViewModelBase
     private readonly INavigationService _navigation;
     private readonly IAlertNotifier _notifier;
     private readonly AlertWatchCoordinator _coordinator;
+    private readonly PollerGroupWatch? _pollerGroups;
     private readonly IAppBadge _badge;
     private readonly IAppearance _appearance;
     private readonly IHomeWidgets _widgets;
@@ -92,8 +93,10 @@ public sealed partial class SettingsViewModel : ViewModelBase
         Intelligence.IntelligenceChatStorage? chats = null,
         Demo.DemoSession? demo = null,
         Vulnerabilities.VulnerabilityDefinitions? vulnerabilityDefinitions = null,
-        Vulnerabilities.AdvisoryNotificationPreferences? advisoryNotifications = null)
+        Vulnerabilities.AdvisoryNotificationPreferences? advisoryNotifications = null,
+        PollerGroupWatch? pollerGroups = null)
     {
+        _pollerGroups = pollerGroups;
         _demo = demo;
         _vulnerabilityDefinitions = vulnerabilityDefinitions;
         _advisoryNotifications = advisoryNotifications;
@@ -985,6 +988,9 @@ public sealed partial class SettingsViewModel : ViewModelBase
                 _diagnostics?.Note("Sign out", "Could not delete " + path);
             }
         }
+
+        // Its file went with the data folder; a copy in memory would be saved again (#863).
+        _pollerGroups?.Forget();
 
         // Their files went with the data folder; this stops any more being fetched (#209, #776).
         if (_definitions is not null)

@@ -104,6 +104,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<AlertTabDot>();
         services.AddSingleton<AlertCountThreshold>();
         services.AddSingleton<NotifyRules>();
+        services.AddSingleton<DesktopNMS.Core.Configuration.IPollerGroupMaintenanceStore, DesktopNMS.Core.Configuration.PollerGroupMaintenanceStore>();
+        services.AddSingleton<PollerGroupWatch>();
         services.AddSingleton<AlertWatcher>();
         services.AddSingleton<AlertWatchCoordinator>();
         services.AddSingleton<NotificationRouter>();

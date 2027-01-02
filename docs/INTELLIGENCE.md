@@ -1291,14 +1291,15 @@ Core's guide loader (Help, #668). Its catalogue also lists MCP's `dashynms_help`
 (DashyNMS/mcp#164), which the phone doesn't offer the model: Help in Settings shows
 the same guide, and its lookups would spend the context a network question needs.
 
-## Shared 2.2 packages (#854)
+## Shared 27.1 packages (#854)
 
-Mobile pins edge builds of both packages until their 2.2.0 releases. Shared
+Mobile pins edge builds of both packages until their 27.1.0 releases (#866). Shared
 `2.2.0-edge.42` comes from DashyNMS/mcp's protected `main` commit
 `443eeb24b158d7929b561e537b45786cd90f529b`, published by `shared-package.yml` in
 Edge build run 53061003114. Shared's minimum is Core `2.2.0-edge.50`, for
 the fleet-wide port, wireless and routing reads (#134). Core is pinned at
-`2.2.0-edge.51` (DashyNMS/core `579ce87`), for groups filled by rule (#842). Both are built for .NET 11 only. The Shared package SHA-256 is
+`2.2.0-edge.54` (DashyNMS/core `9255f5a`), for groups filled by rule (#842)
+and putting a poller group into maintenance (#863). Both are built for .NET 11 only. The Shared package SHA-256 is
 `24c53b606dec7b45d12d38d40f2b2abdc270841b08fe36fae6cc5296db797051`.
 Its GitHub-hosted provenance attestation was verified against that commit and
 `shared-package.yml` before pinning. MCP changed no shared fixtures since 2.1.0-edge.31

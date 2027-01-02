@@ -1,11 +1,13 @@
 using System.Globalization;
 using System.Net;
+using DashyNMS.Mobile.Alerts;
 using DashyNMS.Mobile.DeviceSections;
 using DashyNMS.Mobile.Services;
 using DashyNMS.Mobile.ViewModels;
 using DesktopNMS.Core;
 using DesktopNMS.Core.Api;
 using DesktopNMS.Core.Configuration;
+using DesktopNMS.Core.Devices;
 using DesktopNMS.Core.Models;
 using DesktopNMS.Services;
 
@@ -56,7 +58,8 @@ internal static class PollingText
 
 /// <summary>
 /// Every poller LibreNMS has (#840), silent ones first, then those with little
-/// room left: desktop's Poller Status.
+/// room left, as one list or a card for each poller group they serve (#864):
+/// desktop's Poller Status.
 /// </summary>
 public sealed class PollersViewModel : FleetListViewModel
 {
@@ -67,9 +70,29 @@ public sealed class PollersViewModel : FleetListViewModel
     private const string Busy = "busy";
     private const string Reporting = "reporting";
 
-    public PollersViewModel(ILibreNmsClient client, ISettingsStore settings, INavigationService navigation, IAppPreferences? preferences = null, TimeProvider? time = null, ISessionService? session = null)
+    private const string NoGrouping = "No grouping";
+    private const string ByPollerGroup = "By poller group";
+    private const string GroupedKey = "grouped";
+
+    private readonly ChipMemory _saved;
+    private readonly PollerGroupWatch? _watch;
+    private readonly MaintenanceScan? _scan;
+    private readonly CorePolling? _polling;
+    private readonly SynchronizationContext? _ui = SynchronizationContext.Current;
+    private readonly Dictionary<int, PollerGroupViewModel> _cards = [];
+    private PollersLoad? _load;
+    private string _term = string.Empty;
+    private bool _isGrouped;
+
+    public PollersViewModel(ILibreNmsClient client, ISettingsStore settings, INavigationService navigation, IAppPreferences? preferences = null, TimeProvider? time = null, ISessionService? session = null,
+        PollerGroupWatch? watch = null, MaintenanceScan? scan = null, CorePolling? polling = null)
         : base(client, settings, navigation, preferences, time, session, "pollers")
     {
+        _saved = new ChipMemory(preferences ?? new InMemoryPreferences(), "pollers");
+        _watch = watch;
+        _scan = scan;
+        _polling = polling;
+        _isGrouped = _saved.Get(GroupedKey, fallback: false);
         Filters = [Chip(Silent, "Not reporting", "Critical"), Chip(Busy, "Busy", "Warning"), Chip(Reporting, "Reporting", "Ok")];
     }
 
@@ -83,6 +106,67 @@ public sealed class PollersViewModel : FleetListViewModel
 
     public override string PlaceholderText => "Choose a poller to see its details here.";
 
+    public override IReadOnlyList<string> GroupingOptions { get; } = [NoGrouping, ByPollerGroup];
+
+    public override string? SelectedGrouping
+    {
+        get => _isGrouped ? ByPollerGroup : NoGrouping;
+        set
+        {
+            // A picker says null while its choices are being set.
+            if (value is null || value == SelectedGrouping)
+            {
+                return;
+            }
+
+            _isGrouped = value == ByPollerGroup;
+            _saved.Set(GroupedKey, _isGrouped);
+            ApplyFilter();
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsGrouped));
+
+            // The devices' own names and pages are only read for the cards.
+            if (_isGrouped && _load is { Known: null, Overdue.Count: > 0 })
+            {
+                RefreshCommand.Execute(null);
+            }
+        }
+    }
+
+    /// <summary>A card for each poller group, in place of one list.</summary>
+    public bool IsGrouped => _isGrouped;
+
+    /// <summary>The groups, those with problems first. Filled only while grouped.</summary>
+    public BulkObservableCollection<PollerGroupViewModel> Groups { get; } = new();
+
+    protected override (int Shown, int All) Listed => _isGrouped ? (Groups.Count, _load?.Groups.Count ?? 0) : base.Listed;
+
+    protected override string ListedText => _isGrouped ? $"{Listed.Shown:N0} of {Count(Listed.All, "poller group", "poller groups")} shown" : base.ListedText;
+
+    /// <summary>A card's overdue device too, which isn't in the list of pollers.</summary>
+    public override FleetRow? Find(string key) => base.Find(key) ?? (_isGrouped ? _load?.Overdue?.FirstOrDefault(r => r.Key == key) : null);
+
+    protected override (string Route, Dictionary<string, object> Parameters) TargetOf(FleetRow row) =>
+        row.HasDevice ? (Routes.DeviceDetail, new() { [Routes.DeviceIdParameter] = row.DeviceId }) : base.TargetOf(row);
+
+    public override void OnShown()
+    {
+        if (_watch is not null)
+        {
+            _watch.Changed -= OnMaintenanceChanged;
+            _watch.Changed += OnMaintenanceChanged;
+            UpdateMaintenance();
+        }
+    }
+
+    public override void OnHidden()
+    {
+        if (_watch is not null)
+        {
+            _watch.Changed -= OnMaintenanceChanged;
+        }
+    }
+
     protected override string NothingTitle => "No pollers";
 
     protected override string NothingText => "LibreNMS hasn't heard from a poller yet.";
@@ -95,14 +179,19 @@ public sealed class PollersViewModel : FleetListViewModel
         // Which devices are overdue is a permission of its own, and the pollers are worth listing without it.
         var polled = OptionalAsync(Client.Pollers.ListDevicePollsAsync());
         var overdue = OverdueAsync();
+        var asked = _isGrouped;
+        var known = asked ? KnownAsync() : Task.FromResult<IReadOnlyDictionary<string, Device>?>(null);
         try
         {
-            await Task.WhenAll(pollers, groups, polled, overdue);
+            await Task.WhenAll(pollers, groups, polled, overdue, known);
         }
         catch (LibreNmsApiException ex)
         {
             throw PollingText.Explain(ex, "pollers");
         }
+
+        // Grouping may have been turned on while the rest was read.
+        var devices = known.Result ?? (_isGrouped && !asked ? await KnownAsync() : null);
 
         var names = (groups.Result ?? []).DistinctBy(g => g.Id).ToDictionary(g => g.Id, g => g.GroupName);
         var rows = pollers.Result
@@ -111,8 +200,133 @@ public sealed class PollersViewModel : FleetListViewModel
             .ThenBy(r => r.Row.Title, NaturalOrder.Instance)
             .Select(r => r.Row)
             .ToList();
-        return new FleetLoad(rows, Summary(rows.Count, polled.Result?.Count, overdue.Result.Devices?.Count));
+        var late = overdue.Result.Devices?
+            .Select(d => DevicePollingViewModel.Of(d, devices, isOverdue: true, Settings.Current).Row)
+            .DistinctBy(r => r.Key, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(r => r.Title, NaturalOrder.Instance)
+            .ToList();
+        return new PollersLoad(rows, Summary(rows.Count, polled.Result?.Count, overdue.Result.Devices?.Count),
+            GroupsOf(pollers.Result, groups.Result, names, rows, late), late, devices);
     }
+
+    /// <summary>What the cards are made from, whether or not they show, so turning them on needn't wait.</summary>
+    private sealed record PollersLoad(IReadOnlyList<FleetRow> Rows, string Summary, IReadOnlyList<PollerGroupRead> Groups,
+        IReadOnlyList<FleetRow>? Overdue, IReadOnlyDictionary<string, Device>? Known) : FleetLoad(Rows, Summary);
+
+    /// <summary>Core decides which groups there are and which are off; this adds their lines.</summary>
+    private List<PollerGroupRead> GroupsOf(IReadOnlyList<Poller> pollers, IReadOnlyList<PollerGroup>? groups, IReadOnlyDictionary<int, string> names, IReadOnlyList<FleetRow> rows, IReadOnlyList<FleetRow>? overdue)
+    {
+        IReadOnlyList<FleetRow> RowsOf(IEnumerable<Poller> some)
+        {
+            var keys = some.Select(KeyOf).ToHashSet();
+            return rows.Where(r => keys.Contains(r.Key)).ToList();
+        }
+
+        // General is always there, so it's left out when nothing is in it.
+        var all = PollerGroupStatus.Evaluate(pollers, groups, Settings.Current.ServerTimestampsAreUtc)
+            .Select(s => new PollerGroupRead(s.GroupId, GroupName(s.GroupId, names), RowsOf(s.Pollers), s.Reporting, s.IsOff, overdue?.Where(d => d.PollerGroupId == s.GroupId).ToList()))
+            .Where(g => g.Id != PollerGroupStatus.GeneralGroupId || g.Pollers.Count > 0 || g.Overdue?.Count > 0 || _watch?.Find(g.Id) is not null)
+            .ToList();
+
+        // A plain poller and a queue worker don't say what they serve, but mustn't go missing.
+        var others = RowsOf(pollers.Where(p => p.GroupIds.Count == 0));
+        if (others.Count > 0)
+        {
+            all.Add(new PollerGroupRead(PollerGroupViewModel.NoGroupId, "Poller group not reported", others, others.Count(r => r.Filter != Silent), IsOff: false, Overdue: null));
+        }
+
+        return all;
+    }
+
+    /// <summary>The devices by hostname, the only thing the poller log knows them by. Null when they couldn't be read.</summary>
+    private async Task<IReadOnlyDictionary<string, Device>?> KnownAsync()
+    {
+        IReadOnlyList<Device>? devices = null;
+        try
+        {
+            devices = _polling is null ? null : await _polling.CachedDevicesAsync();
+        }
+        catch (Exception ex) when (ex is LibreNmsApiException or OperationCanceledException or InvalidOperationException)
+        {
+            // Asked for directly instead.
+        }
+
+        return DevicePollingViewModel.ByHostname(devices ?? await OptionalAsync(Client.Devices.ListAsync()));
+    }
+
+    protected override void Keep(FleetLoad? load)
+    {
+        _load = load as PollersLoad;
+        if (_load is null)
+        {
+            _cards.Clear();
+        }
+    }
+
+    protected override void OnFiltered(Func<FleetRow, bool> included, string term)
+    {
+        if (!_isGrouped || _load is null)
+        {
+            Groups.ReplaceAll([]);
+            return;
+        }
+
+        var searched = term != _term;
+        _term = term;
+        var shown = new List<PollerGroupViewModel>();
+        foreach (var read in _load.Groups)
+        {
+            // A search for the group shows all of it; one for something in it, just that.
+            var whole = term.Length == 0 || read.Title.Contains(term, StringComparison.OrdinalIgnoreCase);
+            var chosen = read.Pollers.Where(included).ToList();
+            var pollers = chosen.Where(r => whole || r.Matches(term)).ToList();
+            var overdue = (read.Overdue ?? []).Where(r => whole || r.Matches(term)).ToList();
+            if (!_cards.TryGetValue(read.Id, out var card))
+            {
+                _cards[read.Id] = card = new PollerGroupViewModel(read.Id, Client, Navigation, _watch, _scan);
+            }
+
+            card.Update(read, pollers, overdue);
+            if ((read.Pollers.Count > 0 && chosen.Count == 0) || (!whole && pollers.Count + overdue.Count == 0))
+            {
+                continue;
+            }
+
+            // What was searched for mustn't be hidden in a closed card.
+            if (searched && term.Length > 0)
+            {
+                card.IsExpanded = true;
+            }
+
+            shown.Add(card);
+        }
+
+        Groups.ReplaceAll(shown.OrderBy(g => g.State).ThenBy(g => g.Title, NaturalOrder.Instance).ToList());
+    }
+
+    private void OnMaintenanceChanged(object? sender, EventArgs e)
+    {
+        if (_ui is null || SynchronizationContext.Current == _ui)
+        {
+            UpdateMaintenance();
+        }
+        else
+        {
+            _ui.Post(_ => UpdateMaintenance(), null);
+        }
+    }
+
+    private void UpdateMaintenance()
+    {
+        foreach (var card in _cards.Values)
+        {
+            card.UpdateMaintenance();
+        }
+    }
+
+    private static string KeyOf(Poller poller) => "poller:" + poller.Id.ToString(CultureInfo.InvariantCulture);
+
+    private static string GroupName(int id, IReadOnlyDictionary<int, string> names) => names.TryGetValue(id, out var name) ? name : id == 0 ? "General" : $"Group {id}";
 
     private static string Summary(int pollers, int? devices, int? overdue) => pollers == 0 ? string.Empty
         : RoutingRows.Joined(Count(pollers, "poller", "pollers"), overdue switch
@@ -144,7 +358,7 @@ public sealed class PollersViewModel : FleetListViewModel
         var polling = poller.PollingJob;
         // Rounded as it's shown, so a poller at "90% load" is never still called Reporting.
         double? load = polling?.Load is { } share ? Math.Round(share, 2) : null;
-        var groups = string.Join(", ", poller.GroupIds.Select(id => names.TryGetValue(id, out var name) ? name : id == 0 ? "General" : $"Group {id}"));
+        var groups = string.Join(", ", poller.GroupIds.Select(id => GroupName(id, names)));
         var isReporting = poller.IsReporting(utc);
         var (state, tone, filter, rank) = !isReporting ? ("Not reporting", RowStatus.Critical, Silent, 0) : load switch
         {
@@ -157,7 +371,7 @@ public sealed class PollersViewModel : FleetListViewModel
         var loadText = isReporting ? PollingText.Load(load) : null;
         var took = isReporting && poller.TimeTakenSeconds is { } seconds ? "took " + PollingText.Took(seconds) : null;
         var title = string.IsNullOrWhiteSpace(poller.Name) ? $"Poller {poller.Id}" : poller.Name.Trim();
-        var row = new FleetRow("poller:" + poller.Id.ToString(CultureInfo.InvariantCulture), 0, string.Empty, title)
+        var row = new FleetRow(KeyOf(poller), 0, string.Empty, title)
         {
             Subtitle = groups,
             Status = tone,
@@ -275,13 +489,10 @@ public sealed class DevicePollingViewModel : FleetListViewModel
             throw PollingText.Explain(ex, "when devices were polled");
         }
 
-        // The log knows a device only by its hostname.
-        var known = devices.Result?.Where(d => !string.IsNullOrEmpty(d.Hostname))
-            .DistinctBy(d => d.Hostname, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(d => d.Hostname!, StringComparer.OrdinalIgnoreCase);
+        var known = ByHostname(devices.Result);
         var late = overdue.Result.Select(d => d.Hostname).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var rows = polls.Result
-            .Select(p => Of(p, known, late.Contains(p.Hostname)))
+            .Select(p => Of(p, known, late.Contains(p.Hostname), Settings.Current))
             .OrderBy(r => r.Rank)
             .ThenByDescending(r => r.Seconds ?? -1)
             .ThenBy(r => r.Row.Title, NaturalOrder.Instance)
@@ -291,12 +502,19 @@ public sealed class DevicePollingViewModel : FleetListViewModel
             : RoutingRows.Joined(Count(rows.Count, "device", "devices"), slowest is { } longest ? "slowest took " + PollingText.Took(longest) : null));
     }
 
-    private (FleetRow Row, int Rank, double? Seconds) Of(DevicePoll poll, IReadOnlyDictionary<string, Device>? known, bool isOverdue)
+    /// <summary>The log knows a device only by its hostname.</summary>
+    internal static IReadOnlyDictionary<string, Device>? ByHostname(IReadOnlyList<Device>? devices) => devices?
+        .Where(d => !string.IsNullOrEmpty(d.Hostname))
+        .DistinctBy(d => d.Hostname, StringComparer.OrdinalIgnoreCase)
+        .ToDictionary(d => d.Hostname!, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>A device's line, which a poller group's card shows too (#864).</summary>
+    internal static (FleetRow Row, int Rank, double? Seconds) Of(DevicePoll poll, IReadOnlyDictionary<string, Device>? known, bool isOverdue, AppSettings settings)
     {
         var device = known?.GetValueOrDefault(poll.Hostname);
-        var name = device is not null ? NameOf(device.DeviceId, device) : string.IsNullOrWhiteSpace(poll.DisplayName) ? poll.Hostname : poll.DisplayName.Trim();
+        var name = device is not null ? new DeviceItem(device, settings.DeviceNameStyle).Name : string.IsNullOrWhiteSpace(poll.DisplayName) ? poll.Hostname : poll.DisplayName.Trim();
         var group = string.IsNullOrWhiteSpace(poll.PollerGroup) ? "General" : poll.PollerGroup.Trim();
-        TimeSpan? age = poll.LastPolled is { } last ? ServerTime.Age(last, Settings.Current.ServerTimestampsAreUtc) : null;
+        TimeSpan? age = poll.LastPolled is { } last ? ServerTime.Age(last, settings.ServerTimestampsAreUtc) : null;
 
         // LibreNMS sends 0 for a device it has never polled; it didn't take no time.
         var seconds = age is null ? null : poll.TimeTakenSeconds;

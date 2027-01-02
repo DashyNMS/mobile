@@ -69,6 +69,7 @@ public sealed class AlertWatcher
     private readonly Diagnostics.IErrorReports? _errors;
     private readonly Vulnerabilities.IMobileAdvisoryService? _advisories;
     private readonly Vulnerabilities.AdvisoryNotificationPreferences? _advisoryNotifications;
+    private readonly PollerGroupWatch? _pollerGroups;
     private DateTimeOffset _sensorsAt;
 
     public AlertWatcher(
@@ -88,8 +89,10 @@ public sealed class AlertWatcher
         NotifyRules? rules = null, CorePolling? polling = null,
         Diagnostics.IErrorReports? errors = null,
         Vulnerabilities.IMobileAdvisoryService? advisories = null,
-        Vulnerabilities.AdvisoryNotificationPreferences? advisoryNotifications = null)
+        Vulnerabilities.AdvisoryNotificationPreferences? advisoryNotifications = null,
+        PollerGroupWatch? pollerGroups = null)
     {
+        _pollerGroups = pollerGroups;
         _errors = errors;
         _advisories = advisories;
         _advisoryNotifications = advisoryNotifications;
@@ -118,6 +121,12 @@ public sealed class AlertWatcher
         var started = _time.GetTimestamp();
         var result = await CheckOnceAsync(cancellationToken).ConfigureAwait(false);
         Describe(result, background, _time.GetElapsedTime(started));
+
+        // In the foreground it has a timer of its own. Signed in by now, where the check could be.
+        if (background && _pollerGroups is not null && _session.IsConnected)
+        {
+            await _pollerGroups.CheckAsync(cancellationToken).ConfigureAwait(false);
+        }
 
         // A check that failed unexpectedly is a warning report (#217) - but
         // never from a background launch, which is never reported.

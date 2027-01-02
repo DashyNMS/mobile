@@ -16,10 +16,13 @@
         <ScrollView x:Name="FormScroll" SafeAreaEdges="None">
             <VerticalStackLayout Padding="{OnPlatform iOS='0,20,0,24', Default='0,20,0,0'}" Spacing="12" SafeAreaEdges="None">
                 <Border Style="{StaticResource Card}">
-                    <Label Text="{Binding DeviceName}" FontSize="20" FontFamily="BodySemibold" LineBreakMode="WordWrap" SemanticProperties.HeadingLevel="Level1" />
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="{Binding DeviceName}" FontSize="20" FontFamily="BodySemibold" LineBreakMode="WordWrap" SemanticProperties.HeadingLevel="Level1" />
+                        <Label Style="{StaticResource Caption}" Text="{Binding CoverageText}" IsVisible="{Binding IsPollerGroup}" LineBreakMode="WordWrap" />
+                    </VerticalStackLayout>
                 </Border>
-                <Grid x:Name="FormCards" RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="*" RowSpacing="12" ColumnSpacing="12" SafeAreaEdges="None">
-                    <VerticalStackLayout x:Name="WhenSection" Grid.Row="0" Spacing="8" SafeAreaEdges="None">
+                <Grid x:Name="FormCards" RowDefinitions="Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="*" RowSpacing="12" ColumnSpacing="12" SafeAreaEdges="None">
+                    <VerticalStackLayout x:Name="WhenSection" Grid.Row="0" Spacing="8" IsVisible="{Binding ChoosesStart}" SafeAreaEdges="None">
                         <Label Style="{StaticResource SectionHeader}" Text="WHEN" />
                         <Border Style="{StaticResource Card}">
                             <VerticalStackLayout Spacing="8">
@@ -59,6 +62,8 @@
                                 <controls:SetupSection Label="Minutes">
                                     <Picker ItemsSource="{Binding MinuteChoices}" SelectedItem="{Binding DurationMinutes}" SemanticProperties.Description="Duration minutes" />
                                 </controls:SetupSection>
+                                <Label Style="{StaticResource Caption}" IsVisible="{Binding IsPollerGroup}" LineBreakMode="WordWrap"
+                                       Text="Only LibreNMS can end it early, so the devices stay in maintenance even if the pollers return." />
                             </VerticalStackLayout>
                         </Border>
                     </VerticalStackLayout>
@@ -70,7 +75,21 @@
                                     ItemDisplayBinding="{Binding Label, x:DataType=vm:MaintenanceBehaviorOption}" />
                         </Border>
                     </VerticalStackLayout>
-                    <VerticalStackLayout x:Name="DetailsSection" Grid.Row="3" Spacing="8" SafeAreaEdges="None">
+                    <!-- A poller group's (#863): its alerts are noise, as nothing is polling the devices. -->
+                    <VerticalStackLayout x:Name="AcknowledgeSection" Grid.Row="3" Spacing="8" IsVisible="{Binding IsPollerGroup}" SafeAreaEdges="None">
+                        <Label Style="{StaticResource SectionHeader}" Text="EXISTING ALERTS" />
+                        <Border Style="{StaticResource Card}">
+                            <VerticalStackLayout Spacing="8">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                    <Label Text="Acknowledge existing alerts" VerticalOptions="Center" LineBreakMode="WordWrap" AutomationProperties.IsInAccessibleTree="False" />
+                                    <Switch Grid.Column="1" IsToggled="{Binding AcknowledgeAlerts}" IsEnabled="{Binding MayAcknowledge}" VerticalOptions="Center"
+                                            SemanticProperties.Description="Acknowledge existing alerts" SemanticProperties.Hint="{Binding AcknowledgeText}" />
+                                </Grid>
+                                <Label Style="{StaticResource Caption}" Text="{Binding AcknowledgeText}" LineBreakMode="WordWrap" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </VerticalStackLayout>
+                    <VerticalStackLayout x:Name="DetailsSection" Grid.Row="4" Spacing="8" SafeAreaEdges="None">
                         <Label Style="{StaticResource SectionHeader}" Text="DETAILS (OPTIONAL)" />
                         <Border Style="{StaticResource Card}">
                             <VerticalStackLayout Spacing="8">
