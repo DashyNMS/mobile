@@ -168,7 +168,7 @@ public sealed partial class MaintenanceViewModel : ViewModelBase
             return;
         }
 
-        var recovered = _pollerGroups.HasRecoveredAsync(groupId);
+        var isOff = _pollerGroups.IsOffAsync(groupId);
         try
         {
             var preview = await _pollerGroups.PreviewAsync(groupId);
@@ -184,9 +184,9 @@ public sealed partial class MaintenanceViewModel : ViewModelBase
 
         try
         {
-            if (await recovered)
+            if (!await isOff && !_hasNothingToDo)
             {
-                SayRecovered();
+                SayNotOff();
             }
         }
         catch (LibreNmsApiException)
@@ -199,16 +199,16 @@ public sealed partial class MaintenanceViewModel : ViewModelBase
         OnPropertyChanged(nameof(RefusedText));
     }
 
-    /// <summary>The group has no devices, or its pollers came back. <see cref="CoverageText"/> says which.</summary>
+    /// <summary>The group has no devices, or its pollers aren't all off. <see cref="CoverageText"/> says which.</summary>
     private bool _hasNothingToDo;
 
     /// <summary>What a poller group's covers isn't known yet. It's shown before anything can start.</summary>
     private bool _isCounting;
 
-    private void SayRecovered()
+    private void SayNotOff()
     {
         _hasNothingToDo = true;
-        CoverageText = "A poller in this group is reporting again, so its devices don't need maintenance. Go back and pull down to refresh.";
+        CoverageText = "This group's pollers aren't all off any more, so its devices can't be put into maintenance here. Go back and pull down to refresh.";
     }
 
     private static string Describe(PollerGroupPreview preview)
@@ -365,10 +365,10 @@ public sealed partial class MaintenanceViewModel : ViewModelBase
         await RunAsync(async () =>
         {
             // Again, as the form may have been open a while.
-            if (await _pollerGroups!.HasRecoveredAsync(groupId))
+            if (!await _pollerGroups!.IsOffAsync(groupId))
             {
                 // An error too, which the page scrolls to and reads out.
-                SayRecovered();
+                SayNotOff();
                 ErrorMessage = CoverageText;
                 return;
             }

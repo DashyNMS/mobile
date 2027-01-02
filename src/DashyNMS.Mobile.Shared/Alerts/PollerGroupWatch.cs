@@ -72,13 +72,13 @@ public sealed class PollerGroupWatch : IDisposable
     public Task<PollerGroupPreview> PreviewAsync(int groupId, CancellationToken cancellationToken = default) => _maintenance.PreviewAsync(groupId, cancellationToken);
 
     /// <summary>
-    /// Whether a poller in the group reports again. Asked as the form opens, as
-    /// the card may have been read a while ago and a window can't be ended early
-    /// from here.
+    /// Whether every poller in the group is still off. Asked as the form opens
+    /// and before it starts, as the card may have been read a while ago and a
+    /// window can't be ended early from here.
     /// </summary>
-    public async Task<bool> HasRecoveredAsync(int groupId) =>
+    public async Task<bool> IsOffAsync(int groupId) =>
         PollerGroupStatus.Evaluate(await _client.Pollers.ListAsync(), null, _settings.Current.ServerTimestampsAreUtc)
-            .Any(g => g.GroupId == groupId && g.Reporting > 0);
+            .Any(g => g.GroupId == groupId && g.IsOff);
 
     /// <summary>Only ever because someone asked for it: nothing here starts one by itself.</summary>
     public Task<PollerGroupMaintenanceRun> StartAsync(int groupId, string name, DeviceMaintenanceRequest request, bool acknowledgeAlerts) =>
@@ -99,9 +99,12 @@ public sealed class PollerGroupWatch : IDisposable
     public async Task CheckAsync(CancellationToken cancellationToken = default)
     {
         var maintenance = _maintenance;
+
+        // Another server's alerts have the same ids, so signing in to one stops a check part way.
+        using var connected = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _session.ConnectionToken);
         try
         {
-            await maintenance.CheckAsync(cancellationToken).ConfigureAwait(false);
+            await maintenance.CheckAsync(connected.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {

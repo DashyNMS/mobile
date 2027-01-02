@@ -298,7 +298,7 @@ public sealed class PollerGroupTests : IDisposable
         var form = Form();
         await form.InitializePollerGroupAsync(page.Groups.Single(g => g.Title == "Leeds").Id, "Leeds");
 
-        Assert.StartsWith("A poller in this group is reporting again", form.CoverageText);
+        Assert.StartsWith("This group's pollers aren't all off any more", form.CoverageText);
         Assert.Equal((false, null), (form.MaySchedule, form.RefusedText));
 
         // Nor when one comes back while the form is open.
@@ -314,6 +314,33 @@ public sealed class PollerGroupTests : IDisposable
         await unknown.SaveCommand.ExecuteAsync(null);
         Assert.NotNull(unknown.ErrorMessage);
         Assert.Null(_watch.Find(Bristol));
+    }
+
+    [Fact]
+    public async Task The_form_starts_nothing_for_a_group_no_poller_serves_any_more()
+    {
+        var client = Cluster([], [Node(1, "poller-leeds-01", "2", minutesAgo: 20)]);
+        client.Devices.ListAsync(Arg.Any<CancellationToken>()).Returns([new Device { DeviceId = 1, Hostname = "leeds-sw-01", ReportedPollerGroup = 1 }]);
+        using var watch = new PollerGroupWatch(client, _network.Session, _network.Settings, _network.Store, _network.Time, NullLogger<PollerGroupMaintenance>.Instance);
+        var form = new MaintenanceViewModel(client, Substitute.For<IDialogService>(), _navigation, TimeProvider.System, null, watch);
+        await form.InitializePollerGroupAsync(1, "Leeds");
+        Assert.StartsWith("This group's pollers aren't all off any more", form.CoverageText);
+        Assert.False(form.MaySchedule);
+    }
+
+    [Fact]
+    public async Task Signing_in_to_another_server_stops_a_check()
+    {
+        await _watch.StartAsync(Bristol, "Bristol", Hour, acknowledgeAlerts: true);
+        var writes = _network.AlertWrites;
+        _network.Time.Advance(TimeSpan.FromMinutes(61));
+        _network.Session.ConnectionToken.Returns(new CancellationToken(canceled: true));
+        await _watch.CheckAsync();
+        Assert.Equal(writes, _network.AlertWrites);
+
+        _network.Session.ConnectionToken.Returns(CancellationToken.None);
+        await _watch.CheckAsync();
+        Assert.Equal(2, await _network.UnacknowledgedInBristol());
     }
 
     [Fact]
