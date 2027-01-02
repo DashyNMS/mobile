@@ -161,6 +161,7 @@ public sealed partial class MaintenanceViewModel : ViewModelBase
         StartNow = true;
         AcknowledgeAlerts = MayAcknowledge;
         CoverageText = "Counting devices…";
+        _isCounting = _pollerGroups is not null;
         OnPropertyChanged(string.Empty);
         if (_pollerGroups is null)
         {
@@ -181,17 +182,28 @@ public sealed partial class MaintenanceViewModel : ViewModelBase
             CoverageText = "DashyNMS couldn't count this poller group's devices. Starts now.";
         }
 
-        if (await recovered)
+        try
         {
-            SayRecovered();
+            if (await recovered)
+            {
+                SayRecovered();
+            }
+        }
+        catch (LibreNmsApiException)
+        {
+            // Schedule asks again, and doesn't start without an answer.
         }
 
+        _isCounting = false;
         OnPropertyChanged(nameof(MaySchedule));
         OnPropertyChanged(nameof(RefusedText));
     }
 
     /// <summary>The group has no devices, or its pollers came back. <see cref="CoverageText"/> says which.</summary>
     private bool _hasNothingToDo;
+
+    /// <summary>What a poller group's covers isn't known yet. It's shown before anything can start.</summary>
+    private bool _isCounting;
 
     private void SayRecovered()
     {
@@ -234,10 +246,11 @@ public sealed partial class MaintenanceViewModel : ViewModelBase
     /// </summary>
     public bool MaySchedule => _client.Permissions?.IsRefused(ApiPermission.EditDevices) != true
         && !_hasNothingToDo
+        && !_isCounting
         && ((IsPollerGroup && Devices.Count == 0) || Devices.Any(d => _client.Permissions?.IsRefusedFor(HttpMethod.Post, $"devices/{d.Id}/maintenance") != true));
 
     /// <summary>Why Schedule is off, in desktop's words; null while it's allowed.</summary>
-    public string? RefusedText => MaySchedule || _hasNothingToDo ? null : _client.Permissions?.IsRefused(ApiPermission.EditDevices) == true
+    public string? RefusedText => MaySchedule || _hasNothingToDo || _isCounting ? null : _client.Permissions?.IsRefused(ApiPermission.EditDevices) == true
         ? ApiPermissions.Describe(ApiPermission.EditDevices) : "This account cannot schedule maintenance for the selected devices.";
 
     /// <summary>
@@ -348,15 +361,18 @@ public sealed partial class MaintenanceViewModel : ViewModelBase
     /// </summary>
     private async Task SaveForPollerGroupAsync(int groupId, DeviceMaintenanceRequest request)
     {
-        // Again, as the form may have been open a while, or still counting.
-        if (await _pollerGroups!.HasRecoveredAsync(groupId))
-        {
-            SayRecovered();
-            return;
-        }
-
         PollerGroupMaintenanceRun? run = null;
-        await RunAsync(async () => run = await _pollerGroups!.StartAsync(groupId, DeviceName, request, AcknowledgeAlerts && MayAcknowledge));
+        await RunAsync(async () =>
+        {
+            // Again, as the form may have been open a while.
+            if (await _pollerGroups!.HasRecoveredAsync(groupId))
+            {
+                SayRecovered();
+                return;
+            }
+
+            run = await _pollerGroups.StartAsync(groupId, DeviceName, request, AcknowledgeAlerts && MayAcknowledge);
+        });
         if (run is null)
         {
             return;

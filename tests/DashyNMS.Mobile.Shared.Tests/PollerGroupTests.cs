@@ -301,15 +301,36 @@ public sealed class PollerGroupTests : IDisposable
         Assert.StartsWith("A poller in this group is reporting again", form.CoverageText);
         Assert.Equal((false, null), (form.MaySchedule, form.RefusedText));
 
-        // Nor when Schedule is pressed before the form has found out.
+        // Nor when one comes back while the form is open.
         await form.SaveCommand.ExecuteAsync(null);
         Assert.Null(_watch.Find(page.Groups.Single(g => g.Title == "Leeds").Id));
 
-        // Not knowing doesn't stop it.
+        // Not knowing leaves Schedule there to ask again, and it doesn't start without an answer.
         _network.Refuse = (_, path) => path.Contains("/poller", StringComparison.Ordinal);
         var unknown = Form();
         await unknown.InitializePollerGroupAsync(Bristol, "Bristol");
         Assert.True(unknown.MaySchedule);
+        await unknown.SaveCommand.ExecuteAsync(null);
+        Assert.NotNull(unknown.ErrorMessage);
+        Assert.Null(_watch.Find(Bristol));
+    }
+
+    [Fact]
+    public async Task Nothing_can_start_until_the_form_has_said_what_it_covers()
+    {
+        var client = Cluster([new PollerGroup { Id = 1, GroupName = "Leeds" }], []);
+        var pollers = new TaskCompletionSource<IReadOnlyList<Poller>>();
+        client.Pollers.ListAsync(Arg.Any<CancellationToken>()).Returns(pollers.Task);
+        using var watch = new PollerGroupWatch(client, _network.Session, _network.Settings, _network.Store, _network.Time, NullLogger<PollerGroupMaintenance>.Instance);
+        var form = new MaintenanceViewModel(client, Substitute.For<IDialogService>(), _navigation, TimeProvider.System, null, watch);
+
+        client.Devices.ListAsync(Arg.Any<CancellationToken>()).Returns<IReadOnlyList<Device>>(_ => throw new LibreNmsApiException("Broken"));
+        var opening = form.InitializePollerGroupAsync(1, "Leeds");
+        Assert.Equal((false, null), (form.MaySchedule, form.RefusedText));
+
+        pollers.SetResult([Node(1, "poller-leeds-01", "1", minutesAgo: 20)]);
+        await opening;
+        Assert.True(form.MaySchedule);
     }
 
     [Fact]
@@ -426,9 +447,10 @@ public sealed class PollerGroupTests : IDisposable
     [Fact]
     public async Task A_window_that_ends_with_the_server_out_of_reach_still_leaves_the_card()
     {
+        // With no check before it ends, as when the app was away for all of it.
         var card = (await Page()).Groups[0];
         await _watch.StartAsync(Bristol, "Bristol", Hour, acknowledgeAlerts: true);
-        await _watch.CheckAsync();
+        await Until(() => card.IsInMaintenance);
         _network.Fail = (_, _) => true;
         _network.Time.Advance(TimeSpan.FromMinutes(61));
         await _watch.CheckAsync();

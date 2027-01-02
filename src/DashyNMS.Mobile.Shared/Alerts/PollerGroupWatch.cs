@@ -74,20 +74,11 @@ public sealed class PollerGroupWatch : IDisposable
     /// <summary>
     /// Whether a poller in the group reports again. Asked as the form opens, as
     /// the card may have been read a while ago and a window can't be ended early
-    /// from here. False when LibreNMS can't say.
+    /// from here.
     /// </summary>
-    public async Task<bool> HasRecoveredAsync(int groupId)
-    {
-        try
-        {
-            return PollerGroupStatus.Evaluate(await _client.Pollers.ListAsync(), null, _settings.Current.ServerTimestampsAreUtc)
-                .Any(g => g.GroupId == groupId && g.Reporting > 0);
-        }
-        catch (LibreNmsApiException)
-        {
-            return false;
-        }
-    }
+    public async Task<bool> HasRecoveredAsync(int groupId) =>
+        PollerGroupStatus.Evaluate(await _client.Pollers.ListAsync(), null, _settings.Current.ServerTimestampsAreUtc)
+            .Any(g => g.GroupId == groupId && g.Reporting > 0);
 
     /// <summary>Only ever because someone asked for it: nothing here starts one by itself.</summary>
     public Task<PollerGroupMaintenanceRun> StartAsync(int groupId, string name, DeviceMaintenanceRequest request, bool acknowledgeAlerts) =>
@@ -161,7 +152,12 @@ public sealed class PollerGroupWatch : IDisposable
 
     private void OnDemoChanged(object? sender, EventArgs e) => Forget();
 
-    private void OnMaintenanceChanged(object? sender, EventArgs e) => Changed?.Invoke(this, e);
+    private void OnMaintenanceChanged(object? sender, EventArgs e)
+    {
+        // Counted as one begins, so the first check to find it over notices.
+        Interlocked.Exchange(ref _active, _maintenance.Active.Count);
+        Changed?.Invoke(this, e);
+    }
 
     private void OnSessionChanged(object? sender, EventArgs e) => Apply();
 
