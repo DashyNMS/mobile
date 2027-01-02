@@ -2,7 +2,7 @@
 
 ## See your sites on a map
 
-Open **More → Map**. Each LibreNMS location with coordinates has a pin with its device count, shown in red if any device there is down. Tap a pin, then **Show in Devices**. Devices without coordinates are counted rather than dropped.
+Open **More → Map**. Each LibreNMS location with coordinates has a pin with its device count, shown in red if any device there is down. Tap a pin, then **Show in Devices**. Devices without coordinates are counted rather than dropped. To set a location's coordinates, see [Locations](devices.md#see-and-change-locations).
 
 ![Map with device counts at four sites, two of them with devices down](../images/map.png)
 

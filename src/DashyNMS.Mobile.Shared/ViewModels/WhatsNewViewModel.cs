@@ -91,6 +91,7 @@ public sealed partial class WhatsNewViewModel : ObservableObject
         "backups" => "tab_backups.png",
         "rules" => "tab_alertrules.png",
         "groups" => "tab_groups.png",
+        "locations" => "tab_locations.png",
         "settings" or "check" => "tab_settings.png",
         _ => null,
     };

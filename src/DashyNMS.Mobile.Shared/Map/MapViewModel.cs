@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DashyNMS.Mobile.Places;
 using DashyNMS.Mobile.Services;
 using DashyNMS.Mobile.ViewModels;
 using DesktopNMS.Core.Api;
@@ -31,6 +32,8 @@ public sealed partial class MapViewModel : ViewModelBase, IRefreshable
     private readonly ISettingsStore _settings;
     private readonly INavigationService _navigation;
     private readonly IMapAssets _assets;
+    private readonly PlaceStore _places;
+    private int _seenChanges;
     private int _deviceCount;
     public long SelectionVersion { get; private set; }
     public IReadOnlyList<int> SelectedPinIds { get; private set; } = [];
@@ -46,12 +49,13 @@ public sealed partial class MapViewModel : ViewModelBase, IRefreshable
     [ObservableProperty]
     private string _unplacedText = string.Empty;
 
-    public MapViewModel(ILibreNmsClient client, ISettingsStore settings, INavigationService navigation, IMapAssets assets)
+    public MapViewModel(ILibreNmsClient client, ISettingsStore settings, INavigationService navigation, IMapAssets assets, PlaceStore places)
     {
         _client = client;
         _settings = settings;
         _navigation = navigation;
         _assets = assets;
+        _places = places;
         PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(IsBusy) or nameof(HasError) or nameof(MapPage))
@@ -87,6 +91,7 @@ public sealed partial class MapViewModel : ViewModelBase, IRefreshable
     [RelayCommand]
     private Task RefreshAsync() => RunAsync(async () =>
     {
+        var changes = _places.Changes;
         var devicesTask = _client.Devices.ListAsync();
         var locationsTask = LocationsAsync();
         var assetsTask = _assets.LeafletAsync();
@@ -126,6 +131,7 @@ public sealed partial class MapViewModel : ViewModelBase, IRefreshable
                 { IntelligenceObject = ids is [> 0] ? new("location", ids[0]) : null }, (IReadOnlyList<DeviceItem>)items);
         }).ToList();
 
+        _seenChanges = changes;
         OnPropertyChanged(nameof(Locations));
         OnPropertyChanged(nameof(CanChooseLocation));
         ChooseLocationCommand.NotifyCanExecuteChanged();
@@ -150,6 +156,33 @@ public sealed partial class MapViewModel : ViewModelBase, IRefreshable
     });
 
     private IReadOnlyList<string> _selectedNames = [];
+
+    /// <summary>
+    /// Opens on one location, from its details (#842): now when the map has it, and otherwise once it
+    /// does. A map already open is read again when it lacks the location, or one was saved since.
+    /// </summary>
+    public void ShowLocation(string name)
+    {
+        if (_pins.FirstOrDefault(p => string.Equals(p.Pin.Name, name, StringComparison.OrdinalIgnoreCase)).Pin is { } pin)
+        {
+            SelectPin(pin.Id);
+        }
+        else
+        {
+            if (HasSelection)
+            {
+                ClearSelection();
+            }
+
+            _selectedNames = [name];
+        }
+
+        // Before it's first read, the page does that itself.
+        if (MapPage is not null && (!HasSelection || _seenChanges != _places.Changes))
+        {
+            RefreshCommand.Execute(null);
+        }
+    }
 
     /// <summary>
     /// One location, when a single place is chosen - what Show in Devices

@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="DashyNMS.Mobile.Pages.PlacesPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:DashyNMS.Mobile.Controls"
+    xmlns:places="clr-namespace:DashyNMS.Mobile.Places;assembly=DashyNMS.Mobile.Shared"
+    x:DataType="places:PlacesViewModel"
+    HideSoftInputOnTapped="True"
+    SafeAreaEdges="Container"
+    Title="{Binding Title}">
+
+    <!-- On an iPad, a Mac or an unfolded Duo, the one you tap shows beside the list (#88). -->
+    <controls:ListDetail x:Name="Split" SafeAreaEdges="None" Placeholder="{Binding Noun, StringFormat='Choose a {0} to see it here.'}">
+
+    <Grid x:Name="Body" SafeAreaEdges="None" RowDefinitions="Auto,Auto,Auto,*">
+
+        <controls:PageHeader x:Name="Header" Title="{Binding Title}" Margin="16,0">
+            <controls:PageHeader.Actions>
+                <HorizontalStackLayout Spacing="4">
+                    <controls:IconButton x:Name="AddButton" Kind="Plain" Icon="{x:Static controls:Icons.Add}" Command="{Binding AddCommand}" SemanticProperties.Description="{Binding Noun, StringFormat='New {0}'}" />
+                    <controls:IconButton x:Name="SearchButton" Kind="Plain" Icon="{x:Static controls:Icons.Search}" SemanticProperties.Description="{Binding Noun, StringFormat='Search {0}s'}" />
+                </HorizontalStackLayout>
+            </controls:PageHeader.Actions>
+        </controls:PageHeader>
+
+        <Grid x:Name="SearchSlot" Grid.Row="1" SafeAreaEdges="None" IsClippedToBounds="True">
+            <controls:SearchField x:Name="SearchField" VerticalOptions="Start" Margin="16,6,16,0">
+                <Entry x:Name="Search" Text="{Binding SearchText}" Placeholder="{Binding Noun, StringFormat='Search {0}s'}" Completed="OnSearchCompleted" />
+            </controls:SearchField>
+        </Grid>
+
+        <VerticalStackLayout x:Name="Notes" Grid.Row="2" SafeAreaEdges="None" Spacing="4" Margin="16,0">
+            <Label Style="{StaticResource Caption}" Text="{Binding SearchText, StringFormat='Filtered by: {0}'}" IsVisible="{Binding HasSearchQuery}" LineBreakMode="WordWrap" />
+            <Label Style="{StaticResource Error}" Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}" LineBreakMode="WordWrap" />
+        </VerticalStackLayout>
+
+        <controls:BusyCard x:Name="Busy" Grid.Row="3" Margin="16,0" ZIndex="1" IsVisible="False" />
+        <RefreshView x:Name="PullRefresh" Grid.Row="3" SafeAreaEdges="None" Margin="16,0" Command="{Binding RefreshCommand}">
+            <CollectionView controls:KeyboardDismiss.OnScroll="False" x:Name="List" ItemsSource="{Binding Places}" SelectionMode="None">
+                <CollectionView.Header>
+                    <VerticalStackLayout>
+                        <BoxView HeightRequest="20" Color="Transparent" />
+                        <Label Style="{StaticResource Caption}" Padding="4,0,4,12" Text="{Binding RefusedText}" IsVisible="{Binding HasRefusedText}" LineBreakMode="WordWrap" />
+                    </VerticalStackLayout>
+                </CollectionView.Header>
+                <CollectionView.Footer><BoxView x:Name="ListFoot" Color="Transparent" /></CollectionView.Footer>
+                <CollectionView.ItemsLayout>
+                    <LinearItemsLayout Orientation="Vertical" ItemSpacing="6" />
+                </CollectionView.ItemsLayout>
+                <CollectionView.EmptyView>
+                    <Label Style="{StaticResource Caption}" Text="{Binding EmptyText}" IsVisible="{Binding IsEmpty}"
+                           HorizontalOptions="Center" HorizontalTextAlignment="Center" Margin="0,32" />
+                </CollectionView.EmptyView>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="places:PlaceItem">
+                        <SwipeView controls:AskIntelligence.Enabled="True">
+                            <Border Style="{StaticResource Card}" SemanticProperties.Description="{Binding Description}" SemanticProperties.Hint="{Binding Hint}">
+                                <Border.Triggers>
+                                    <DataTrigger TargetType="Border" Binding="{Binding IsSelected}" Value="True">
+                                        <Setter Property="BackgroundColor" Value="{StaticResource PrimaryTint}" />
+                                        <Setter Property="Stroke" Value="{StaticResource PrimaryStroke}" />
+                                    </DataTrigger>
+                                </Border.Triggers>
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer
+                                        Command="{Binding OpenCommand, Source={RelativeSource AncestorType={x:Type places:PlacesViewModel}}, x:DataType=places:PlacesViewModel}"
+                                        CommandParameter="{Binding .}" />
+                                </Border.GestureRecognizers>
+                                <Grid SafeAreaEdges="None" AutomationProperties.ExcludedWithChildren="True" ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                    <VerticalStackLayout SafeAreaEdges="None" Spacing="2">
+                                        <Label Text="{Binding Title}" FontFamily="BodySemibold" LineBreakMode="WordWrap" />
+                                        <Label Style="{StaticResource Caption}" Text="{Binding Subtitle}" IsVisible="{Binding HasSubtitle}" LineBreakMode="WordWrap" />
+                                        <Label Text="{Binding Count.Text}" LineBreakMode="WordWrap" />
+                                        <Label Text="{Binding Count.Detail}" IsVisible="{Binding HasDetail}" FontSize="12" LineBreakMode="WordWrap"
+                                               TextColor="{Binding Count.Status, Converter={StaticResource StatusText}}" />
+                                    </VerticalStackLayout>
+                                    <Label Grid.Column="1" Style="{StaticResource Chevron}" />
+                                </Grid>
+                            </Border>
+                        </SwipeView>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </RefreshView>
+        <BoxView Grid.Row="3" HeightRequest="20" VerticalOptions="Start" InputTransparent="True">
+            <BoxView.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="{AppThemeBinding Light={StaticResource BackgroundLight}, Dark={StaticResource BackgroundDark}}" Offset="0" />
+                    <GradientStop Color="{AppThemeBinding Light={StaticResource BackgroundLightClear}, Dark={StaticResource BackgroundDarkClear}}" Offset="1" />
+                </LinearGradientBrush>
+            </BoxView.Background>
+        </BoxView>
+        <controls:FootFade x:Name="BottomFade" Grid.Row="3" />
+
+    </Grid>
+
+    </controls:ListDetail>
+
+</ContentPage>

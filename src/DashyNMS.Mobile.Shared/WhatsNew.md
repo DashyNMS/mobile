@@ -8,6 +8,7 @@
 - **Backups page.** See what isn't backed up and what changed, compare devices and back up now. {backups}
 - **Device dependencies.** See what a device depends on and what is behind it, and change its parents. {neighbours}
 - **Alert rules and templates.** Create and change them, turn a rule on or off, and preview a template. {rules}
+- **Groups and Locations.** Each has its own page, where you can add, edit and delete them. {groups}
 
 ## Improved
 - **Built on .NET 11.** The app moves to Microsoft's latest .NET. {dashboard}

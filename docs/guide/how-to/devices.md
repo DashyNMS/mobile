@@ -8,7 +8,7 @@
 
 Devices you opened recently sit in a strip above the list.
 
-**More → Groups & locations** lists each group and location with how many devices are down. Tap one to see its devices.
+To see devices by group or site instead, use [Groups and Locations](#see-and-change-groups).
 
 ![Devices list with status filters, recently viewed strip and pinned devices](../images/devices.png)
 
@@ -59,6 +59,37 @@ LibreNMS holds back a device's alerts while all of its parents are down, so an o
 A device that already depends on this one can't be ticked, because that would make a loop. If your account isn't allowed to edit devices, **Edit** is turned off once LibreNMS has refused a change, and the card says why.
 
 The dependency map and suggested parents are in DashyNMS on a computer.
+
+## See and change groups
+
+**More → Groups** lists each device group with how many devices it has and how many are down, those with devices down first. Tap a group to see its devices. From there, **See in Devices** opens the Devices list with only that group.
+
+![Groups list showing four entries, one with three devices down](../images/groups.png)
+
+Groups belong to LibreNMS, so a change here affects everyone who uses your server.
+
+1. In **More → Groups**, tap **New group** (+), or open a group and tap **Edit** (the pencil).
+2. Give it a name. The description is optional.
+3. For a new group, choose how it gets its devices. This can't be changed later.
+   - **You choose:** tap the row under **Devices** and tick them.
+   - **Chosen by rule:** tap **Add condition** and choose a field, a test and a value. LibreNMS adds every device that matches, and keeps the group up to date. **Add group** is for conditions that belong together.
+4. Tap **Save**. Going back without saving discards your changes.
+
+![Editing a group that LibreNMS fills with wireless devices](../images/group-editor.png)
+
+**Delete group** is at the bottom of the group's page and asks first. Its devices stay in LibreNMS.
+
+If somebody else changed the group after you opened it, DashyNMS asks before replacing their changes. If your account isn't allowed to change groups, the buttons are turned off once LibreNMS has refused a change, and the page says why.
+
+## See and change locations
+
+**More → Locations** works the same way for your sites. A location's page shows its coordinates and devices, with **See in Devices** and **See on Map**.
+
+To add one, tap **New location** (+) and enter a name, a latitude and a longitude. To change one, open it and tap **Edit**. You don't choose its devices: LibreNMS puts a device at the location whose name the device reports.
+
+If a location's devices report coordinates of their own, LibreNMS may move it again after you change it. The form says when that can happen.
+
+**Delete location** asks first and says how many devices will be left without a location. The devices themselves stay in LibreNMS.
 
 ## Search within a page
 

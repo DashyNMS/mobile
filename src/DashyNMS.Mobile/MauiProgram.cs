@@ -202,7 +202,11 @@ public static class MauiProgram
 		builder.Services.AddTransient<VulnerabilityDetailPage>();
 		builder.Services.AddTransient<DeviceVulnerabilitiesPage>();
 		builder.Services.AddTransient<VulnerabilityDefinitionsSettingsPage>();
-		builder.Services.AddTransient<GroupsLocationsPage>();
+		builder.Services.AddTransient<GroupsPage>();
+		builder.Services.AddTransient<LocationsPage>();
+		builder.Services.AddTransient<PlacePage>();
+		builder.Services.AddTransient<GroupEditorPage>();
+		builder.Services.AddTransient<LocationEditorPage>();
 		builder.Services.AddTransient<AlertRulesPage>();
 		builder.Services.AddTransient<AlertRulePage>();
 		builder.Services.AddTransient<AlertTemplatePage>();

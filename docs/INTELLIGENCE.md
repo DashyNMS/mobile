@@ -1296,9 +1296,9 @@ the same guide, and its lookups would spend the context a network question needs
 Mobile pins edge builds of both packages until their 2.2.0 releases. Shared
 `2.2.0-edge.42` comes from DashyNMS/mcp's protected `main` commit
 `443eeb24b158d7929b561e537b45786cd90f529b`, published by `shared-package.yml` in
-Edge build run 53061003114. Core is `2.2.0-edge.50` (DashyNMS/core
-`88dbcd34290703fdb5c28a250c19c97e8e116b30`), Shared's minimum, for the fleet-wide
-port, wireless and routing reads (#134). Both are built for .NET 11 only. The Shared package SHA-256 is
+Edge build run 53061003114. Shared's minimum is Core `2.2.0-edge.50`, for
+the fleet-wide port, wireless and routing reads (#134). Core is pinned at
+`2.2.0-edge.51` (DashyNMS/core `579ce87`), for groups filled by rule (#842). Both are built for .NET 11 only. The Shared package SHA-256 is
 `24c53b606dec7b45d12d38d40f2b2abdc270841b08fe36fae6cc5296db797051`.
 Its GitHub-hosted provenance attestation was verified against that commit and
 `shared-package.yml` before pinning. MCP changed no shared fixtures since 2.1.0-edge.31

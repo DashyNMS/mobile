@@ -109,11 +109,12 @@ rather than rewritten.
 - **Neighbours** (More): every CDP/LLDP link across the network,
   one row per cable. Links with a device or port down come first, with a
   "down only" filter and search. Tap to open either end.
-- **Groups & locations** (More): desktop's Groups and
-  Locations tabs as one page. Every device group or location with its device
-  count, how many are down or disabled, and coordinates where LibreNMS has
-  them. Anything with devices down comes first. Tap one for the Devices list
-  filtered to it.
+- **Groups** and **Locations** (More): desktop's two tabs, as a page each.
+  Every device group or location with its device count, how many are down or
+  disabled, and coordinates where LibreNMS has them. Anything with devices
+  down comes first. Tap one for its details and devices, with the Devices list
+  filtered to it a tap further. Both can be created, edited and deleted (#842):
+  a group by ticking devices or by rule, with the alert rule editor's conditions.
 - **Graylog** (More, and a Graylog section in Device
   View): messages from your Graylog server, found as LibreNMS finds them -
   by time range, level, stream and message text, newest first, and for a
@@ -876,7 +877,7 @@ stands. ✅ done, 🟡 partly, ⬜ not yet, ➖ not planned for a phone.
 | Device actions: rediscover, maintenance window, edit, delete | ✅ | 🟡 Rediscover and maintenance windows; edit/delete stay on desktop |
 | Open in browser / SSH / Telnet | ✅ | SSH and Telnet, in whichever app on the phone handles the link; no Open in browser |
 | Health (sensors across all devices vs limits) | ✅ | ✅ Desktop's four categories, problems first |
-| Groups and locations | ✅ | ✅ Counts and devices down; opens the Devices list filtered (editing stays on desktop) |
+| Groups and locations | ✅ | ✅ Counts and devices down, details, and creating, editing and deleting them (#842) |
 | Neighbours views | ✅ | 🟡 Every CDP/LLDP link, down ends first (desktop's own custom views stay on desktop) |
 | Maps: network, geographical, custom | ✅ | 🟡 Geographical, on OpenStreetMap or desktop's tile server (network and custom maps stay on desktop) |
 | Logs: event log, Graylog | ✅ | 🟡 Network-wide event log and alert log (Alerts → Logs); Graylog to come |

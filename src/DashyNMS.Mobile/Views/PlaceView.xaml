@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView
+    x:Class="DashyNMS.Mobile.Views.PlaceView"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:DashyNMS.Mobile.Controls"
+    xmlns:places="clr-namespace:DashyNMS.Mobile.Places;assembly=DashyNMS.Mobile.Shared"
+    controls:AskIntelligence.Enabled="True"
+    x:DataType="places:PlaceViewModel">
+
+    <!-- One group or location (#842): what it is and how it's doing, where else to see
+         it, its devices with any down first, and Delete at the foot. -->
+    <Grid x:Name="Root">
+    <controls:BusyCard x:Name="Busy" ZIndex="1" IsVisible="False" VerticalOptions="Start" Margin="16,64,16,0" />
+    <RefreshView x:Name="PullRefresh" Command="{Binding RefreshCommand}">
+        <ScrollView x:Name="Scroller">
+            <Grid x:Name="ReadingColumn">
+                <VerticalStackLayout x:Name="ContentColumn" Padding="16,0,16,24" Spacing="12">
+
+                    <controls:BackBar x:Name="TopBar" />
+
+                    <Border Style="{StaticResource Card}" Padding="14,12" IsVisible="{Binding HasError}"
+                            BackgroundColor="{StaticResource CriticalTint}" Stroke="{StaticResource CriticalStroke}">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="{Binding ErrorMessage}" FontSize="13" LineBreakMode="WordWrap"
+                                   TextColor="{AppThemeBinding Light={StaticResource CriticalTextLight}, Dark={StaticResource CriticalTextDark}}" />
+                            <Button SemanticProperties.Description="{Binding Noun, StringFormat='Retry loading the {0}'}" Text="Retry" Style="{StaticResource LinkButton}" MinimumHeightRequest="44" Command="{Binding RefreshCommand}" />
+                        </VerticalStackLayout>
+                    </Border>
+                    <Label Style="{StaticResource Error}" Margin="4,0" Text="{Binding ChangeError}" IsVisible="{Binding HasChangeError}" LineBreakMode="WordWrap" />
+
+                    <!-- ==================== What it is ==================== -->
+                    <Border Style="{StaticResource Card}" Padding="16" IsVisible="{Binding HasLoaded}">
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="{Binding Title}" FontSize="22" FontFamily="Display" LineBreakMode="WordWrap" SemanticProperties.HeadingLevel="Level1" />
+                            <Label Text="{Binding About}" IsVisible="{Binding HasAbout}" LineBreakMode="WordWrap" />
+                            <Label Style="{StaticResource Caption}" Text="{Binding Facts}" LineBreakMode="WordWrap" />
+                            <Label Text="{Binding State}" IsVisible="{Binding HasState}" FontFamily="BodySemibold" FontSize="14" LineBreakMode="WordWrap"
+                                   TextColor="{Binding Status, Converter={StaticResource StatusText}}" />
+                            <Label Style="{StaticResource Caption}" Text="{Binding Coordinates}" IsVisible="{Binding HasCoordinates}" LineBreakMode="WordWrap" />
+                            <Border StrokeThickness="0" StrokeShape="RoundRectangle 10" Padding="12,10" Margin="0,4,0,0" IsVisible="{Binding HasConditions}"
+                                    BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceAltLight}, Dark={StaticResource CodeDark}}">
+                                <Label Text="{Binding Conditions}" FontFamily="Mono" FontSize="12.5" LineHeight="1.3" LineBreakMode="WordWrap"
+                                       TextColor="{AppThemeBinding Light={StaticResource TextSecondaryLight}, Dark={StaticResource Gray100}}" />
+                            </Border>
+                            <Label Style="{StaticResource Caption}" Text="{Binding EditRefusedText}" IsVisible="{Binding HasEditRefusedText}" LineBreakMode="WordWrap" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- ==================== Where else to see it ==================== -->
+                    <Border x:Name="Links" Style="{StaticResource ListCard}" IsVisible="{Binding HasDevices}">
+                        <VerticalStackLayout>
+                            <Grid IsVisible="{Binding HasDevices}">
+                                <Grid Padding="14,11" MinimumHeightRequest="52" ColumnDefinitions="*,Auto" ColumnSpacing="12"
+                                      InputTransparent="True" AutomationProperties.ExcludedWithChildren="True">
+                                    <Label Text="See in Devices" VerticalOptions="Center" LineBreakMode="WordWrap" />
+                                    <Label Grid.Column="1" Style="{StaticResource Chevron}" />
+                                </Grid>
+                                <Button Style="{StaticResource RowButton}" Command="{Binding SeeInDevicesCommand}"
+                                        SemanticProperties.Description="See in Devices" SemanticProperties.Hint="Opens the Devices list with only these" />
+                            </Grid>
+                            <VerticalStackLayout IsVisible="{Binding CanShowOnMap}">
+                                <BoxView Style="{StaticResource Divider}" />
+                            <Grid>
+                                <Grid Padding="14,11" MinimumHeightRequest="52" ColumnDefinitions="*,Auto" ColumnSpacing="12"
+                                      InputTransparent="True" AutomationProperties.ExcludedWithChildren="True">
+                                    <Label Text="See on Map" VerticalOptions="Center" LineBreakMode="WordWrap" />
+                                    <Label Grid.Column="1" Style="{StaticResource Chevron}" />
+                                </Grid>
+                                <Button Style="{StaticResource RowButton}" Command="{Binding SeeOnMapCommand}"
+                                        SemanticProperties.Description="See on Map" SemanticProperties.Hint="Opens the map at this location" />
+                            </Grid>
+                            </VerticalStackLayout>
+                            <!-- Where there's no glass by the tab bar to hold it. -->
+                            <Grid x:Name="EditRow">
+                                <VerticalStackLayout IsVisible="{Binding CanChange}">
+                                    <BoxView Style="{StaticResource Divider}" IsVisible="{Binding HasDevices}" />
+                                    <Button Style="{StaticResource LinkButton}" Text="{Binding EditText}" MinimumHeightRequest="48" HorizontalOptions="Start" Margin="6,0" Command="{Binding EditCommand}" />
+                                </VerticalStackLayout>
+                            </Grid>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- ==================== Its devices ==================== -->
+                    <Label Style="{StaticResource SectionHeader}" Text="Devices" Margin="4,8,0,0" IsVisible="{Binding HasLoaded}" SemanticProperties.HeadingLevel="Level2" />
+                    <Border Style="{StaticResource Card}" Padding="16,14" IsVisible="{Binding HasNoDevices}">
+                        <Label Style="{StaticResource Caption}" Text="{Binding NoDevicesText}" LineBreakMode="WordWrap" />
+                    </Border>
+                    <Border Style="{StaticResource ListCard}" IsVisible="{Binding HasDevices}">
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Devices}" Margin="0,-1,0,0">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="places:PlaceDevice">
+                                    <Grid>
+                                        <Grid Padding="14,11" MinimumHeightRequest="56" ColumnDefinitions="*,Auto" ColumnSpacing="12"
+                                              InputTransparent="True" AutomationProperties.ExcludedWithChildren="True">
+                                            <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                                <Label Style="{StaticResource RowTitle}" Text="{Binding Name}" LineBreakMode="CharacterWrap" />
+                                                <Label Style="{StaticResource Caption}" LineBreakMode="WordWrap">
+                                                    <Label.FormattedText>
+                                                        <FormattedString>
+                                                            <Span Text="{Binding StateText}" FontFamily="BodySemibold" TextColor="{Binding State, Converter={StaticResource StatusText}}" />
+                                                            <Span Text="{Binding DetailSuffix}" />
+                                                        </FormattedString>
+                                                    </Label.FormattedText>
+                                                </Label>
+                                            </VerticalStackLayout>
+                                            <Label Grid.Column="1" Style="{StaticResource Chevron}" />
+                                        </Grid>
+                                        <BoxView Style="{StaticResource Divider}" VerticalOptions="Start" />
+                                        <Button Style="{StaticResource RowButton}" SemanticProperties.Description="{Binding Description}" SemanticProperties.Hint="Opens the device"
+                                                Command="{Binding OpenDeviceCommand, Source={RelativeSource AncestorType={x:Type places:PlaceViewModel}}, x:DataType=places:PlaceViewModel}"
+                                                CommandParameter="{Binding .}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </Border>
+                    <Label Style="{StaticResource Caption}" Margin="4,0" Text="{Binding MoreText}" IsVisible="{Binding HasMoreText}" LineBreakMode="WordWrap" />
+
+                    <VerticalStackLayout Spacing="6" Margin="0,12,0,0" IsVisible="{Binding CanChange}">
+                        <Button Style="{StaticResource DangerButton}" Text="{Binding DeleteText}" Command="{Binding DeleteCommand}" />
+                        <Label Style="{StaticResource Caption}" Margin="4,0" Text="{Binding DeleteRefusedText}" IsVisible="{Binding HasDeleteRefusedText}" LineBreakMode="WordWrap" />
+                    </VerticalStackLayout>
+
+                </VerticalStackLayout>
+            </Grid>
+        </ScrollView>
+    </RefreshView>
+    <BoxView HeightRequest="20" VerticalOptions="Start" InputTransparent="True">
+        <BoxView.Background>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                <GradientStop Color="{AppThemeBinding Light={StaticResource BackgroundLight}, Dark={StaticResource BackgroundDark}}" Offset="0" />
+                <GradientStop Color="{AppThemeBinding Light={StaticResource BackgroundLightClear}, Dark={StaticResource BackgroundDarkClear}}" Offset="1" />
+            </LinearGradientBrush>
+        </BoxView.Background>
+    </BoxView>
+    </Grid>
+
+</ContentView>

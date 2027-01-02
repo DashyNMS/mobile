@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace DashyNMS.Mobile.Pages;
 
-/// <summary>The Devices tab; Groups &amp; locations comes back here with <see cref="Routes.GroupParameter"/> or <see cref="Routes.LocationParameter"/>.</summary>
+/// <summary>The Devices tab; a group or location opens here with <see cref="Routes.GroupParameter"/> or <see cref="Routes.LocationParameter"/>.</summary>
 /// <remarks>
 /// On iOS the screen is one display, as on the Dashboard and the Network
 /// map: the chips scroll in from under the camera, and the list runs on down

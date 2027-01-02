@@ -1,4 +1,5 @@
 using DashyNMS.Mobile.Map;
+using DashyNMS.Mobile.Places;
 using DesktopNMS.Core.Api;
 using DesktopNMS.Core.Configuration;
 using DesktopNMS.Core.Models;
@@ -101,7 +102,7 @@ public sealed class MapViewModelTests
 
     private async Task<MapViewModel> Loaded(AppSettings? settings = null)
     {
-        var vm = new MapViewModel(_client, Fakes.Settings(settings), _navigation, _assets);
+        var vm = new MapViewModel(_client, Fakes.Settings(settings), _navigation, _assets, new PlaceStore(_client));
         await vm.RefreshCommand.ExecuteAsync(null);
         return vm;
     }

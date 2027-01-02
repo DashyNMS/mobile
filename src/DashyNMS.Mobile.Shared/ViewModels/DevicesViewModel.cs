@@ -67,6 +67,14 @@ public sealed partial class DevicesViewModel : ViewModelBase, IRefreshable
     /// </summary>
     private bool _shortcut;
 
+    /// <summary>
+    /// The location or group a shortcut asked for before the list had any choices. The page's
+    /// pickers drop a choice they don't offer yet, which would leave every device showing (#842).
+    /// </summary>
+    private FacetOption? _askedLocation;
+
+    private FacetOption? _askedGroup;
+
     [ObservableProperty]
     private string _searchText = string.Empty;
 
@@ -354,6 +362,7 @@ public sealed partial class DevicesViewModel : ViewModelBase, IRefreshable
 
         _shortcut = false;
         _resetting = true;
+        _askedLocation = _askedGroup = null;
         ShowUp = _chips.Get("up");
         ShowDown = _chips.Get("down");
         ShowMaintenance = _chips.Get("maintenance");
@@ -491,6 +500,7 @@ public sealed partial class DevicesViewModel : ViewModelBase, IRefreshable
     {
         _shortcut = false;
         _resetting = true;
+        _askedLocation = _askedGroup = null;
         ShowUp = ShowDown = ShowMaintenance = ShowDisabled = true;
         SelectedType = AllTypes;
         SelectedLocation = AllLocations;
@@ -504,7 +514,7 @@ public sealed partial class DevicesViewModel : ViewModelBase, IRefreshable
     }
 
     /// <summary>
-    /// Just one group's or location's devices - what Groups &amp; locations opens
+    /// Just one group's or location's devices - what a group or location opens
     /// the list with. Every other filter goes back to all; the choice holds
     /// through the refresh that follows, and picks up its count once the
     /// facet's choices are (re)built.
@@ -513,12 +523,13 @@ public sealed partial class DevicesViewModel : ViewModelBase, IRefreshable
     {
         _shortcut = true;
         _resetting = true;
+        _askedLocation = _askedGroup = null;
         ShowUp = ShowDown = ShowMaintenance = ShowDisabled = true;
         SelectedType = AllTypes;
-        SelectedGroup = group is null ? AllGroups : GroupOptions.FirstOrDefault(o => o.Key == group) ?? new FacetOption(group, group);
+        SelectedGroup = group is null ? AllGroups : GroupOptions.FirstOrDefault(o => o.Key == group) ?? (_askedGroup = new FacetOption(group, group));
         SelectedLocation = location is null
             ? AllLocations
-            : LocationOptions.FirstOrDefault(o => string.Equals(o.Key, location, StringComparison.OrdinalIgnoreCase)) ?? new FacetOption(location, location);
+            : LocationOptions.FirstOrDefault(o => string.Equals(o.Key, location, StringComparison.OrdinalIgnoreCase)) ?? (_askedLocation = new FacetOption(location, location));
         _deviceIdFilter = null;
         _deviceIdFilterLabel = null;
         SearchText = string.Empty;
@@ -534,6 +545,7 @@ public sealed partial class DevicesViewModel : ViewModelBase, IRefreshable
     {
         _shortcut = true;
         _resetting = true;
+        _askedLocation = _askedGroup = null;
         ShowUp = ShowDown = ShowMaintenance = ShowDisabled = true;
         SelectedType = AllTypes;
         SelectedLocation = AllLocations;
@@ -554,6 +566,7 @@ public sealed partial class DevicesViewModel : ViewModelBase, IRefreshable
     {
         _shortcut = true;
         _resetting = true;
+        _askedLocation = _askedGroup = null;
         ShowUp = state == DeviceState.Up;
         ShowDown = state == DeviceState.Down;
         ShowMaintenance = state == DeviceState.Maintenance;
@@ -587,8 +600,12 @@ public sealed partial class DevicesViewModel : ViewModelBase, IRefreshable
         _loaded = true;
         MarkSelected();
 
+        // Filtered once, below, rather than as each choice is put back.
+        _resetting = true;
         RebuildFacet(TypeOptions, AllTypes, _all.Select(d => d.Device.Type), TypeLabel, v => SelectedType = v, SelectedType);
-        RebuildFacet(LocationOptions, AllLocations, _all.Select(d => d.Device.LocationName()), v => Blank(v), v => SelectedLocation = v, SelectedLocation);
+        RebuildFacet(LocationOptions, AllLocations, _all.Select(d => d.Device.LocationName()), v => Blank(v), v => SelectedLocation = v, _askedLocation ?? SelectedLocation);
+        _askedLocation = null;
+        _resetting = false;
         ApplyFilter();
 
         // The list is up; the slower extras fill in behind it.
@@ -759,7 +776,11 @@ public sealed partial class DevicesViewModel : ViewModelBase, IRefreshable
         }
 
         var keys = _all.SelectMany(d => GroupsOrNone(d.DeviceId));
-        RebuildFacet(GroupOptions, AllGroups, keys, k => k == NoGroupKey ? "Not in a group" : k, v => SelectedGroup = v, SelectedGroup);
+        _resetting = true;
+        RebuildFacet(GroupOptions, AllGroups, keys, k => k == NoGroupKey ? "Not in a group" : k, v => SelectedGroup = v, _askedGroup ?? SelectedGroup);
+        _askedGroup = null;
+        _resetting = false;
+        ApplyFilter();
     }
 
     private async Task ScanMaintenanceAsync()
@@ -950,7 +971,15 @@ public sealed partial class DevicesViewModel : ViewModelBase, IRefreshable
             .Select(g => new FacetOption(g.Key, $"{label(g.Key)} ({g.Count()})"))
             .ToList();
 
-        options.ReplaceAll(counted.Prepend(all));
+        var choices = counted.Prepend(all).ToList();
+        if (!options.SequenceEqual(choices))
+        {
+            // On "All" while they're swapped, which is in both lists. A picker whose own choice
+            // goes sends back null, and putting that right while it's still reading the new
+            // choices has it do so again without end, which froze the app (#842).
+            select(all);
+            options.ReplaceAll(choices);
+        }
 
         // The same choice, with its refreshed count - or back to all if it's gone.
         select(current.Key is null

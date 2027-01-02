@@ -35,6 +35,10 @@ public sealed class RuleCondition(AlertConditionNode node, RuleConditionGroup pa
         }
     }
 
+    /// <summary>Its test needs a value and has none.</summary>
+    public bool IsMissingValue =>
+        Node.Operator?.StartsWith("is_", StringComparison.Ordinal) != true && Node.ValueList.All(string.IsNullOrWhiteSpace);
+
     internal static string OperatorLabel(string? field, string? value) =>
         AlertConditionFields.Resolve(field ?? string.Empty).Operators.FirstOrDefault(o => o.Value == value)?.Label
         ?? (value ?? "equal").Replace('_', ' ');
@@ -101,7 +105,7 @@ public sealed class RuleConditionLine(RuleConditionPart part, string? warning, b
 }
 
 /// <summary>
-/// A rule's conditions while they're edited (#844), shown as one indented list:
+/// A rule's or group's conditions while they're edited (#844, #842), shown as one indented list:
 /// a tree of nested boxes runs out of width on a phone.
 /// </summary>
 public sealed partial class RuleConditionDraft : ObservableObject
@@ -120,6 +124,9 @@ public sealed partial class RuleConditionDraft : ObservableObject
 
     public bool IsEmpty => Root.Parts.Count == 0;
 
+    /// <summary>Something here differs from what was loaded, so a save has to send it.</summary>
+    public bool IsChanged => _changed;
+
     public string RootMatchText => MatchText(Root);
 
     public event EventHandler? Changed;
@@ -127,7 +134,8 @@ public sealed partial class RuleConditionDraft : ObservableObject
     /// <summary>LibreNMS says "AND" and "OR"; these read as part of "Alert when".</summary>
     internal static string MatchText(RuleConditionGroup group) => group.MatchesAny ? "Any of these match" : "All of these match";
 
-    public void Load(string? builder)
+    /// <param name="forDevices">A group's conditions, which Core won't edit unless it can read all of them.</param>
+    public void Load(string? builder, bool forDevices = false)
     {
         _original = builder;
         _changed = false;
@@ -137,7 +145,8 @@ public sealed partial class RuleConditionDraft : ObservableObject
         {
             try
             {
-                Root = JsonSerializer.Deserialize<AlertConditionNode>(builder) is { } node && (node.IsGroup || node.Field is not null)
+                Root = (forDevices ? DeviceGroupRules.Parse(builder) : JsonSerializer.Deserialize<AlertConditionNode>(builder)) is { } node
+                    && (node.IsGroup || node.Field is not null)
                     ? RuleConditionGroup.From(node, null)
                     : throw new JsonException("No conditions");
             }

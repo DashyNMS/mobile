@@ -291,8 +291,9 @@ public sealed class DevicesViewModelTests
         vm.SearchText = "something old";
         vm.ShowUp = false;
 
-        // As arriving from Groups & locations: set, then the tab refreshes.
+        // As arriving from a group's details: set, then the tab refreshes.
         vm.ShowOnly(group: "London kit");
+        vm.SelectedGroup = null!; // as the page's picker does with a choice it doesn't offer yet
         await vm.RefreshCommand.ExecuteAsync(null);
         await vm.Extras;
 
@@ -304,6 +305,40 @@ public sealed class DevicesViewModelTests
         vm.ShowOnly(location: "Leeds");
         Assert.Equal(["access-sw"], Names(vm));
         Assert.Null(vm.SelectedGroup.Key);
+
+        var fresh = NewViewModel();
+        fresh.ShowOnly(location: "Leeds");
+        fresh.SelectedLocation = null!;
+        await fresh.RefreshCommand.ExecuteAsync(null);
+        Assert.Equal(["access-sw"], Names(fresh));
+
+        // Only until it's shown: another choice since then holds.
+        fresh.SelectedLocation = fresh.LocationOptions[0];
+        await fresh.RefreshCommand.ExecuteAsync(null);
+        Assert.Null(fresh.SelectedLocation.Key);
+    }
+
+    [Fact]
+    public async Task A_group_s_choice_is_let_go_while_its_count_changes()
+    {
+        var membership = new Dictionary<int, IReadOnlyList<string>> { [1] = ["Core"] };
+        var client = Fakes.Client(devices: [Fakes.Device(1, "core-sw"), Fakes.Device(2, "access-sw")]);
+        client.DeviceGroups.GetMembershipByDeviceAsync(default).ReturnsForAnyArgs(_ => new Dictionary<int, IReadOnlyList<string>>(membership));
+        var vm = new DevicesViewModel(client, _navigation, _settings, _bookmarks, _time);
+        await vm.RefreshCommand.ExecuteAsync(null);
+        await vm.Extras;
+        vm.ShowOnly(group: "Core");
+
+        // A picker whose own choice goes from its list sends back null, over and over (#842).
+        var during = new List<string?>();
+        vm.GroupOptions.CollectionChanged += (_, _) => during.Add(vm.SelectedGroup.Key);
+        membership[2] = ["Core"];
+        await vm.RefreshCommand.ExecuteAsync(null);
+        await vm.Extras;
+
+        Assert.Equal([null], during);
+        Assert.Equal("Core (2)", vm.SelectedGroup.Label);
+        Assert.Equal(["access-sw", "core-sw"], Names(vm));
     }
 
     [Fact]

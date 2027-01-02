@@ -9,6 +9,14 @@ public sealed class DeviceSectionCardTests
 
     private static SectionGroup Group(params SectionRow[] rows) => new("Group", rows);
 
+    [Fact]
+    public void Row_description_omits_absent_metadata()
+    {
+        var row = new SectionRow("Branch 2") { Subtitle = " ", Value = "3 devices", Detail = "" };
+        Assert.Equal("Branch 2, 3 devices", row.ContentDescription);
+        Assert.Equal("Branch 2, 3 devices, 1 down", (row with { Detail = "1 down" }).ContentDescription);
+    }
+
     [Theory]
     [InlineData(false, RowStatus.None)]
     [InlineData(true, RowStatus.Warning)]

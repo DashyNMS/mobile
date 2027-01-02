@@ -46,7 +46,7 @@ public sealed class IntelligenceAnswerActions(
                 // A page title only, so the cleaned display name is the right one.
                 parameters[Routes.DeviceNameParameter] = evidence.FirstOrDefault(e => e.Reference.Object is { Kind: "device" } d && d.Id == target.DeviceId)?.Reference.Name ?? "";
                 return true;
-            // Devices filters groups and locations by exact name, as Groups & locations does.
+            // Devices filters groups and locations by exact name, as the Groups and Locations pages do.
             // Without LibreNMS's own name the chip stays plain text rather than opening an empty list.
             case "group" when !string.IsNullOrWhiteSpace(observed.Filter):
                 route = Routes.Devices;

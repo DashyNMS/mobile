@@ -766,7 +766,7 @@ Pages that use a bespoke top bar (`DashboardPage`, `CustomiseDashboardPage`, `In
 
 ### Pushed detail
 
-- Used by `DeviceDetailPage`, `AlertDetailPage`, `AlertRulePage`, `AlertTemplatePage`, `LogEntryPage`, `GraylogMessagePage` and `NeighbourLinkPage`.
+- Used by `DeviceDetailPage`, `AlertDetailPage`, `AlertRulePage`, `AlertTemplatePage`, `PlacePage`, `LogEntryPage`, `GraylogMessagePage` and `NeighbourLinkPage`.
 - When pushed, hide the inline `BackBar` on iOS 26+ and provide caller-aware glass Back; when embedded in a split detail pane, show neither Back nor glass and promote eligible actions to the host list page.
 - Run the scrolling body to the screen base with a foot fade when bottom chrome covers the foot and `24pt + obstruction` footer clearance.
 - Put summary facts in a top `Card` with wrapping values and inline copy actions; keep full monospaced payloads character-wrapped inside `CodeDark` / `SurfaceAltLight` wells.
