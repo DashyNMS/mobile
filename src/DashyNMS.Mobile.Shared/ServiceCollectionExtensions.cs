@@ -78,6 +78,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<DeviceSections.DeviceRediscoveries>();
         services.AddSingleton<Dependencies.DeviceParents>();
 
+        // One, so a page beneath a form knows its device was changed or deleted.
+        services.AddSingleton<DeviceForms.DeviceStore>();
+
         // On the backup address, and the way back (#114) - the dashboard's pill and Settings' Server card.
         services.AddSingleton<BackupAddressStatus>();
 
@@ -143,6 +146,11 @@ public static class ServiceCollectionExtensions
         services.AddTransient<Places.PlaceViewModel>();
         services.AddTransient<Places.GroupEditorViewModel>();
         services.AddTransient<Places.LocationEditorViewModel>();
+        services.AddTransient<DeviceForms.AddDeviceViewModel>();
+        services.AddTransient<DeviceForms.EditDeviceViewModel>();
+        services.AddTransient<DeviceForms.DeviceTextViewModel>();
+        services.AddTransient<DeviceForms.DeviceChoiceViewModel>();
+        services.AddTransient<DeviceForms.DeviceSnmpViewModel>();
 
         // One, so a page beneath a form knows something was saved.
         services.AddSingleton<Places.PlaceStore>();

@@ -18,11 +18,11 @@
          build of it. Edge and nightly builds are 27.1.0-edge.N and 27.1.0-nightly.N. -->
     <Version>27.1.0</Version>
     <NeutralLanguage>en-GB</NeutralLanguage>
-    <!-- Both from GitHub Packages (see nuget.config), on edge builds of 2.2.0
-         until theirs of 27.1.0 (#866): Core from DashyNMS/core commit 9255f5a and Shared from DashyNMS/mcp
-         commit 443eeb2. -->
-    <DashyNMSCoreVersion>2.2.0-edge.54</DashyNMSCoreVersion>
-    <DashyNMSSharedVersion>2.2.0-edge.42</DashyNMSSharedVersion>
+    <!-- Both from GitHub Packages (see nuget.config), on edge builds of 27.1.0
+         until the releases (#866): Core from DashyNMS/core commit 90d1cfb and Shared from DashyNMS/mcp
+         commit a2149fb. -->
+    <DashyNMSCoreVersion>27.1.0-edge.55</DashyNMSCoreVersion>
+    <DashyNMSSharedVersion>27.1.0-edge.43</DashyNMSSharedVersion>
   </PropertyGroup>
 
 </Project>

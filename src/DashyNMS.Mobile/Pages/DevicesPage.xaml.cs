@@ -40,8 +40,8 @@ public partial class DevicesPage : ContentPage, IQueryAttributable, IDetailHost,
 	/// <summary>The device beside the list (#88), whose pin is glass with the list's actions.</summary>
 	private DeviceDetailView? _detail;
 
-	/// <summary>What the glass last showed: Sort &amp; filter filled, the pane's pin (shown, filled), and placement.</summary>
-	private (bool Filtered, bool Pin, bool Pinned, PageActionPlace Place)? _glass;
+	/// <summary>What the glass last showed: Sort &amp; filter filled, Add allowed, the pane's pin (shown, filled), and placement.</summary>
+	private (bool Filtered, bool CanAdd, bool Pin, bool Pinned, PageActionPlace Place)? _glass;
 
 	public DevicesPage(DevicesViewModel viewModel)
 	{
@@ -107,6 +107,7 @@ public partial class DevicesPage : ContentPage, IQueryAttributable, IDetailHost,
 					break;
 #if IOS
 				case nameof(DevicesViewModel.HasPanelFilters):
+				case nameof(DevicesViewModel.HasAddRefusedText):
 					Dispatcher.Dispatch(UpdateGlass);
 					break;
 #endif
@@ -167,6 +168,7 @@ public partial class DevicesPage : ContentPage, IQueryAttributable, IDetailHost,
 		if (TabBarButtons.IsAvailable)
 		{
 			SearchButton.IsVisible = false;
+			AddButton.IsVisible = false;
 			FilterButton.IsVisible = false;
 		}
 #endif
@@ -249,6 +251,7 @@ public partial class DevicesPage : ContentPage, IQueryAttributable, IDetailHost,
 		view.ViewModel.PropertyChanged += OnDetailChanged;
 		view.ViewModel.TogglePinCommand.CanExecuteChanged += OnDetailPinChanged;
 #endif
+		view.ViewModel.Deleted += (_, _) => OnDeleted(view);
 		view.Load(parameters);
 		Split.Detail = _detail = view;
 		PlaceControls();
@@ -258,6 +261,19 @@ public partial class DevicesPage : ContentPage, IQueryAttributable, IDetailHost,
 		_shown = parameters?.TryGetValue(Routes.DeviceIdParameter, out var id) == true ? id as int? : null;
 		_viewModel.Select(_shown);
 		return true;
+	}
+
+	/// <summary>Another may have been opened beside the list while this one was being deleted.</summary>
+	private void OnDeleted(DeviceDetailView view)
+	{
+		if (!ReferenceEquals(_detail, view))
+		{
+			return;
+		}
+
+		Split.Detail = _detail = null;
+		_viewModel.Select(_shown = null);
+		PlaceControls();
 	}
 
 	/// <summary>
@@ -295,7 +311,9 @@ public partial class DevicesPage : ContentPage, IQueryAttributable, IDetailHost,
 		// page is reused, and a once-only load would keep the old server's list.
 		_viewModel.RefreshCommand.Execute(null);
 
-		// The device beside the list, back from Schedule maintenance.
+		_viewModel.ShowPermission();
+
+		// The device beside the list, back from Schedule maintenance or Edit.
 		_ = _detail?.ViewModel.ShownAgainAsync();
 	}
 
@@ -530,17 +548,17 @@ public partial class DevicesPage : ContentPage, IQueryAttributable, IDetailHost,
 	private void OnTabBarButtonsMoved(object? sender, EventArgs e) => Dispatcher.Dispatch(PlaceControls);
 
 	/// <summary>
-	/// Search, Sort &amp; filter - filled while a filter or sort is on - and
-	/// Refresh by the tab bar, with the pin of the device showing beside the
+	/// Search, Sort &amp; filter - filled while a filter or sort is on - Add
+	/// and Refresh by the tab bar, with the pin of the device showing beside the
 	/// list; shown again only when one of them changes.
 	/// </summary>
 	private void UpdateGlass()
 	{
 		var detail = Split.IsSplit ? _detail?.ViewModel : null;
 		var pin = detail?.TogglePinCommand.CanExecute(null) == true;
-		var actionCount = pin ? 3 : 2;
+		var actionCount = pin ? 4 : 3;
 		var place = Header.ResolveActionPlacement(this, actionCount);
-		var state = (Filtered: _viewModel.HasPanelFilters, Pin: pin, Pinned: pin && detail!.IsPinned, Place: place);
+		var state = (Filtered: _viewModel.HasPanelFilters, CanAdd: _viewModel.AddCommand.CanExecute(null), Pin: pin, Pinned: pin && detail!.IsPinned, Place: place);
 		if (!_showing || _glass == state)
 		{
 			return;
@@ -553,6 +571,7 @@ public partial class DevicesPage : ContentPage, IQueryAttributable, IDetailHost,
 				state.Filtered ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle",
 				state.Filtered ? "Sort and filter, filters on" : "Sort and filter",
 				() => _viewModel.ToggleFilterPanelCommand.Execute(null)),
+			new("plus", "Add device", () => _viewModel.AddCommand.Execute(null), IsEnabled: state.CanAdd),
 			new("arrow.clockwise", "Refresh devices", () => _viewModel.RefreshCommand.Execute(null)),
 		];
 		if (state.Pin)

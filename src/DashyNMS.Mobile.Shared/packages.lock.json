@@ -10,18 +10,18 @@
       },
       "DashyNMS.Agent.Shared": {
         "type": "Direct",
-        "requested": "[2.2.0-edge.42, )",
-        "resolved": "2.2.0-edge.42",
-        "contentHash": "HssZXIcuF/w8HmXNZGsxvJWNLN3XblVbkgmp2wdR8svN4hZmWMk3acT5S4GEaLumb+thwFI9amJDZ4HFsCKihg==",
+        "requested": "[27.1.0-edge.43, )",
+        "resolved": "27.1.0-edge.43",
+        "contentHash": "lZQj+c2i8TAICHt2zAxwvOFWcRR0L5NmNRBCGyI3NTr3sMsez4QIc9McobtjybqAigUO0Ga1tFac9TCsz9kxWw==",
         "dependencies": {
-          "DashyNMS.Core": "2.2.0-edge.50"
+          "DashyNMS.Core": "27.1.0-edge.55"
         }
       },
       "DashyNMS.Core": {
         "type": "Direct",
-        "requested": "[2.2.0-edge.54, )",
-        "resolved": "2.2.0-edge.54",
-        "contentHash": "LEdWY5xcy5kyg1l3cS2JQmXfNIEFbc1ki21lg2oZTKGmtP0eZZGcLRmPqRqp9nHnnIlybIvdQ8vRRI1va9NNbg=="
+        "requested": "[27.1.0-edge.55, )",
+        "resolved": "27.1.0-edge.55",
+        "contentHash": "ujp+LSW18APUCXjogt+WctjyZ/haub0KyqvQvCCUq9M2kNdcgXd5XVJLWq1I4NPUzFWW34TSmottyL8JM+d5Ig=="
       },
       "Microsoft.Extensions.DependencyInjection": {
         "type": "Direct",

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="DashyNMS.Mobile.Pages.DeviceChoicePage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:DashyNMS.Mobile.Controls"
+    xmlns:forms="clr-namespace:DashyNMS.Mobile.DeviceForms;assembly=DashyNMS.Mobile.Shared"
+    x:DataType="forms:DeviceChoiceViewModel"
+    SafeAreaEdges="Container"
+    Title="{Binding Title}">
+    <Grid x:Name="Body" RowDefinitions="Auto,Auto,*" Padding="16,0,16,0" SafeAreaEdges="None">
+        <controls:PageHeader x:Name="Header" SafeAreaEdges="None" Title="{Binding Title}" />
+        <VerticalStackLayout Grid.Row="1" Spacing="8" Padding="0,8,0,12" SafeAreaEdges="None">
+            <Label Style="{StaticResource Caption}" Text="{Binding Intro}" IsVisible="{Binding HasIntro}" LineBreakMode="WordWrap" />
+            <Label Style="{StaticResource Error}" Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}" LineBreakMode="WordWrap" />
+            <Button Style="{StaticResource SecondaryButton}" Text="Retry" Command="{Binding ReloadCommand}" IsVisible="{Binding HasError}" />
+        </VerticalStackLayout>
+        <Border Grid.Row="2" Style="{OnPlatform iOS={StaticResource OpenListCard}, Default={StaticResource ListCard}}" SafeAreaEdges="None" Margin="0">
+            <CollectionView x:Name="Rows" Margin="0,-1,0,0" ItemsSource="{Binding Rows}" SelectionMode="None">
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="forms:DeviceChoiceRow">
+                        <Grid BackgroundColor="{AppThemeBinding Light={StaticResource SurfaceLight}, Dark={StaticResource SurfaceDark}}">
+                            <Grid Padding="14,11" MinimumHeightRequest="56" ColumnDefinitions="*,Auto" ColumnSpacing="12"
+                                  InputTransparent="True" AutomationProperties.ExcludedWithChildren="True">
+                                <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                    <Label Style="{StaticResource RowTitle}" Text="{Binding Choice.Name}" LineBreakMode="WordWrap" />
+                                    <Label Style="{StaticResource Caption}" Text="{Binding Choice.Detail}" IsVisible="{Binding Choice.HasDetail}" LineBreakMode="WordWrap" />
+                                </VerticalStackLayout>
+                                <controls:TickCircle Grid.Column="1" IsTicked="True" IsVisible="{Binding IsCurrent}" />
+                            </Grid>
+                            <BoxView Style="{StaticResource RowLine}" Margin="0" />
+                            <Button Style="{StaticResource RowButton}" SemanticProperties.Description="{Binding Description}"
+                                    Command="{Binding ChooseCommand, Source={RelativeSource AncestorType={x:Type forms:DeviceChoiceViewModel}}, x:DataType=forms:DeviceChoiceViewModel}"
+                                    CommandParameter="{Binding .}" />
+                        </Grid>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+                <CollectionView.Footer><BoxView x:Name="RowFoot" HeightRequest="20" Color="Transparent" InputTransparent="True" /></CollectionView.Footer>
+            </CollectionView>
+        </Border>
+        <controls:BusyCard Grid.Row="2" Text="Loading…" IsVisible="{Binding IsBusy}" VerticalOptions="Start" ZIndex="1" />
+        <controls:FootFade x:Name="BottomFade" Grid.Row="2" />
+    </Grid>
+</ContentPage>

@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="DashyNMS.Mobile.Pages.AddDevicePage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:DashyNMS.Mobile.Controls"
+    xmlns:views="clr-namespace:DashyNMS.Mobile.Views"
+    xmlns:forms="clr-namespace:DashyNMS.Mobile.DeviceForms;assembly=DashyNMS.Mobile.Shared"
+    x:DataType="forms:AddDeviceViewModel"
+    HideSoftInputOnTapped="True"
+    Title="Add device">
+
+    <controls:SetupLayout x:Name="Setup">
+        <controls:SetupLayout.Header>
+            <controls:PageHeader x:Name="Header" Title="Add device" />
+        </controls:SetupLayout.Header>
+        <controls:SetupLayout.Body>
+            <Grid SafeAreaEdges="None">
+                <ScrollView x:Name="FormScroll" SafeAreaEdges="None">
+                    <VerticalStackLayout Padding="0,20,0,12" Spacing="12" SafeAreaEdges="None">
+                        <Label Style="{StaticResource Caption}" Text="LibreNMS checks it can reach the device before adding it." LineBreakMode="WordWrap" />
+                        <Label Style="{StaticResource Caption}" Text="{Binding RefusedText}" IsVisible="{Binding HasRefusedText}" LineBreakMode="WordWrap" />
+                        <Label Style="{StaticResource Error}" Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}" LineBreakMode="WordWrap" />
+                        <VerticalStackLayout Spacing="12" IsEnabled="{Binding CanEdit}" SafeAreaEdges="None">
+                            <Border Style="{StaticResource Card}">
+                                <VerticalStackLayout Spacing="4">
+                                    <controls:SetupSection Label="Hostname or IP address">
+                                        <Border Style="{StaticResource Field}">
+                                            <Entry controls:CodeInput.Enabled="True" Keyboard="Url" Text="{Binding Hostname}" Placeholder="switch-01.example.net" SemanticProperties.Description="Hostname or IP address" />
+                                        </Border>
+                                    </controls:SetupSection>
+                                    <views:SnmpFields BindingContext="{Binding Snmp}" />
+                                </VerticalStackLayout>
+                            </Border>
+
+                            <Label Style="{StaticResource SectionHeader}" Text="Options" SemanticProperties.HeadingLevel="Level2" />
+                            <Border Style="{StaticResource ListCard}">
+                                <VerticalStackLayout>
+                                    <controls:ValueRow Title="Poller group" Value="{Binding PollerGroupText}" Command="{Binding ChoosePollerGroupCommand}" />
+                                    <BoxView Style="{StaticResource Divider}" />
+                                    <controls:ValueRow Title="Location" Value="{Binding LocationText}" Command="{Binding EditLocationCommand}" />
+                                    <!-- Nothing here is asked of a device that's only pinged. -->
+                                    <VerticalStackLayout IsVisible="{Binding Snmp.IsSnmp}">
+                                        <BoxView Style="{StaticResource Divider}" />
+                                        <controls:ValueRow Title="Match ports by" Value="{Binding PortModeText}" Command="{Binding ChoosePortModeCommand}" />
+                                        <BoxView Style="{StaticResource Divider}" />
+                                        <controls:ValueRow Title="Port and transport" Value="{Binding Snmp.TransportText}" Command="{Binding EditTransportCommand}" />
+                                    </VerticalStackLayout>
+                                </VerticalStackLayout>
+                            </Border>
+                            <Border Style="{StaticResource ListCard}">
+                                <VerticalStackLayout>
+                                    <VerticalStackLayout IsVisible="{Binding Snmp.IsSnmp}">
+                                        <controls:SwitchRow Title="Use ping if SNMP fails" IsOn="{Binding UsePingIfSnmpFails}" />
+                                        <BoxView Style="{StaticResource Divider}" />
+                                    </VerticalStackLayout>
+                                    <controls:SwitchRow Title="Add without checking" Note="Adds it even if LibreNMS can't reach it" IsOn="{Binding AddWithoutChecking}" />
+                                </VerticalStackLayout>
+                            </Border>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </ScrollView>
+                <BoxView HeightRequest="20" VerticalOptions="Start" InputTransparent="True" AutomationProperties.IsInAccessibleTree="False">
+                    <BoxView.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Offset="0" Color="{AppThemeBinding Light={StaticResource BackgroundLight}, Dark={StaticResource BackgroundDark}}" />
+                            <GradientStop Offset="1" Color="{AppThemeBinding Light={StaticResource BackgroundLightClear}, Dark={StaticResource BackgroundDarkClear}}" />
+                        </LinearGradientBrush>
+                    </BoxView.Background>
+                </BoxView>
+                <controls:BusyCard Text="{Binding BusyText}" IsVisible="{Binding IsBusy}" VerticalOptions="Start" Margin="0,20,0,0" ZIndex="1" />
+            </Grid>
+        </controls:SetupLayout.Body>
+        <controls:SetupLayout.PrimaryAction>
+            <Button Text="Add device" Command="{Binding AddCommand}" HorizontalOptions="Fill" Margin="0,12,0,0" />
+        </controls:SetupLayout.PrimaryAction>
+    </controls:SetupLayout>
+
+</ContentPage>

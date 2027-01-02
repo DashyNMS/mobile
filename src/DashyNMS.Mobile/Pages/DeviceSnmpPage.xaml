@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="DashyNMS.Mobile.Pages.DeviceSnmpPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:DashyNMS.Mobile.Controls"
+    xmlns:views="clr-namespace:DashyNMS.Mobile.Views"
+    xmlns:forms="clr-namespace:DashyNMS.Mobile.DeviceForms;assembly=DashyNMS.Mobile.Shared"
+    x:DataType="forms:DeviceSnmpViewModel"
+    HideSoftInputOnTapped="True"
+    Title="{Binding Title}">
+
+    <controls:SetupLayout x:Name="Setup">
+        <controls:SetupLayout.Header>
+            <controls:PageHeader x:Name="Header" Title="{Binding Title}" />
+        </controls:SetupLayout.Header>
+        <controls:SetupLayout.Body>
+            <Grid SafeAreaEdges="None">
+                <ScrollView x:Name="FormScroll" SafeAreaEdges="None">
+                    <VerticalStackLayout Padding="0,20,0,12" Spacing="12" SafeAreaEdges="None">
+                        <Label Style="{StaticResource Caption}" Text="LibreNMS doesn't show the settings it has. What you enter here replaces them when you save the device." IsVisible="{Binding HasEverything}" LineBreakMode="WordWrap" />
+                        <Label Style="{StaticResource Error}" Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}" LineBreakMode="WordWrap" />
+                        <Border Style="{StaticResource Card}" IsVisible="{Binding HasEverything}">
+                            <views:SnmpFields BindingContext="{Binding Form}" />
+                        </Border>
+                        <Border Style="{StaticResource Card}" IsVisible="{Binding Form.IsSnmp}">
+                            <VerticalStackLayout Spacing="4">
+                                <controls:SetupSection Label="Port (optional)">
+                                    <Border Style="{StaticResource Field}">
+                                        <Entry Text="{Binding Form.Port}" Keyboard="Numeric" Placeholder="{Binding Form.PortPlaceholder}" SemanticProperties.Description="Port" />
+                                    </Border>
+                                </controls:SetupSection>
+                                <controls:SetupSection Label="Transport">
+                                    <Border Style="{StaticResource Field}">
+                                        <Picker Title="Transport" ItemsSource="{Binding Form.Transports}" SelectedItem="{Binding Form.Transport}" SemanticProperties.Description="Transport" />
+                                    </Border>
+                                </controls:SetupSection>
+                                <Label Style="{StaticResource Caption}" Text="Leave the port blank, or the transport on Default, to keep the one LibreNMS has." IsVisible="{Binding HasEverything}" LineBreakMode="WordWrap" />
+                            </VerticalStackLayout>
+                        </Border>
+                        <Button Style="{StaticResource SecondaryButton}" Text="Keep the settings LibreNMS has" Command="{Binding KeepCommand}" IsVisible="{Binding CanKeep}" />
+                    </VerticalStackLayout>
+                </ScrollView>
+                <BoxView HeightRequest="20" VerticalOptions="Start" InputTransparent="True" AutomationProperties.IsInAccessibleTree="False">
+                    <BoxView.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Offset="0" Color="{AppThemeBinding Light={StaticResource BackgroundLight}, Dark={StaticResource BackgroundDark}}" />
+                            <GradientStop Offset="1" Color="{AppThemeBinding Light={StaticResource BackgroundLightClear}, Dark={StaticResource BackgroundDarkClear}}" />
+                        </LinearGradientBrush>
+                    </BoxView.Background>
+                </BoxView>
+            </Grid>
+        </controls:SetupLayout.Body>
+        <controls:SetupLayout.PrimaryAction>
+            <Button Text="Done" Command="{Binding DoneCommand}" HorizontalOptions="Fill" Margin="0,12,0,0" />
+        </controls:SetupLayout.PrimaryAction>
+    </controls:SetupLayout>
+
+</ContentPage>

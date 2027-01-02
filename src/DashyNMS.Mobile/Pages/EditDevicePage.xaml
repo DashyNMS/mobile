@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="DashyNMS.Mobile.Pages.EditDevicePage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:controls="clr-namespace:DashyNMS.Mobile.Controls"
+    xmlns:views="clr-namespace:DashyNMS.Mobile.Views"
+    xmlns:forms="clr-namespace:DashyNMS.Mobile.DeviceForms;assembly=DashyNMS.Mobile.Shared"
+    x:DataType="forms:EditDeviceViewModel"
+    HideSoftInputOnTapped="True"
+    Title="Edit device">
+
+    <controls:SetupLayout x:Name="Setup">
+        <controls:SetupLayout.Header>
+            <controls:PageHeader x:Name="Header" Title="Edit device" />
+        </controls:SetupLayout.Header>
+        <controls:SetupLayout.Body>
+            <Grid SafeAreaEdges="None">
+                <ScrollView x:Name="FormScroll" SafeAreaEdges="None">
+                    <VerticalStackLayout Padding="0,20,0,12" Spacing="12" SafeAreaEdges="None">
+                        <Label Style="{StaticResource Caption}" Text="Nothing changes in LibreNMS until you save. Back discards your changes." LineBreakMode="WordWrap" />
+                        <Label Style="{StaticResource Caption}" Text="{Binding RefusedText}" IsVisible="{Binding HasRefusedText}" LineBreakMode="WordWrap" />
+                        <Label Style="{StaticResource Error}" Text="{Binding ErrorMessage}" IsVisible="{Binding HasError}" LineBreakMode="WordWrap" />
+                        <Button Style="{StaticResource SecondaryButton}" Text="Retry" Command="{Binding ReloadCommand}" IsVisible="{Binding CanRetry}" />
+                        <VerticalStackLayout Spacing="12" IsVisible="{Binding IsReady}" IsEnabled="{Binding CanEdit}" SafeAreaEdges="None">
+                            <Border Style="{StaticResource Card}">
+                                <VerticalStackLayout Spacing="4">
+                                    <controls:SetupSection Label="Hostname or IP address">
+                                        <Border Style="{StaticResource Field}">
+                                            <Entry controls:CodeInput.Enabled="True" Keyboard="Url" Text="{Binding Hostname}" SemanticProperties.Description="Hostname or IP address" SemanticProperties.Hint="Changing this renames the device" />
+                                        </Border>
+                                    </controls:SetupSection>
+                                    <Label Style="{StaticResource Caption}" Margin="0,-4,0,8" Text="Changing this renames the device." LineBreakMode="WordWrap" />
+                                    <controls:SetupSection Label="Display name (optional)">
+                                        <Border Style="{StaticResource Field}">
+                                            <Entry controls:CodeInput.Enabled="True" Text="{Binding DisplayName}" SemanticProperties.Description="Display name" />
+                                        </Border>
+                                    </controls:SetupSection>
+                                </VerticalStackLayout>
+                            </Border>
+
+                            <Label Style="{StaticResource SectionHeader}" Text="Details" SemanticProperties.HeadingLevel="Level2" />
+                            <Border Style="{StaticResource ListCard}">
+                                <VerticalStackLayout>
+                                    <controls:ValueRow Title="Type" Value="{Binding TypeText}" Command="{Binding EditTypeCommand}" />
+                                    <BoxView Style="{StaticResource Divider}" />
+                                    <controls:ValueRow Title="Description" Value="{Binding DescriptionText}" Command="{Binding EditDescriptionCommand}" />
+                                    <BoxView Style="{StaticResource Divider}" />
+                                    <controls:ValueRow Title="Location" Value="{Binding LocationText}" Command="{Binding EditLocationCommand}" />
+                                    <BoxView Style="{StaticResource Divider}" />
+                                    <controls:ValueRow Title="Contact" Value="{Binding ContactText}" Command="{Binding EditContactCommand}" />
+                                    <BoxView Style="{StaticResource Divider}" />
+                                    <controls:ValueRow Title="Notes" Value="{Binding NotesText}" Command="{Binding EditNotesCommand}" />
+                                </VerticalStackLayout>
+                            </Border>
+
+                            <Label Style="{StaticResource SectionHeader}" Text="Polling" SemanticProperties.HeadingLevel="Level2" />
+                            <Border Style="{StaticResource ListCard}">
+                                <VerticalStackLayout>
+                                    <controls:ValueRow Title="Poller group" Value="{Binding PollerGroupText}" Command="{Binding ChoosePollerGroupCommand}" />
+                                    <BoxView Style="{StaticResource Divider}" />
+                                    <controls:ValueRow Title="SNMP settings" Value="{Binding SnmpText}" Command="{Binding EditSnmpCommand}" />
+                                    <BoxView Style="{StaticResource Divider}" />
+                                    <controls:SwitchRow Title="Disabled" Note="Stops polling and alerts" IsOn="{Binding IsDisabled}" />
+                                    <BoxView Style="{StaticResource Divider}" />
+                                    <controls:SwitchRow Title="Ignore alerts" Note="Still polled" IsOn="{Binding IgnoresAlerts}" />
+                                    <BoxView Style="{StaticResource Divider}" />
+                                    <controls:SwitchRow Title="Ignore status" Note="Left out of availability" IsOn="{Binding IgnoresStatus}" />
+                                </VerticalStackLayout>
+                            </Border>
+                        </VerticalStackLayout>
+
+                        <!-- Apart from the fields, as an account may be allowed one and not the other. -->
+                        <VerticalStackLayout Spacing="8" IsVisible="{Binding IsReady}" Margin="0,8,0,0" SafeAreaEdges="None">
+                            <!-- Above its button, where there's always room: Save floats just below. -->
+                            <Label Style="{StaticResource Caption}" Text="{Binding DeleteRefusedText}" IsVisible="{Binding HasDeleteRefusedText}" LineBreakMode="WordWrap" />
+                            <Button Style="{StaticResource DangerButton}" Text="Delete device" Command="{Binding DeleteCommand}" />
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                </ScrollView>
+                <BoxView HeightRequest="20" VerticalOptions="Start" InputTransparent="True" AutomationProperties.IsInAccessibleTree="False">
+                    <BoxView.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Offset="0" Color="{AppThemeBinding Light={StaticResource BackgroundLight}, Dark={StaticResource BackgroundDark}}" />
+                            <GradientStop Offset="1" Color="{AppThemeBinding Light={StaticResource BackgroundLightClear}, Dark={StaticResource BackgroundDarkClear}}" />
+                        </LinearGradientBrush>
+                    </BoxView.Background>
+                </BoxView>
+                <controls:BusyCard Text="{Binding BusyText}" IsVisible="{Binding IsBusy}" VerticalOptions="Start" Margin="0,20,0,0" ZIndex="1" />
+            </Grid>
+        </controls:SetupLayout.Body>
+        <controls:SetupLayout.PrimaryAction>
+            <Button Text="Save" Command="{Binding SaveCommand}" HorizontalOptions="Fill" Margin="0,12,0,0" />
+        </controls:SetupLayout.PrimaryAction>
+    </controls:SetupLayout>
+
+</ContentPage>

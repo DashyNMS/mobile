@@ -26,10 +26,14 @@ public sealed partial class DeviceDetailViewModel : ViewModelBase, IRefreshable
     private readonly INavigationService _navigation;
     private readonly Graylog.GraylogSetup? _graylog;
     private readonly Unimus.UnimusSetup? _unimus;
+    private readonly DeviceForms.DeviceStore _store;
+
+    /// <summary>The store's <see cref="DeviceForms.DeviceStore.Changes"/> when the device was last loaded here.</summary>
+    private int _changes;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Title), nameof(StateText), nameof(State), nameof(UptimeText), nameof(Properties), nameof(VisibleProperties), nameof(HiddenPropertyCount), nameof(HasHiddenProperties), nameof(MorePropertiesText), nameof(PinText), nameof(FreshnessText), nameof(Subtitle), nameof(TypeText))]
-    [NotifyCanExecuteChangedFor(nameof(TogglePinCommand), nameof(RediscoverCommand), nameof(ScheduleMaintenanceCommand), nameof(OpenSshCommand), nameof(OpenTelnetCommand))]
+    [NotifyCanExecuteChangedFor(nameof(TogglePinCommand), nameof(RediscoverCommand), nameof(ScheduleMaintenanceCommand), nameof(OpenSshCommand), nameof(OpenTelnetCommand), nameof(EditCommand))]
     private Device? _device;
 
     /// <summary>
@@ -89,8 +93,10 @@ public sealed partial class DeviceDetailViewModel : ViewModelBase, IRefreshable
         Unimus.UnimusSetup? unimus = null,
         IDeviceLogoCache? logos = null,
         DeviceRediscoveries? rediscoveries = null,
-        Dependencies.DeviceParents? parents = null)
+        Dependencies.DeviceParents? parents = null,
+        DeviceForms.DeviceStore? store = null)
     {
+        _store = store ?? new DeviceForms.DeviceStore(client, bookmarks);
         Dependencies = new Dependencies.DependencyCardViewModel(parents ?? new Dependencies.DeviceParents(client), settings, navigation);
         _rediscoveries = rediscoveries ?? new DeviceRediscoveries(client);
         _unimus = unimus;
@@ -612,6 +618,13 @@ public sealed partial class DeviceDetailViewModel : ViewModelBase, IRefreshable
     /// <summary>Loads (or reloads) <paramref name="deviceId"/>.</summary>
     public Task LoadAsync(int deviceId)
     {
+        // Shell passes the page its device again on the way back from Edit, which would put it
+        // back in recently viewed just as ShownAgainAsync leaves.
+        if (deviceId == DeviceId && WasDeleted)
+        {
+            return Task.CompletedTask;
+        }
+
         if (deviceId != DeviceId)
         {
             // The last device's window and expanded metadata state say nothing about this one.
@@ -631,10 +644,27 @@ public sealed partial class DeviceDetailViewModel : ViewModelBase, IRefreshable
     /// </summary>
     public async Task ShownAgainAsync()
     {
+        if (WasDeleted)
+        {
+            // Beside the list, the host clears its pane; on a page of its own it goes back.
+            if (Deleted is { } deleted)
+            {
+                deleted(this, EventArgs.Empty);
+            }
+            else
+            {
+                await _navigation.GoToAsync(Routes.Back);
+            }
+
+            return;
+        }
+
         Dependencies.ShowPermission();
+        ShowEditPermission();
 
         // Refresh details tapped on one of its sections: this page is as old as that one was.
-        if (Device is not null && _rediscoveries.For(DeviceId).Refreshes != _refreshes && RefreshCommand.CanExecute(null))
+        // Or a device was edited, which may have been this one.
+        if (Device is not null && (_rediscoveries.For(DeviceId).Refreshes != _refreshes || _store.Changes != _changes) && RefreshCommand.CanExecute(null))
         {
             _maintenanceMayHaveChanged = false;
             await RefreshCommand.ExecuteAsync(null);
@@ -719,6 +749,7 @@ public sealed partial class DeviceDetailViewModel : ViewModelBase, IRefreshable
     private Task RefreshAsync() => RunAsync(async () =>
     {
         var refreshes = _rediscoveries.For(DeviceId).Refreshes;
+        var changes = _store.Changes;
         var deviceTask = _client.Devices.GetAsync(DeviceId.ToString(CultureInfo.InvariantCulture));
         var alertsTask = _client.Alerts.ListAsync(AlertQuery.Open);
         var graylogTask = _graylog?.EnsureConfiguredAsync() ?? Task.FromResult(false);
@@ -732,6 +763,12 @@ public sealed partial class DeviceDetailViewModel : ViewModelBase, IRefreshable
         await Task.WhenAll(deviceTask, alertsTask, graylogTask, unimusTask);
         await Task.WhenAny(maintenanceTask, Task.Delay(MaintenanceWait));
 
+        // Deleted while this was loading: showing it would put it back in recently viewed.
+        if (Device is not null && _store.IsDeleted(deviceId, changes))
+        {
+            return;
+        }
+
         // Set before Device, so the header's first look at the device is already right.
         var answered = maintenanceTask.IsCompleted;
         ApplyMaintenance(check, deviceId, deviceTask.Result, answered ? maintenanceTask.Result : null);
@@ -739,9 +776,11 @@ public sealed partial class DeviceDetailViewModel : ViewModelBase, IRefreshable
 
         // Only now: a failed read leaves the old details, still to be reloaded.
         _refreshes = refreshes;
+        _changes = changes;
         LateMaintenance = answered ? Task.CompletedTask : ApplyLateMaintenanceAsync(check, deviceId, maintenanceTask);
         _ = ShowLogoAsync(Device?.Icon);
         OnPropertyChanged(nameof(MaintenanceRefusedText));
+        ShowEditPermission();
         if (Device is null)
         {
             ErrorMessage = "LibreNMS no longer has this device.";
@@ -853,6 +892,35 @@ public sealed partial class DeviceDetailViewModel : ViewModelBase, IRefreshable
             [Routes.DeviceIdParameter] = DeviceId,
             [Routes.DeviceNameParameter] = Title,
         });
+    }
+
+    /// <summary>It was deleted from its Edit page (#843).</summary>
+    public event EventHandler? Deleted;
+
+    /// <summary>
+    /// Why the Device card's Edit is off, for an account that can neither edit nor delete; null
+    /// otherwise. One that can only delete still needs the page, which has both.
+    /// </summary>
+    public string? EditRefusedText => _store.DeleteRefusedText(DeviceId) is null ? null : _store.EditRefusedText(DeviceId);
+
+    public bool HasEditRefusedText => EditRefusedText is not null;
+
+    private bool CanEdit() => HasDevice() && !HasEditRefusedText;
+
+    [RelayCommand(CanExecute = nameof(CanEdit))]
+    private Task EditAsync() => _navigation.GoToAsync(Routes.EditDevice, new Dictionary<string, object> { [Routes.DeviceIdParameter] = DeviceId });
+
+    /// <summary>
+    /// Deleted since it was last loaded here. One loaded after that is there whatever was
+    /// asked for, as in the example network, which keeps every device.
+    /// </summary>
+    private bool WasDeleted => Device is not null && _store.IsDeleted(DeviceId, _changes);
+
+    private void ShowEditPermission()
+    {
+        OnPropertyChanged(nameof(EditRefusedText));
+        OnPropertyChanged(nameof(HasEditRefusedText));
+        EditCommand.NotifyCanExecuteChanged();
     }
 
     private bool CanOpenInApp() => DeviceLinks.For(DeviceLinks.Ssh, Device) is not null;
