@@ -343,7 +343,13 @@ public sealed partial class GroupEditorViewModel : ConditionEditorViewModel
             {
                 if (_unconfirmedName is not null)
                 {
-                    await FindSavedAsync();
+                    var byRule = IsByRule;
+                    if (await FindSavedAsync() && byRule != IsByRule)
+                    {
+                        // Ticked devices can't go into it, and saving would look as if they had.
+                        ErrorMessage = "LibreNMS already saved this group as one filled by rule. Check its conditions and save again, or go back and delete it.";
+                        return;
+                    }
                 }
 
                 var draft = new GroupDraft(
@@ -420,6 +426,8 @@ public sealed partial class GroupEditorViewModel : ConditionEditorViewModel
         }
 
         _original = saved;
+        IsByRule = saved.IsDynamic;
+        OnPropertyChanged(nameof(HasDeviceList));
         ShowAs(saved.Id);
         return true;
     }

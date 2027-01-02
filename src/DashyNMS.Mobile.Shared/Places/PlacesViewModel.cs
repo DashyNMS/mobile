@@ -101,6 +101,9 @@ public abstract partial class PlacesViewModel : ViewModelBase, IRefreshable
     /// <summary>Keeps retained filtering visible when button-controlled search is closed.</summary>
     public bool HasSearchQuery => !string.IsNullOrWhiteSpace(SearchText);
 
+    /// <summary>There's something to choose, so the space beside the list asks for a choice.</summary>
+    public bool HasPlaces => Places.Count > 0;
+
     public bool IsEmpty => !HasError && _loaded && Places.Count == 0 && !IsBusy;
 
     public string EmptyText => ReadFailureText ?? (HasSearchQuery ? "Nothing matches." : NoneText);
@@ -163,6 +166,7 @@ public abstract partial class PlacesViewModel : ViewModelBase, IRefreshable
     {
         var term = SearchText.Trim();
         Places.ReplaceAll(_all.Where(p => term.Length == 0 || p.Matches(term)).ToList());
+        OnPropertyChanged(nameof(HasPlaces));
         OnPropertyChanged(nameof(IsEmpty));
         OnPropertyChanged(nameof(EmptyText));
     }

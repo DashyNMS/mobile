@@ -34,6 +34,7 @@ public sealed partial class MapViewModel : ViewModelBase, IRefreshable
     private readonly IMapAssets _assets;
     private readonly PlaceStore _places;
     private int _seenChanges;
+    private int _reads;
     private int _deviceCount;
     public long SelectionVersion { get; private set; }
     public IReadOnlyList<int> SelectedPinIds { get; private set; } = [];
@@ -91,11 +92,28 @@ public sealed partial class MapViewModel : ViewModelBase, IRefreshable
     [RelayCommand]
     private Task RefreshAsync() => RunAsync(async () =>
     {
+        var read = ++_reads;
+        try
+        {
+            await ReadAsync(read);
+        }
+        catch (Exception) when (read != _reads)
+        {
+            // A newer read's answer stands, so this one's failure isn't worth an error over it.
+        }
+    });
+
+    private async Task ReadAsync(int read)
+    {
         var changes = _places.Changes;
         var devicesTask = _client.Devices.ListAsync();
         var locationsTask = LocationsAsync();
         var assetsTask = _assets.LeafletAsync();
         await Task.WhenAll(devicesTask, locationsTask, assetsTask);
+        if (read != _reads)
+        {
+            return; // a newer read has what's been saved since
+        }
 
         var style = _settings.Current.DeviceNameStyle;
         var devices = devicesTask.Result;
@@ -153,7 +171,7 @@ public sealed partial class MapViewModel : ViewModelBase, IRefreshable
         {
             ClearSelection();
         }
-    });
+    }
 
     private IReadOnlyList<string> _selectedNames = [];
 
@@ -177,8 +195,8 @@ public sealed partial class MapViewModel : ViewModelBase, IRefreshable
             _selectedNames = [name];
         }
 
-        // Before it's first read, the page does that itself.
-        if (MapPage is not null && (!HasSelection || _seenChanges != _places.Changes))
+        // Before it's first read, the page does that itself, though it doesn't try again.
+        if ((MapPage is not null || HasError) && (!HasSelection || _seenChanges != _places.Changes))
         {
             RefreshCommand.Execute(null);
         }

@@ -11,7 +11,7 @@
     Title="{Binding Title}">
 
     <!-- On an iPad, a Mac or an unfolded Duo, the one you tap shows beside the list (#88). -->
-    <controls:ListDetail x:Name="Split" SafeAreaEdges="None" Placeholder="{Binding Noun, StringFormat='Choose a {0} to see it here.'}">
+    <controls:ListDetail x:Name="Split" SafeAreaEdges="None" ShowPlaceholder="{Binding HasPlaces}" Placeholder="{Binding Noun, StringFormat='Choose a {0} to see it here.'}">
 
     <Grid x:Name="Body" SafeAreaEdges="None" RowDefinitions="Auto,Auto,Auto,*">
 

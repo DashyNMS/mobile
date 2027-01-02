@@ -457,16 +457,36 @@ public sealed class PlacesTests
     }
 
     [Fact]
-    public async Task Details_read_again_after_something_is_saved()
+    public async Task Details_read_again_on_coming_back()
     {
         var page = await OpenAsync(Group(1));
-        await page.ShowAsync();
-        await _client.DeviceGroups.Received(1).ListAsync(Arg.Any<CancellationToken>());
-
-        await _store.DeleteAsync(Group(3), _store.Scope());
         _groups[0] = new DeviceGroup { Id = 1, Name = "Backbone", Type = "static" };
         await page.ShowAsync();
         Assert.Equal("Backbone", page.Title);
+    }
+
+    [Fact]
+    public async Task A_read_overtaken_by_a_newer_one_changes_nothing()
+    {
+        var page = await OpenAsync(At("London", 1));
+        var slow = new TaskCompletionSource<IReadOnlyList<Location>>();
+        _client.Locations.ListAsync(Arg.Any<CancellationToken>()).Returns(_ => slow.Task, _ => Task.FromResult<IReadOnlyList<Location>>([new() { Id = 1, Name = "Docklands" }]));
+        var older = page.RefreshCommand.ExecuteAsync(null);
+        await page.RefreshCommand.ExecuteAsync(null);
+        Assert.Equal("Docklands", page.Title);
+
+        slow.SetResult(_locations);
+        await older;
+        Assert.Equal("Docklands", page.Title);
+        Assert.Equal("Docklands", page.Place.Key);
+
+        slow = new();
+        _client.Locations.ListAsync(Arg.Any<CancellationToken>()).Returns(_ => slow.Task, _ => Task.FromResult<IReadOnlyList<Location>>([new() { Id = 1, Name = "Docklands" }]));
+        older = page.RefreshCommand.ExecuteAsync(null);
+        await page.RefreshCommand.ExecuteAsync(null);
+        slow.SetException(Error(HttpStatusCode.GatewayTimeout, "Timed out"));
+        await older;
+        Assert.False(page.HasError);
     }
 
     // ------------------------------------------------------------ a group's form
@@ -652,6 +672,36 @@ public sealed class PlacesTests
         await form.SaveCommand.ExecuteAsync(null);
         Assert.Null(form.ErrorMessage);
         await _client.DeviceGroups.Received(1).UpdateDynamicAsync(Arg.Is<DeviceGroup>(g => g.Id == 9), "Edge", null, Arg.Is<AlertConditionNode>(n => n != null), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_group_found_saved_by_rule_does_not_pass_for_one_with_devices()
+    {
+        var listed = true;
+        _client.DeviceGroups.ListAsync(Arg.Any<CancellationToken>()).Returns(_ => listed ? _groups : throw Error(HttpStatusCode.BadGateway, "Bad gateway"));
+        _client.DeviceGroups.CreateDynamicAsync(default!, default, default!, default).ReturnsForAnyArgs<int?>(_ =>
+        {
+            _groups = [.. _groups, new DeviceGroup { Id = 9, Name = "Edge", Type = "dynamic", Rules = Wireless }];
+            listed = false;
+            throw Error(HttpStatusCode.InternalServerError, "Server Error");
+        });
+        var form = await EditGroupAsync(null);
+        form.ChooseTypeCommand.Execute("rule");
+        form.Name = "Edge";
+        await form.AddConditionCommand.ExecuteAsync(null);
+        await FillConditionAsync("devices.hostname", "regex", "edge(");
+        await form.SaveCommand.ExecuteAsync(null);
+        Assert.StartsWith("LibreNMS couldn't save these conditions", form.ErrorMessage);
+        listed = true;
+        form.ChooseTypeCommand.Execute("chosen");
+        var visits = _navigation.Visits.Count;
+
+        await form.SaveCommand.ExecuteAsync(null);
+
+        Assert.StartsWith("LibreNMS already saved this group as one filled by rule.", form.ErrorMessage);
+        Assert.Equal(visits, _navigation.Visits.Count);
+        Assert.True(form.IsByRule);
+        Assert.Equal(9, form.GroupId);
     }
 
     [Fact]
@@ -841,6 +891,44 @@ public sealed class PlacesTests
 
         map.ShowLocation("Gone");
         Assert.False(map.HasSelection);
+    }
+
+    [Fact]
+    public async Task A_map_that_could_not_load_tries_again_for_a_location_and_an_older_read_does_not_undo_a_newer()
+    {
+        var device = Fakes.Device(1, "core-sw", location: "London");
+        device.LocationId = 1;
+        var assets = Substitute.For<IMapAssets>();
+        assets.LeafletAsync().Returns(("js", "css"));
+        _client.Devices.ListAsync(Arg.Any<CancellationToken>()).ThrowsAsync(Error(HttpStatusCode.BadGateway, "Bad gateway"));
+        var map = new MapViewModel(_client, Fakes.Settings(), _navigation, assets, _store);
+        await map.RefreshCommand.ExecuteAsync(null);
+        Assert.True(map.HasError);
+
+        var slow = new TaskCompletionSource<IReadOnlyList<Device>>();
+        _client.Devices.ListAsync(Arg.Any<CancellationToken>()).Returns(_ => slow.Task, _ => Task.FromResult<IReadOnlyList<Device>>([device]));
+        var older = map.RefreshCommand.ExecuteAsync(null);
+        await map.RefreshCommand.ExecuteAsync(null);
+        map.ShowLocation("London");
+        slow.SetResult([]);
+        await older;
+        Assert.Equal("London", map.SelectedLocation);
+
+        slow = new();
+        _client.Devices.ListAsync(Arg.Any<CancellationToken>()).Returns(_ => slow.Task, _ => Task.FromResult<IReadOnlyList<Device>>([device]));
+        older = map.RefreshCommand.ExecuteAsync(null);
+        await map.RefreshCommand.ExecuteAsync(null);
+        slow.SetException(Error(HttpStatusCode.GatewayTimeout, "Timed out"));
+        await older;
+        Assert.False(map.HasError);
+
+        _client.Devices.ListAsync(Arg.Any<CancellationToken>()).ThrowsAsync(Error(HttpStatusCode.BadGateway, "Bad gateway"));
+        var retried = new MapViewModel(_client, Fakes.Settings(), _navigation, assets, _store);
+        await retried.RefreshCommand.ExecuteAsync(null);
+        _client.Devices.ListAsync(Arg.Any<CancellationToken>()).Returns([device]);
+        retried.ShowLocation("London");
+        Assert.Equal("London", retried.SelectedLocation);
+        Assert.False(retried.HasError);
     }
 
     [Fact]

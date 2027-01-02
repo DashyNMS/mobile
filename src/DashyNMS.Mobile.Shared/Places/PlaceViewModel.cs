@@ -31,7 +31,7 @@ public sealed partial class PlaceViewModel(
     internal const int MostDevices = 50;
 
     private SessionScope? _scope;
-    private int _seenChanges;
+    private int _reads;
     private bool _isDeleted;
     private int _count;
 
@@ -145,7 +145,7 @@ public sealed partial class PlaceViewModel(
         return RefreshCommand.ExecuteAsync(null);
     }
 
-    /// <summary>The page is showing again: back if this was deleted meanwhile, and read again if anything was saved.</summary>
+    /// <summary>The page is showing again: back if this was deleted meanwhile, and otherwise read again.</summary>
     public Task ShowAsync()
     {
         IsShowing = true;
@@ -154,15 +154,15 @@ public sealed partial class PlaceViewModel(
             return navigation.GoToAsync(Routes.Back);
         }
 
-        RefreshIfChanged();
+        RefreshIfLoaded();
         return Task.CompletedTask;
     }
 
-    /// <summary>Reads it again when something was saved since, as a form opened from here may have.</summary>
-    public void RefreshIfChanged()
+    /// <summary>Reads it again on coming back: what's down changes while you're away, and a form may have saved.</summary>
+    public void RefreshIfLoaded()
     {
         ShowPermissions();
-        if (HasLoaded && _seenChanges != store.Changes)
+        if (HasLoaded)
         {
             RefreshCommand.Execute(null);
         }
@@ -171,12 +171,27 @@ public sealed partial class PlaceViewModel(
     [RelayCommand]
     private Task RefreshAsync() => RunAsync(async () =>
     {
-        // Taken first: something saved while this reads means reading again.
-        var changes = store.Changes;
+        var read = ++_reads;
+        try
+        {
+            await ReadAsync(read);
+        }
+        catch (Exception) when (read != _reads)
+        {
+            // A newer read's answer stands, so this one's failure isn't worth an error over it.
+        }
+    });
+
+    private async Task ReadAsync(int read)
+    {
         var scope = store.Scope();
         var place = Place;
-        var found = place.IsGroup ? await ReadGroupAsync(place) : await ReadLocationAsync(place);
-        _seenChanges = changes;
+        var found = place.IsGroup ? await ReadGroupAsync(place, read) : await ReadLocationAsync(place, read);
+        if (read != _reads)
+        {
+            return;
+        }
+
         if (!found)
         {
             // Nothing left to change, or to look for in Devices.
@@ -193,7 +208,7 @@ public sealed partial class PlaceViewModel(
         ChangeError = null;
         HasLoaded = true;
         RaiseLoaded();
-    });
+    }
 
     private void RaiseLoaded()
     {
@@ -203,13 +218,19 @@ public sealed partial class PlaceViewModel(
         ShowPermissions();
     }
 
-    private async Task<bool> ReadGroupAsync(PlaceRef place)
+    /// <summary>False when LibreNMS no longer has it. Shows nothing once a newer <paramref name="read"/> has begun, as that may be from after a save.</summary>
+    private async Task<bool> ReadGroupAsync(PlaceRef place, int read)
     {
         var devicesTask = client.Devices.ListAsync();
         if (place.Id is not { } id)
         {
             var membershipTask = client.DeviceGroups.GetMembershipByDeviceAsync();
             await Task.WhenAll(devicesTask, membershipTask);
+            if (read != _reads)
+            {
+                return true;
+            }
+
             Show(devicesTask.Result.Where(d => membershipTask.Result.GetValueOrDefault(d.DeviceId) is not { Count: > 0 }).ToList(), type: null);
             return true;
         }
@@ -223,6 +244,11 @@ public sealed partial class PlaceViewModel(
         }
 
         var members = (await membersTask).ToHashSet();
+        if (read != _reads)
+        {
+            return true;
+        }
+
         Place = place with { Key = group.Name };
         Title = group.Name;
         About = group.Description;
@@ -231,13 +257,18 @@ public sealed partial class PlaceViewModel(
         return true;
     }
 
-    private async Task<bool> ReadLocationAsync(PlaceRef place)
+    private async Task<bool> ReadLocationAsync(PlaceRef place, int read)
     {
         var devicesTask = client.Devices.ListAsync();
 
         // One that only devices mention still shows when the list can't be read.
         var locationsTask = place.Id is null ? RuleStore.BestEffort(() => client.Locations.ListAsync()) : ListAsync();
         await Task.WhenAll(devicesTask, locationsTask);
+        if (read != _reads)
+        {
+            return true;
+        }
+
         var location = (locationsTask.Result ?? []).FirstOrDefault(l => place.Id is { } id ? l.Id == id : IsNamed(l.Name));
         if (location is null && place.Id is not null)
         {
@@ -267,12 +298,17 @@ public sealed partial class PlaceViewModel(
         State = count.Detail;
         Status = count.Status;
         var style = settings.Current.DeviceNameStyle;
-        Devices.ReplaceAll(members.Select(d => new DeviceItem(d, style))
+        var devices = members.Select(d => new DeviceItem(d, style))
             .OrderByDescending(d => d.State == DeviceState.Down)
             .ThenBy(d => d.Name, NaturalOrder.Instance)
             .Take(MostDevices)
             .Select(d => new PlaceDevice(d.DeviceId, d.Name, d.State, Place.IsGroup ? d.Device.LocationName() : d.Device.Ip))
-            .ToList());
+            .ToList();
+        if (!Devices.SequenceEqual(devices))
+        {
+            Devices.ReplaceAll(devices);
+        }
+
         MoreText = members.Count > MostDevices ? $"Showing {MostDevices} of {members.Count}. See in Devices has them all." : null;
         OnPropertyChanged(nameof(HasDevices));
         OnPropertyChanged(nameof(HasNoDevices));
@@ -326,7 +362,6 @@ public sealed partial class PlaceViewModel(
         try
         {
             var result = await store.DeleteAsync(place, scope);
-            _seenChanges = store.Changes;
             if (result == PlaceSave.OtherServer)
             {
                 ChangeError = "Not deleted: DashyNMS is connected to another server now.";

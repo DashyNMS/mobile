@@ -87,7 +87,7 @@ public abstract partial class PlacesPage : ContentPage, IDetailHost, ISearchHost
         base.OnAppearing();
         Activate();
         _viewModel.ShowPermission();
-        _detail?.ViewModel.RefreshIfChanged();
+        _detail?.ViewModel.RefreshIfLoaded();
         _viewModel.RefreshCommand.Execute(null);
     }
 
