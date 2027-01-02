@@ -10,6 +10,9 @@ public sealed partial class AddDevicePage : ContentPage, IActivePage
     private readonly AddDeviceViewModel _viewModel;
     private readonly SetupPageLayout _layout;
 
+    /// <summary>What went wrong while another page was showing, to say once this one is back.</summary>
+    private string? _missed;
+
     public AddDevicePage(AddDeviceViewModel viewModel)
     {
         InitializeComponent();
@@ -28,10 +31,21 @@ public sealed partial class AddDevicePage : ContentPage, IActivePage
             };
             if (!string.IsNullOrEmpty(problem))
             {
-                _ = FormScroll.ScrollToAsync(0, 0, false);
-                SemanticScreenReader.Default.Announce(problem);
+                ShowProblem(problem);
             }
         };
+    }
+
+    private void ShowProblem(string problem)
+    {
+        if (!_viewModel.IsShowing)
+        {
+            _missed = problem;
+            return;
+        }
+
+        _ = FormScroll.ScrollToAsync(0, 0, false);
+        SemanticScreenReader.Default.Announce(problem);
     }
 
     public void Activate() => _layout.Activate();
@@ -40,6 +54,11 @@ public sealed partial class AddDevicePage : ContentPage, IActivePage
     {
         base.OnAppearing();
         _ = _viewModel.ShowAsync();
+        if (_missed is { } missed)
+        {
+            _missed = null;
+            ShowProblem(missed);
+        }
     }
 
     protected override void OnDisappearing()

@@ -10,6 +10,9 @@ public sealed partial class EditDevicePage : ContentPage, IQueryAttributable, IA
     private readonly EditDeviceViewModel _viewModel;
     private readonly SetupPageLayout _layout;
 
+    /// <summary>What went wrong while another page was showing, to say once this one is back.</summary>
+    private (string Problem, bool AtTop)? _missed;
+
     public EditDevicePage(EditDeviceViewModel viewModel)
     {
         InitializeComponent();
@@ -41,6 +44,12 @@ public sealed partial class EditDevicePage : ContentPage, IQueryAttributable, IA
             return;
         }
 
+        if (!_viewModel.IsShowing)
+        {
+            _missed = (problem, atTop);
+            return;
+        }
+
         if (atTop)
         {
             _ = FormScroll.ScrollToAsync(0, 0, false);
@@ -66,6 +75,11 @@ public sealed partial class EditDevicePage : ContentPage, IQueryAttributable, IA
     {
         base.OnAppearing();
         _ = _viewModel.ShowAsync();
+        if (_missed is { } missed)
+        {
+            _missed = null;
+            ShowProblem(missed.Problem, missed.AtTop);
+        }
     }
 
     protected override void OnDisappearing()

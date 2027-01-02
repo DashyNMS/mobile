@@ -258,7 +258,7 @@ public sealed partial class SignInViewModel : ViewModelBase
         {
             var proceed = await _dialogs.ConfirmAsync(
                 "Not a secure connection",
-                "This server isn't using HTTPS. Your API token and everything DashyNMS loads will be sent unencrypted, and anyone on the network can read them. Continue anyway?",
+                "This server isn't using HTTPS. Your API token, everything DashyNMS loads and anything you send, such as a device's SNMP passwords, will be unencrypted, and anyone on the network can read them. Continue anyway?",
                 "Continue",
                 "Cancel");
             if (!proceed)

@@ -763,6 +763,12 @@ public sealed partial class DeviceDetailViewModel : ViewModelBase, IRefreshable
         await Task.WhenAll(deviceTask, alertsTask, graylogTask, unimusTask);
         await Task.WhenAny(maintenanceTask, Task.Delay(MaintenanceWait));
 
+        // Deleted while this was loading: showing it would put it back in recently viewed.
+        if (Device is not null && _store.IsDeleted(deviceId, changes))
+        {
+            return;
+        }
+
         // Set before Device, so the header's first look at the device is already right.
         var answered = maintenanceTask.IsCompleted;
         ApplyMaintenance(check, deviceId, deviceTask.Result, answered ? maintenanceTask.Result : null);

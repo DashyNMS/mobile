@@ -618,6 +618,38 @@ public sealed class DeviceFormTests
     }
 
     [Fact]
+    public async Task Changing_to_ping_only_asks_before_replacing_hardware_set_somewhere_else()
+    {
+        _device!.Hardware = "Old";
+        var edit = await EditAsync();
+        edit.Snmp = new SnmpForm { IsPingOnly = true, Hardware = "Mine" };
+        _device = Existing();
+        _device.Hardware = "Theirs";
+        Confirm(false);
+        await edit.SaveCommand.ExecuteAsync(null);
+        Assert.StartsWith("Not saved: this device was changed somewhere else", edit.ErrorMessage);
+        Assert.Empty(_sent);
+    }
+
+    [Fact]
+    public async Task Ping_only_settings_already_saved_are_no_conflict_when_trying_again()
+    {
+        _client.Devices.RenameAsync(7, Arg.Any<string>(), Arg.Any<CancellationToken>()).Returns(_ => throw Error(HttpStatusCode.InternalServerError, "Name in use"));
+        var edit = await EditAsync();
+        edit.Hostname = "core-02.example.net";
+        edit.Snmp = new SnmpForm { IsPingOnly = true, Hardware = "Mine" };
+        await edit.SaveCommand.ExecuteAsync(null);
+        Assert.Single(_sent);
+
+        _device = Existing();
+        (_device.Os, _device.Hardware) = ("ping", "Mine");
+        edit.Snmp = new SnmpForm { IsPingOnly = true, Hardware = "Mine too" };
+        await edit.SaveCommand.ExecuteAsync(null);
+        Assert.Equal("Mine too", _sent[^1]["hardware"]);
+        await _dialogs.DidNotReceive().ConfirmAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>());
+    }
+
+    [Fact]
     public async Task A_change_elsewhere_to_something_else_is_no_conflict()
     {
         var edit = await EditAsync();
@@ -690,6 +722,23 @@ public sealed class DeviceFormTests
         // Shell hands the page its device again on the way.
         await detail.LoadAsync(7);
         Assert.Empty(_settings.RecentlyViewedDevices);
+    }
+
+    [Fact]
+    public async Task A_refresh_still_loading_doesnt_bring_a_deleted_device_back_to_recents()
+    {
+        var detail = Detail();
+        await detail.LoadAsync(7);
+        var alerts = new TaskCompletionSource<IReadOnlyList<Alert>>();
+        _client.Alerts.ListAsync(Arg.Any<AlertQuery>(), Arg.Any<CancellationToken>()).Returns(alerts.Task);
+        var refresh = detail.RefreshCommand.ExecuteAsync(null);
+        await _store.DeleteAsync(7, _store.Scope());
+        alerts.SetResult([]);
+        await refresh;
+        Assert.Empty(_settings.RecentlyViewedDevices);
+
+        await detail.ShownAgainAsync();
+        Assert.Equal([Routes.Back], _navigation.Visits.Select(v => v.Route));
     }
 
     [Fact]

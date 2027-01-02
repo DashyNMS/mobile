@@ -218,6 +218,11 @@ internal static class DeviceFields
             ["disabled"] = Flag(device.Disabled),
             ["ignore"] = Flag(device.Ignore),
             ["ignore_status"] = Flag(device.IgnoreStatus),
+
+            // Only sent when changing to ping only.
+            ["os"] = device.Os,
+            ["sysName"] = device.SysName,
+            ["hardware"] = device.Hardware,
         };
         if (device.OverrideSysContact is { } isOverridden)
         {

@@ -103,7 +103,7 @@ If a location's devices report coordinates of their own, LibreNMS may move it ag
 
 ![Adding switch-09.example.net by SNMP v2c](../images/add-device.png)
 
-LibreNMS tries to reach the device first, so this can take a while. If it can't, the form says why and keeps what you entered. Turn on **Add without checking** to add it anyway.
+LibreNMS tries to reach the device first, so this can take a while. If it can't, the form says why and keeps what you entered. Turn on **Add without checking** to add it anyway; for SNMP, enter the community or the v3 username and passwords first, as LibreNMS won't try its own.
 
 DashyNMS sends the community and passwords to your LibreNMS server and doesn't keep them.
 

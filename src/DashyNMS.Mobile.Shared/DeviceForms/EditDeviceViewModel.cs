@@ -319,7 +319,7 @@ public sealed partial class EditDeviceViewModel(
         {
             Snmp?.ForgetCredentials();
             Snmp = null;
-            Keep(original);
+            Keep(original, fields);
         }
 
         if ((hostname is null || edit.Renamed) && (fields.Count == 0 || edit.FieldsSaved))
@@ -386,7 +386,7 @@ public sealed partial class EditDeviceViewModel(
         return changed;
     }
 
-    private void Keep(Device original)
+    private void Keep(Device original, Dictionary<string, string?> saved)
     {
         original.DisplayTemplate = DisplayName;
         original.Type = Type;
@@ -400,6 +400,14 @@ public sealed partial class EditDeviceViewModel(
         original.Disabled = IsDisabled;
         original.Ignore = IgnoresAlerts;
         original.IgnoreStatus = IgnoresStatus;
+
+        // Changing to ping only sends these three together.
+        if (saved.TryGetValue("os", out var os))
+        {
+            original.Os = os;
+            original.SysName = saved.GetValueOrDefault("sysName");
+            original.Hardware = saved.GetValueOrDefault("hardware");
+        }
     }
 
     private async Task<DeviceEdit?> TrySaveAsync(Device original, string? hostname, Dictionary<string, string?> fields, bool overwrite)
