@@ -303,6 +303,7 @@ public sealed class PollerGroupTests : IDisposable
 
         // Nor when one comes back while the form is open.
         await form.SaveCommand.ExecuteAsync(null);
+        Assert.Equal(form.CoverageText, form.ErrorMessage);
         Assert.Null(_watch.Find(page.Groups.Single(g => g.Title == "Leeds").Id));
 
         // Not knowing leaves Schedule there to ask again, and it doesn't start without an answer.

@@ -367,7 +367,9 @@ public sealed partial class MaintenanceViewModel : ViewModelBase
             // Again, as the form may have been open a while.
             if (await _pollerGroups!.HasRecoveredAsync(groupId))
             {
+                // An error too, which the page scrolls to and reads out.
                 SayRecovered();
+                ErrorMessage = CoverageText;
                 return;
             }
 
